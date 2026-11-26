@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuite name="com.fuelcompare.domain.GeoAndParsingTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-11-26T17:45:42.079Z" hostname="Sergios-MacBook-Pro.local" time="0.003">
+<testsuite name="com.fuelcompare.domain.GeoAndParsingTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-11-26T18:26:35.713Z" hostname="Sergios-MacBook-Pro.local" time="0.002">
   <properties/>
   <testcase name="caja alrededor del punto contiene el centro" classname="com.fuelcompare.domain.GeoAndParsingTest" time="0.0"/>
   <testcase name="coma decimal del ministerio" classname="com.fuelcompare.domain.GeoAndParsingTest" time="0.002"/>
   <testcase name="texto vacio no es numero" classname="com.fuelcompare.domain.GeoAndParsingTest" time="0.0"/>
-  <testcase name="caja de polilinea incluye el margen" classname="com.fuelcompare.domain.GeoAndParsingTest" time="0.001"/>
+  <testcase name="caja de polilinea incluye el margen" classname="com.fuelcompare.domain.GeoAndParsingTest" time="0.0"/>
   <testcase name="punto decimal simple se respeta" classname="com.fuelcompare.domain.GeoAndParsingTest" time="0.0"/>
   <testcase name="caja de 10 km no se extiende 100 km" classname="com.fuelcompare.domain.GeoAndParsingTest" time="0.0"/>
   <system-out><![CDATA[]]></system-out>

@@ -367,6 +367,27 @@ class HomeViewModel @Inject constructor(
         _state.value = _state.value.copy(showFavoritesOnly = !_state.value.showFavoritesOnly)
     }
 
+    /** Busca gasolineras por nombre en el Ministerio (toda España) y en la BD local. */
+    suspend fun searchStationsByName(query: String): List<Station> {
+        if (query.isBlank()) return emptyList()
+        return try {
+            // Primero buscar en la BD local (estaciones ya guardadas)
+            val localMatches = stationRepository.allStations().filter { station ->
+                station.name.contains(query, ignoreCase = true) ||
+                    station.brand?.contains(query, ignoreCase = true) == true ||
+                    station.address?.contains(query, ignoreCase = true) == true ||
+                    station.town?.contains(query, ignoreCase = true) == true
+            }
+            if (localMatches.isNotEmpty()) return localMatches
+
+            // Si no hay resultados locales, buscar en el Ministerio (toda España)
+            val ministryResults = stationRepository.searchByName(query)
+            ministryResults.map { it.station }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
     /** Alterna el estado de favorita de una gasolinera. */
     fun toggleFavorite(station: Station) {
         viewModelScope.launch {

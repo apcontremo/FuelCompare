@@ -58,6 +58,53 @@ class MinistryClient @Inject constructor(
         }
     }
 
+    /** Busca estaciones oficiales por nombre, marca, dirección o población en toda la caché. */
+    suspend fun searchByName(query: String): List<OfficialStation> = withContext(Dispatchers.IO) {
+        val file = ensureCache()
+        val q = query.lowercase()
+        val result = ArrayList<OfficialStation>(64)
+        try {
+            parseAll(file, q, result)
+        } catch (e: Exception) {
+            cacheFile.delete()
+            val result2 = ArrayList<OfficialStation>(64)
+            parseAll(ensureCache(), q, result2)
+            result2.take(50)
+        }
+        result.take(50)
+    }
+
+    /** Parsea todas las estaciones de la caché y recoge las que coinciden con la consulta. */
+    private fun parseAll(file: File, query: String, result: MutableList<OfficialStation>) {
+        file.bufferedReader(Charsets.UTF_8).use { text ->
+            text.mark(1)
+            if (text.read() != 0xFEFF) text.reset()
+            JsonReader(text).use { json ->
+                json.beginObject()
+                while (json.hasNext()) {
+                    if (json.nextName() == "ListaEESSPrecio") {
+                        json.beginArray()
+                        while (json.hasNext()) {
+                            val dto = adapter.read(json) ?: continue
+                            val station = dto.toOfficialStation() ?: continue
+                            if (station.brand?.lowercase()?.contains(query) == true ||
+                                station.address?.lowercase()?.contains(query) == true ||
+                                station.town?.lowercase()?.contains(query) == true ||
+                                station.province?.lowercase()?.contains(query) == true
+                            ) {
+                                result += station
+                            }
+                        }
+                        json.endArray()
+                    } else {
+                        json.skipValue()
+                    }
+                }
+                json.endObject()
+            }
+        }
+    }
+
     private fun parse(file: File, box: GeoBox): List<OfficialStation> {
         val result = ArrayList<OfficialStation>(256)
         file.bufferedReader(Charsets.UTF_8).use { text ->

@@ -35,6 +35,9 @@ interface StationRepository {
      */
     suspend fun nearby(latitude: Double, longitude: Double, radiusMeters: Int): List<StationWithDistance>
 
+    /** Busca gasolineras oficiales por nombre, marca, dirección o población en toda España. */
+    suspend fun searchByName(query: String): List<StationWithDistance>
+
     /** Gasolineras oficiales dentro del corredor de una ruta OSRM. */
     suspend fun stationsAlongRoute(
         originLat: Double,
@@ -88,6 +91,20 @@ class StationRepositoryImpl @Inject constructor(
                 )
             )
         }.sortedBy { it.distanceMeters }
+    }
+
+    override suspend fun searchByName(query: String): List<StationWithDistance> = withContext(Dispatchers.IO) {
+        val officials = ministryClient.searchByName(query)
+        if (officials.isEmpty()) return@withContext emptyList()
+
+        val persisted = persistOfficials(officials)
+        officials.mapNotNull { official ->
+            val station = persisted[official.id] ?: return@mapNotNull null
+            StationWithDistance(
+                station = station,
+                distanceMeters = 0.0 // No hay ubicación de referencia
+            )
+        }
     }
 
     override suspend fun stationsAlongRoute(

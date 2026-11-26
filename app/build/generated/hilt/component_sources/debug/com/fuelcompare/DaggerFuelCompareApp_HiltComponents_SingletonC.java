@@ -418,25 +418,25 @@ public final class DaggerFuelCompareApp_HiltComponents_SingletonC {
 
     @IdentifierNameString
     private static final class LazyClassKeyProvider {
+      static String com_fuelcompare_ui_screens_VehicleDetailViewModel = "com.fuelcompare.ui.screens.VehicleDetailViewModel";
+
+      static String com_fuelcompare_ui_screens_HomeViewModel = "com.fuelcompare.ui.screens.HomeViewModel";
+
       static String com_fuelcompare_ui_screens_DiscountsViewModel = "com.fuelcompare.ui.screens.DiscountsViewModel";
 
       static String com_fuelcompare_ui_screens_VehiclesViewModel = "com.fuelcompare.ui.screens.VehiclesViewModel";
 
-      static String com_fuelcompare_ui_screens_HomeViewModel = "com.fuelcompare.ui.screens.HomeViewModel";
+      @KeepFieldType
+      VehicleDetailViewModel com_fuelcompare_ui_screens_VehicleDetailViewModel2;
 
-      static String com_fuelcompare_ui_screens_VehicleDetailViewModel = "com.fuelcompare.ui.screens.VehicleDetailViewModel";
+      @KeepFieldType
+      HomeViewModel com_fuelcompare_ui_screens_HomeViewModel2;
 
       @KeepFieldType
       DiscountsViewModel com_fuelcompare_ui_screens_DiscountsViewModel2;
 
       @KeepFieldType
       VehiclesViewModel com_fuelcompare_ui_screens_VehiclesViewModel2;
-
-      @KeepFieldType
-      HomeViewModel com_fuelcompare_ui_screens_HomeViewModel2;
-
-      @KeepFieldType
-      VehicleDetailViewModel com_fuelcompare_ui_screens_VehicleDetailViewModel2;
     }
   }
 
@@ -488,19 +488,19 @@ public final class DaggerFuelCompareApp_HiltComponents_SingletonC {
 
     @IdentifierNameString
     private static final class LazyClassKeyProvider {
-      static String com_fuelcompare_ui_screens_VehicleDetailViewModel = "com.fuelcompare.ui.screens.VehicleDetailViewModel";
-
       static String com_fuelcompare_ui_screens_DiscountsViewModel = "com.fuelcompare.ui.screens.DiscountsViewModel";
+
+      static String com_fuelcompare_ui_screens_VehicleDetailViewModel = "com.fuelcompare.ui.screens.VehicleDetailViewModel";
 
       static String com_fuelcompare_ui_screens_HomeViewModel = "com.fuelcompare.ui.screens.HomeViewModel";
 
       static String com_fuelcompare_ui_screens_VehiclesViewModel = "com.fuelcompare.ui.screens.VehiclesViewModel";
 
       @KeepFieldType
-      VehicleDetailViewModel com_fuelcompare_ui_screens_VehicleDetailViewModel2;
+      DiscountsViewModel com_fuelcompare_ui_screens_DiscountsViewModel2;
 
       @KeepFieldType
-      DiscountsViewModel com_fuelcompare_ui_screens_DiscountsViewModel2;
+      VehicleDetailViewModel com_fuelcompare_ui_screens_VehicleDetailViewModel2;
 
       @KeepFieldType
       HomeViewModel com_fuelcompare_ui_screens_HomeViewModel2;

@@ -265,7 +265,27 @@ La aplicación debe calcular:
 
 ---
 
-## 13. PANTALLA PRINCIPAL ("HOY")
+## 13. BÚSQUEDA DE GASOLINERAS POR NOMBRE
+
+La aplicación debe permitir buscar gasolineras por nombre o marca en toda la base de datos local.
+
+- Campo de texto "Buscar gasolinera por nombre" en la pantalla principal.
+- Filtra por nombre, marca, dirección y población.
+- Muestra hasta 10 resultados con nombre, marca/población y botón de favorito.
+- Permite marcar/desmarcar favoritas desde los resultados.
+
+### TODO: Ruta de punto A a punto B (opción b)
+
+Permitir al usuario establecer una ruta de punto A a punto B y mostrar las gasolineras a una distancia de X kms en sus cercanías.
+
+- Usar `StationRepository.stationsAlongRoute` (ya implementado en datos).
+- Selector de corredor (metros) y cálculo de coste/km.
+- OSRM para geometría de la ruta.
+- Dibujar la polilínea y marcar gasolineras dentro del corredor.
+
+---
+
+## 14. PANTALLA PRINCIPAL ("HOY")
 
 La pantalla principal debe responder directamente a la pregunta: **"¿Qué me sale más barato hoy?"**
 

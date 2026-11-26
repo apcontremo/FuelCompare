@@ -37,6 +37,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -261,6 +262,76 @@ fun HomeScreen(
                 label = { Text("⭐ Solo favoritas") }
             )
         }
+
+        // Buscador de gasolineras por nombre
+        item {
+            var searchQuery by remember { mutableStateOf("") }
+            var searchResults by remember { mutableStateOf<List<com.fuelcompare.data.model.Station>>(emptyList()) }
+            androidx.compose.runtime.LaunchedEffect(searchQuery) {
+                searchResults = viewModel.searchStationsByName(searchQuery)
+            }
+            Column(Modifier.fillMaxWidth()) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    label = { Text("Buscar gasolinera por nombre") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+                if (searchQuery.isNotBlank()) {
+                    if (searchResults.isNotEmpty()) {
+                        Text(
+                            "Resultados (${searchResults.size})",
+                            style = MaterialTheme.typography.labelSmall,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                        searchResults.take(10).forEach { station ->
+                            Card(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 4.dp)
+                            ) {
+                                Row(
+                                    Modifier.padding(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(station.name, style = MaterialTheme.typography.bodyMedium)
+                                        Text(
+                                            listOfNotNull(station.brand, station.town, station.address)
+                                                .filter { it.isNotBlank() }
+                                                .joinToString(" · "),
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = {
+                                            viewModel.toggleFavorite(station)
+                                            // Actualizar el estado local para feedback inmediato
+                                            searchResults = searchResults.map { s ->
+                                                if (s.id == station.id) s.copy(isFavorite = !s.isFavorite) else s
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = if (station.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                                            contentDescription = "Favorita",
+                                            tint = if (station.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        Text(
+                            "No se encontraron gasolineras con ese nombre.",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                    }
+                }
+            }
+        }
         item {
             Button(
                 onClick = ::searchWithPermission,
@@ -314,7 +385,8 @@ fun HomeScreen(
                     distanceMeters = bestOption.distanceMeters ?: 0.0,
                     stationLat = bestStation?.latitude,
                     stationLon = bestStation?.longitude,
-                    bestByFuelType = bestByFuelType
+                    bestByFuelType = bestByFuelType,
+                    nearbyStations = state.nearby
                 )
             }
         }
@@ -343,8 +415,14 @@ fun HomeScreen(
         // Vista de mapa o lista
         if (showMap && state.nearby.isNotEmpty()) {
             item {
+                // Filtrar por favoritas si está activo
+                val mapStations = if (state.showFavoritesOnly) {
+                    state.nearby.filter { it.station.isFavorite }
+                } else {
+                    state.nearby
+                }
                 // Filtro por combustible en el mapa
-                val fuelTypes = state.nearby.flatMap { it.options.map { o -> o.fuelTypeLabel } }.distinct().sorted()
+                val fuelTypes = mapStations.flatMap { it.options.map { o -> o.fuelTypeLabel } }.distinct().sorted()
                 var mapFuelFilter by remember { mutableStateOf<String?>(null) }
                 Column(Modifier.fillMaxWidth()) {
                     Row(
@@ -365,13 +443,20 @@ fun HomeScreen(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    StationMapView(
-                        stations = state.nearby,
-                        fuelFilter = mapFuelFilter,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(400.dp)
-                    )
+                    if (mapStations.isEmpty()) {
+                        Text(
+                            "No hay gasolineras favoritas en este radio.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    } else {
+                        StationMapView(
+                            stations = mapStations,
+                            fuelFilter = mapFuelFilter,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(400.dp)
+                        )
+                    }
                 }
             }
         } else if (state.nearby.isNotEmpty()) {
@@ -592,7 +677,8 @@ private fun RecommendationCard(
     distanceMeters: Double,
     stationLat: Double?,
     stationLon: Double?,
-    bestByFuelType: List<HomeFuelOption>
+    bestByFuelType: List<HomeFuelOption>,
+    nearbyStations: List<HomeStationRow>
 ) {
     val context = LocalContext.current
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -621,10 +707,31 @@ private fun RecommendationCard(
                 Metric("Precio/L", format(pricePerLiter, 3) + " €")
             }
             Spacer(Modifier.height(12.dp))
-            Text(
-                "Distancia: ${formatDistance(distanceMeters)}",
-                style = MaterialTheme.typography.bodySmall
-            )
+            if (stationLat != null && stationLon != null) {
+                OutlinedButton(
+                    onClick = {
+                        val uri = Uri.parse("geo:$stationLat,$stationLon?q=$stationLat,$stationLon($stationName)")
+                        val intent = Intent(Intent.ACTION_VIEW, uri)
+                        intent.setPackage("com.google.android.apps.maps")
+                        try {
+                            context.startActivity(intent)
+                        } catch (e: Exception) {
+                            val fallback = Intent(Intent.ACTION_VIEW, uri)
+                            context.startActivity(fallback)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("a ${formatDistance(distanceMeters)}")
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Default.Navigation, contentDescription = "Navegar")
+                }
+            } else {
+                Text(
+                    "Distancia: ${formatDistance(distanceMeters)}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
 
             // Segundo apartado: otras opciones por tipo de combustible
             if (bestByFuelType.size > 1) {
@@ -645,11 +752,13 @@ private fun RecommendationCard(
                             2 -> "🥉"
                             else -> null
                         }
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        // Buscar la estación correspondiente para distancia y navegación
+                        val optionStation = nearbyStations.firstOrNull { it.station.name == option.stationName }
+                        val optionLat = optionStation?.station?.latitude
+                        val optionLon = optionStation?.station?.longitude
+                        val optionDist = optionStation?.distanceMeters ?: option.distanceMeters ?: 0.0
+
+                        Column(Modifier.fillMaxWidth()) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -658,77 +767,83 @@ private fun RecommendationCard(
                                     Text(medal, style = MaterialTheme.typography.bodyMedium)
                                 }
                                 Text(
-                                    "${option.fuelTypeLabel} · ${option.vehicleName ?: "—"}",
+                                    option.fuelTypeLabel,
                                     style = if (index < 3) MaterialTheme.typography.bodyMedium
                                     else MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 )
                             }
-                            Column(horizontalAlignment = Alignment.End) {
-                                if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
-                                    Text(
-                                        "${format(option.pricePerLiter, 2)} €/L",
-                                        style = MaterialTheme.typography.bodySmall.copy(
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
-                                        )
-                                    )
-                                    Text(
-                                        "${format(option.effectivePricePerLiter, 2)} €/L",
-                                        style = if (index < 3) MaterialTheme.typography.bodyMedium.copy(
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                        else MaterialTheme.typography.bodySmall.copy(
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                    )
-                                } else {
-                                    Text(
-                                        "${format(option.pricePerLiter, 2)} €/L",
-                                        style = if (index < 3) MaterialTheme.typography.bodyMedium
-                                        else MaterialTheme.typography.bodySmall.copy(
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    )
-                                }
-                                if (option.costPerKm != null) {
-                                    Text(
-                                        "${format(option.costPerKm, 4)} €/km",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (index < 3) {
-                                            MaterialTheme.colorScheme.onSurface
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
+                            Text(
+                                option.vehicleName ?: "—",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                            Text(
+                                option.stationName,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                            if (optionLat != null && optionLon != null) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val uri = Uri.parse("geo:$optionLat,$optionLon?q=$optionLat,$optionLon(${option.stationName})")
+                                        val intent = Intent(Intent.ACTION_VIEW, uri)
+                                        intent.setPackage("com.google.android.apps.maps")
+                                        try {
+                                            context.startActivity(intent)
+                                        } catch (e: Exception) {
+                                            val fallback = Intent(Intent.ACTION_VIEW, uri)
+                                            context.startActivity(fallback)
                                         }
-                                    )
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text("a ${formatDistance(optionDist)}")
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(Icons.Default.Navigation, contentDescription = "Navegar")
                                 }
+                            } else {
+                                Text(
+                                    "Distancia: ${formatDistance(optionDist)}",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                )
+                            }
+                            if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
+                                Text(
+                                    "${format(option.pricePerLiter, 2)} €/L",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
+                                    )
+                                )
+                                Text(
+                                    "${format(option.effectivePricePerLiter, 2)} €/L (${format(option.costPerKm ?: 0.0, 4)} €/km)",
+                                    style = if (index < 3) MaterialTheme.typography.bodyMedium.copy(
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    else MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                            } else {
+                                Text(
+                                    "${format(option.pricePerLiter, 2)} €/L (${format(option.costPerKm ?: 0.0, 4)} €/km)",
+                                    style = if (index < 3) MaterialTheme.typography.bodyMedium
+                                    else MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                )
                             }
                         }
-                    }
-                }
-            }
-
-            // Botón de navegación
-            if (stationLat != null && stationLon != null) {
-                Spacer(Modifier.height(12.dp))
-                Button(
-                    onClick = {
-                        val uri = Uri.parse("geo:$stationLat,$stationLon?q=$stationLat,$stationLon($stationName)")
-                        val intent = Intent(Intent.ACTION_VIEW, uri)
-                        intent.setPackage("com.google.android.apps.maps")
-                        try {
-                            context.startActivity(intent)
-                        } catch (e: Exception) {
-                            val fallback = Intent(Intent.ACTION_VIEW, uri)
-                            context.startActivity(fallback)
+                        if (index < bestByFuelType.lastIndex) {
+                            HorizontalDivider(Modifier.padding(vertical = 4.dp))
                         }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Navigation, contentDescription = "Navegar")
-                    Spacer(Modifier.width(8.dp))
-                    Text("Navegar a esta gasolinera")
+                    }
                 }
             }
         }
@@ -773,10 +888,23 @@ private fun NearbyStationCard(
                         )
                     }
                 }
-                Text(
-                    formatDistance(row.distanceMeters),
-                    style = MaterialTheme.typography.labelLarge
-                )
+                OutlinedButton(
+                    onClick = {
+                        val uri = Uri.parse("geo:${row.station.latitude},${row.station.longitude}?q=${row.station.latitude},${row.station.longitude}(${row.station.name})")
+                        val intent = Intent(Intent.ACTION_VIEW, uri)
+                        intent.setPackage("com.google.android.apps.maps")
+                        try {
+                            context.startActivity(intent)
+                        } catch (e: Exception) {
+                            val fallback = Intent(Intent.ACTION_VIEW, uri)
+                            context.startActivity(fallback)
+                        }
+                    }
+                ) {
+                    Text("a ${formatDistance(row.distanceMeters)}")
+                    Spacer(Modifier.width(4.dp))
+                    Icon(Icons.Default.Navigation, contentDescription = "Navegar")
+                }
             }
             row.station.address?.takeIf { it.isNotBlank() }?.let { address ->
                 Spacer(Modifier.height(2.dp))
@@ -867,24 +995,6 @@ private fun NearbyStationCard(
                 }
             }
             Spacer(Modifier.height(6.dp))
-            OutlinedButton(
-                onClick = {
-                    val uri = Uri.parse("geo:${row.station.latitude},${row.station.longitude}?q=${row.station.latitude},${row.station.longitude}(${row.station.name})")
-                    val intent = Intent(Intent.ACTION_VIEW, uri)
-                    intent.setPackage("com.google.android.apps.maps")
-                    try {
-                        context.startActivity(intent)
-                    } catch (e: Exception) {
-                        val fallback = Intent(Intent.ACTION_VIEW, uri)
-                        context.startActivity(fallback)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(Icons.Default.Navigation, contentDescription = "Navegar")
-                Spacer(Modifier.width(8.dp))
-                Text("Navegar a esta gasolinera")
-            }
         }
     }
 }

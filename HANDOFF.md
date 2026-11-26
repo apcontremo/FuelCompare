@@ -72,7 +72,7 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 1. **Ajustes reales** con `AppSettingsDao`: radio (5/10/20 km), km/mes, corredor. Conectar con Home/Stations.
 2. **Pantalla de gasolineras dedicada:** restaurar `StationsScreen`/`StationsViewModel` con el nuevo flujo de `HomeViewModel` (ya corregido el bloqueo de UI).
 3. **Pantalla de descuentos dedicada:** `DiscountsScreen` + CRUD en `DiscountsViewModel` + ruta en `AppNav.kt`.
-4. **Ruta:** pantalla origen/destino usando `StationRepository.stationsAlongRoute` (ya implementado en datos) + selector de corredor y coste/km.
+4. **Ruta (TODO - opción b):** pantalla origen/destino usando `StationRepository.stationsAlongRoute` (ya implementado en datos) + selector de corredor y coste/km. Permitir al usuario establecer una ruta de punto A a punto B y mostrar las gasolineras a una distancia de X kms en sus cercanías.
 5. **Home:** incorporar `Detour` (OSRM con waypoint) al ranking de coste/km.
 6. **Spritmonitor real:** implementar `ConsumptionReferenceSource` (CSV/API/scraping controlado) sin tocar dominio ni UI.
 7. **Mapas:** OSMDroid ya está como dependencia; valorar visualización en mapa.
