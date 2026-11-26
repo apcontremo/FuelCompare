@@ -1,0 +1,127 @@
+# FuelCompare — HANDOFF (última actualización: 26/11/2026)
+
+> Para el siguiente LLM. Lea este documento antes de tocar código. Tokens limitados:
+> prioriza bases sólidas, compila y prueba antes de seguir.
+
+## 1. Estado actual (verificado en dispositivo Xiaomi 2412DPC0AG)
+
+### ✅ Build y tests
+
+```
+./gradlew :app:assembleDebug :app:testDebugUnitTest --console=plain
+→ BUILD SUCCESSFUL
+→ tests pasando
+```
+
+### ✅ Instalación en dispositivo
+
+```
+export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+./gradlew :app:assembleDebug
+~/Library/Android/sdk/platform-tools/adb install -r app/build/outputs/apk/debug/app-debug.apk
+~/Library/Android/sdk/platform-tools/adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
+```
+
+### ✅ Pantallas funcionales
+
+| Pantalla | Estado | Qué hace |
+|---|---|---|
+| **Hoy** | ✅ | Recomendación por coste/km con selector de vehículo (Mis coches / Coche específico / Todos), lista de estaciones con opciones de combustible por coche, coste por km, mejor opción en verde, alternativas. |
+| **Vehículos** | ✅ | Lista, alta, **edición** y **borrado** de vehículos. Navegación a detalle. |
+| **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
+| **Ajustes** | ✅ | Fuentes y estado de integraciones. |
+| **Gasolineras** | ⚠️ | Integrada en "Hoy" (lista cercana con precios). Pantalla dedicada `StationsScreen`/`StationsViewModel` fue eliminada temporalmente por bugs de estado. |
+| **Descuentos** | ⚠️ | Lógica de dominio lista (`Discount`, `PricingEngine`, `FuelRepository.saveDiscount`/`activeDiscounts`) pero sin UI dedicada. `DiscountsViewModel` está simplificado. |
+
+### ✅ Correcciones clave de esta sesión
+
+1. **GLP visible en gasolineras:** `MinistryApi.kt` — `@SerializedName` corregido: `"Precio Gases licuados del petróleo"` y `"Precio Gas Natural Comprimido"` (antes eran `"Precio GLP"` y `"Precio GNC"` que nunca coincidían).
+2. **Fuente de referencia embebida:** `EmbeddedConsumptionReferenceSource.kt` (nuevo) con ~45 modelos españoles y consumos medios. Conectado en `AppModule.kt` en lugar de `NoopReferenceSource`.
+3. **Búsqueda de referencia en detalle vehículo:** `VehicleDetailViewModel.searchReference(query)` + UI en `AddFuelDialog` (botón "Buscar referencia" que rellena consumo automático).
+4. **Editar y borrar vehículos:** `VehiclesViewModel.updateVehicle`/`deleteVehicle` + `VehiclesScreen` con botones Editar/Eliminar por fila y diálogos de confirmación.
+5. **Nueva pantalla "Hoy" con selector de coche:** `HomeViewModel` reescrito con `VehicleSelection` (AllVehicles / Single / AllPrices), `HomeFuelOption`, `HomeStationRow`. Marca el mejor coste/km por estación en verde.
+6. **MinistryClient:** descarga JSON a caché de disco (TTL 6h), parseo streaming Gson, filtro por caja geográfica `GeoBox`. Todo en `Dispatchers.IO` (no bloquea UI).
+7. **GeoBox:** nueva clase en `GeoUtils.kt` para prefiltro geográfico eficiente.
+
+---
+
+## 2. Entorno de build
+
+**⚠️ JDK 17 obligatoria.** Gradle 9.3.0 no acepta JDK 27 (temurin-27 falla con jlink/core-for-system-modules). El JBR de Android Studio tampoco sirve.
+
+```bash
+export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+java -version  # debe ser openjdk 17.x Temurin
+```
+
+**Comandos de éxito:**
+```bash
+export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+./gradlew :app:assembleDebug :app:testDebugUnitTest --console=plain
+# → BUILD SUCCESSFUL en ~5-10s
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
+```
+
+**Nota:** No hay git repo en `/Users/contremo/trabajo/FuelCompare` (no es repositorio). No hay rollback VCS.
+
+---
+
+## 3. Próximos pasos recomendados (por prioridad)
+
+1. **Ajustes reales** con `AppSettingsDao`: radio (5/10/20 km), km/mes, corredor. Conectar con Home/Stations.
+2. **Pantalla de gasolineras dedicada:** restaurar `StationsScreen`/`StationsViewModel` con el nuevo flujo de `HomeViewModel` (ya corregido el bloqueo de UI).
+3. **Pantalla de descuentos dedicada:** `DiscountsScreen` + CRUD en `DiscountsViewModel` + ruta en `AppNav.kt`.
+4. **Ruta:** pantalla origen/destino usando `StationRepository.stationsAlongRoute` (ya implementado en datos) + selector de corredor y coste/km.
+5. **Home:** incorporar `Detour` (OSRM con waypoint) al ranking de coste/km.
+6. **Spritmonitor real:** implementar `ConsumptionReferenceSource` (CSV/API/scraping controlado) sin tocar dominio ni UI.
+7. **Mapas:** OSMDroid ya está como dependencia; valorar visualización en mapa.
+
+---
+
+## 4. Archivos clave (últimos cambios)
+
+```
+app/src/main/java/com/fuelcompare/ui/screens/
+  HomeScreen.kt                + HomeViewModel.kt       (selector coche, opciones combustible, mejor en verde)
+  VehiclesScreen.kt            + VehiclesViewModel.kt   (alta/edición/borrado vehículos)
+  VehicleDetailScreen.kt       + VehicleDetailViewModel.kt (combustibles, repostajes, búsqueda referencia)
+  SettingsScreen.kt
+app/src/main/java/com/fuelcompare/domain/
+  PricingEngine.kt             CostEngine.kt        ConsumptionCalculator.kt
+  RecommendationEngine.kt      GeoUtils.kt          (incluye GeoBox)
+app/src/main/java/com/fuelcompare/data/remote/
+  MinistryApi.kt               (DTO corregido: GLP/GNC)
+  MinistryClient.kt            (descarga streaming + caché disco, NUEVO)
+  OverpassApi.kt               OsrmApi.kt          ReferenceSource.kt
+  EmbeddedConsumptionReferenceSource.kt (~45 modelos, NUEVO)
+app/src/main/java/com/fuelcompare/data/repository/
+  FuelRepository.kt            StationRepository.kt (usa MinistryClient + GeoBox)
+app/src/main/java/com/fuelcompare/di/AppModule.kt   (Hilt, reference source = Embedded)
+app/src/test/java/com/fuelcompare/domain/
+  CoreEngineTest.kt            GeoAndParsingTest.kt
+prompt.md                      (especificación completa, actualizada)
+HANDOFF.md                     (este archivo)
+ARCHITECTURE.md                (bases y checklist)
+README.md                      (resumen rápido)
+```
+
+---
+
+## 5. Limitaciones y trampas conocidas
+
+1. **No usar `@Upsert` en `StationPrice`**: índice único `(stationId, fuelType)` no lo cubre. Usar `savePrice` (get → insert/update).
+2. `fallbackToDestructiveMigration()`: desarrollo solo; migraciones reales antes de publicar.
+3. `Station.brand` / `Discount.brand`: comparar en minúsculas y `trim`.
+4. `HomeViewModel.refresh()`: foto puntual, no observa cambios en caliente.
+5. Distancias no se persisten; `RecommendationEngine` recibe `distancesKm`.
+6. Precio manual sobre estación verificada: `savePrice` reemplaza oficial (`isManual = true`).
+7. Favoritas no se filtran ni priorizan todavía.
+8. Spritmonitor: fuente embebida como base funcional; sin API pública real todavía.
+9. Errores de red: mensajes amigables básicos (timeout, sin conexión, IOException).
+10. Fechas repostaje: `dd/MM/yyyy`; inválida → hoy.
+11. `FuelType.OTHER`: sin precio en Ministerio; requiere precio manual.
+12. Sin refresco periódico ni WorkManager.
+13. Sin mapas todavía (OSMDroid en dependencias, sin uso).
+14. `AppSettingsDao` existe pero no se usa en ajustes reales.
+15. JDK 17 requerida (evitar JDK 27 / temurin-27).

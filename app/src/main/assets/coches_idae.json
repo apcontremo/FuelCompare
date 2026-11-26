@@ -1,0 +1,112 @@
+{
+  "vehicles": [
+    {
+      "marca": "Citroën",
+      "modelo": "C-Elysée",
+      "version": "1.2 PureTech",
+      "combustible": "Gasolina",
+      "potenciaCv": 82,
+      "consumoL100km": 6.8,
+      "consumoKwh100km": null
+    },
+    {
+      "marca": "Citroën",
+      "modelo": "C-Elysée",
+      "version": "1.6 VTi",
+      "combustible": "Gasolina",
+      "potenciaCv": 115,
+      "consumoL100km": 7.33,
+      "consumoKwh100km": null
+    },
+    {
+      "marca": "Citroën",
+      "modelo": "C-Elysée",
+      "version": "1.6 BlueHDi",
+      "combustible": "Diésel",
+      "potenciaCv": 100,
+      "consumoL100km": 4.5,
+      "consumoKwh100km": null
+    },
+    {
+      "marca": "Citroën",
+      "modelo": "C-Elysée",
+      "version": "1.6 VTi GLP",
+      "combustible": "GLP",
+      "potenciaCv": 115,
+      "consumoL100km": 8.2,
+      "consumoKwh100km": null
+    },
+    {
+      "marca": "Hyundai",
+      "modelo": "Accent",
+      "version": "1.4",
+      "combustible": "Gasolina",
+      "potenciaCv": 100,
+      "consumoL100km": 6.5,
+      "consumoKwh100km": null
+    },
+    {
+      "marca": "Hyundai",
+      "modelo": "Accent",
+      "version": "1.5 CRDi",
+      "combustible": "Diésel",
+      "potenciaCv": 90,
+      "consumoL100km": 4.8,
+      "consumoKwh100km": null
+    },
+    {
+      "marca": "Opel",
+      "modelo": "Corsa",
+      "version": "1.2 Turbo",
+      "combustible": "Gasolina",
+      "potenciaCv": 100,
+      "consumoL100km": 5.5,
+      "consumoKwh100km": null
+    },
+    {
+      "marca": "Opel",
+      "modelo": "Corsa",
+      "version": "1.5 Turbo D",
+      "combustible": "Diésel",
+      "potenciaCv": 102,
+      "consumoL100km": 4.6,
+      "consumoKwh100km": null
+    },
+    {
+      "marca": "Opel",
+      "modelo": "Corsa",
+      "version": "1.2 Turbo GLP",
+      "combustible": "GLP",
+      "potenciaCv": 100,
+      "consumoL100km": 8.0,
+      "consumoKwh100km": null
+    },
+    {
+      "marca": "Toyota",
+      "modelo": "Corolla",
+      "version": "1.8 Hybrid",
+      "combustible": "Gasolina",
+      "potenciaCv": 122,
+      "consumoL100km": 4.8,
+      "consumoKwh100km": null
+    },
+    {
+      "marca": "Toyota",
+      "modelo": "Yaris",
+      "version": "1.5 Hybrid",
+      "combustible": "Gasolina",
+      "potenciaCv": 116,
+      "consumoL100km": 4.4,
+      "consumoKwh100km": null
+    },
+    {
+      "marca": "Tesla",
+      "modelo": "Model 3",
+      "version": "Standard Range",
+      "combustible": "Eléctrico",
+      "potenciaCv": 283,
+      "consumoL100km": null,
+      "consumoKwh100km": 14.5
+    }
+  ]
+}

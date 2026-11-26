@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.fuelcompare.domain.CoreEngineTest" tests="10" skipped="0" failures="0" errors="0" timestamp="2026-11-26T17:45:42.053Z" hostname="Sergios-MacBook-Pro.local" time="0.024">
+  <properties/>
+  <testcase name="distancia haversine Madrid-Barcelona aprox 505 km" classname="com.fuelcompare.domain.CoreEngineTest" time="0.001"/>
+  <testcase name="recomendacion aplica descuento de marca sin distinguir mayusculas" classname="com.fuelcompare.domain.CoreEngineTest" time="0.011"/>
+  <testcase name="descuento lineal y porcentual se combinan" classname="com.fuelcompare.domain.CoreEngineTest" time="0.0"/>
+  <testcase name="ranking ordena por coste por km" classname="com.fuelcompare.domain.CoreEngineTest" time="0.01"/>
+  <testcase name="precio efectivo nunca es negativo" classname="com.fuelcompare.domain.CoreEngineTest" time="0.0"/>
+  <testcase name="sin kilometros no hay consumo" classname="com.fuelcompare.domain.CoreEngineTest" time="0.0"/>
+  <testcase name="punto sobre la ruta tiene distancia casi cero" classname="com.fuelcompare.domain.CoreEngineTest" time="0.001"/>
+  <testcase name="coste por km usa precio efectivo y consumo" classname="com.fuelcompare.domain.CoreEngineTest" time="0.0"/>
+  <testcase name="consumo historico es media ponderada" classname="com.fuelcompare.domain.CoreEngineTest" time="0.0"/>
+  <testcase name="ultimos N repostajes" classname="com.fuelcompare.domain.CoreEngineTest" time="0.0"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

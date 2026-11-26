@@ -1,0 +1,21 @@
+# Android
+*.hprof
+local.properties
+.gradle/
+build/
+app/build/
+*.apk
+*.ap_
+*.dex
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+
+# Keystore
+*.jks
+*.keystore

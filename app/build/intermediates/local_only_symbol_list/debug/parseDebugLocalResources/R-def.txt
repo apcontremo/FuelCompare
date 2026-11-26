@@ -1,0 +1,9 @@
+R_DEF: Internal format may change without notice
+local
+id station_detail
+id station_fuel_type
+id station_price
+id station_title
+id station_vehicle
+layout station_info_window
+style Theme.FuelCompare
