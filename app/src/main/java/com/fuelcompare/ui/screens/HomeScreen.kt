@@ -31,14 +31,15 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import com.fuelcompare.data.model.FuelType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +51,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -227,6 +229,46 @@ fun HomeScreen(
             }
         }
 
+        // Selector de combustible
+        item {
+            val availableFuelTypes = when (currentSelection) {
+                is VehicleSelection.Single -> state.fuels
+                    .filter { it.vehicleId == currentSelection.vehicleId }
+                    .map { it.type }
+                    .distinct()
+                    .sortedBy { it.labelEs() }
+                else -> state.fuels
+                    .map { it.type }
+                    .distinct()
+                    .sortedBy { it.labelEs() }
+            }
+
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    "Combustible para el cálculo",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    FilterChip(
+                        selected = state.selectedFuelType == null,
+                        onClick = { viewModel.setFuelTypeFilter(null) },
+                        label = { Text("Todos") }
+                    )
+                    availableFuelTypes.forEach { fuelType ->
+                        FilterChip(
+                            selected = state.selectedFuelType == fuelType,
+                            onClick = { viewModel.setFuelTypeFilter(fuelType) },
+                            label = { Text(fuelType.labelEs()) }
+                        )
+                    }
+                }
+            }
+        }
+
         // Resumen
         item {
             Text(
@@ -268,6 +310,12 @@ fun HomeScreen(
             var searchQuery by remember { mutableStateOf("") }
             var searchResults by remember { mutableStateOf<List<com.fuelcompare.data.model.Station>>(emptyList()) }
             androidx.compose.runtime.LaunchedEffect(searchQuery) {
+                if (searchQuery.isBlank()) {
+                    searchResults = emptyList()
+                    return@LaunchedEffect
+                }
+                // Pequeño debounce: evita lanzar una búsqueda por cada tecla.
+                kotlinx.coroutines.delay(350)
                 searchResults = viewModel.searchStationsByName(searchQuery)
             }
             Column(Modifier.fillMaxWidth()) {
@@ -361,10 +409,27 @@ fun HomeScreen(
             item { ErrorCard(error, onRetry = ::searchWithPermission) }
         }
 
+        // Filtrar estaciones por combustible seleccionado y por favoritas
+        val selectedFuelLabel = state.selectedFuelType?.labelEs()
+        val filteredNearby = state.nearby.filter { row ->
+            // Si hay filtro de combustible, solo mostrar estaciones que tengan ese combustible
+            if (state.selectedFuelType != null) {
+                row.options.any { it.fuelTypeLabel == selectedFuelLabel }
+            } else {
+                row.options.isNotEmpty()
+            }
+        }.filter { row ->
+            if (state.showFavoritesOnly) {
+                row.station.isFavorite
+            } else {
+                true
+            }
+        }
+
         // Mejor opción global
-        val allOptions = state.nearby.flatMap { it.options }
+        val allOptions = filteredNearby.flatMap { it.options }
         val bestOption = allOptions.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }
-        val bestStation = state.nearby.firstOrNull { it.station.id == bestOption?.stationId }?.station
+        val bestStation = filteredNearby.firstOrNull { it.station.id == bestOption?.stationId }?.station
 
         val bestByFuelType = allOptions
             .filter { it.costPerKm != null }
@@ -386,13 +451,14 @@ fun HomeScreen(
                     stationLat = bestStation?.latitude,
                     stationLon = bestStation?.longitude,
                     bestByFuelType = bestByFuelType,
-                    nearbyStations = state.nearby
+                    nearbyStations = filteredNearby,
+                    state = state
                 )
             }
         }
 
         // Toggle lista/mapa
-        if (state.nearby.isNotEmpty()) {
+        if (filteredNearby.isNotEmpty()) {
             item {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -413,13 +479,13 @@ fun HomeScreen(
         }
 
         // Vista de mapa o lista
-        if (showMap && state.nearby.isNotEmpty()) {
+        if (showMap && filteredNearby.isNotEmpty()) {
             item {
                 // Filtrar por favoritas si está activo
                 val mapStations = if (state.showFavoritesOnly) {
-                    state.nearby.filter { it.station.isFavorite }
+                    filteredNearby.filter { it.station.isFavorite }
                 } else {
-                    state.nearby
+                    filteredNearby
                 }
                 // Filtro por combustible en el mapa
                 val fuelTypes = mapStations.flatMap { it.options.map { o -> o.fuelTypeLabel } }.distinct().sorted()
@@ -445,7 +511,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(8.dp))
                     if (mapStations.isEmpty()) {
                         Text(
-                            "No hay gasolineras favoritas en este radio.",
+                            "No hay gasolineras con este combustible en este radio.",
                             style = MaterialTheme.typography.bodyMedium
                         )
                     } else {
@@ -459,37 +525,30 @@ fun HomeScreen(
                     }
                 }
             }
-        } else if (state.nearby.isNotEmpty()) {
-            val displayNearby = if (state.showFavoritesOnly) {
-                state.nearby.filter { it.station.isFavorite }
-            } else {
-                state.nearby
+        } else if (filteredNearby.isNotEmpty()) {
+            item {
+                Text(
+                    "Gasolineras cercanas (${filteredNearby.size})" +
+                        if (state.showFavoritesOnly) " (solo favoritas)" else "",
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    "Opciones de combustible por vehículo · verde = más económica de la estación",
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
-            if (displayNearby.isNotEmpty()) {
-                item {
-                    Text(
-                        "Gasolineras cercanas (${displayNearby.size})" +
-                            if (state.showFavoritesOnly) " (solo favoritas)" else "",
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Text(
-                        "Opciones de combustible por vehículo · verde = más económica de la estación",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                items(displayNearby, key = { it.station.id }) { row ->
-                    NearbyStationCard(
-                        row = row,
-                        onToggleFavorite = { viewModel.toggleFavorite(row.station) }
-                    )
-                }
-            } else if (state.showFavoritesOnly) {
-                item {
-                    Text(
-                        "No tienes gasolineras favoritas en este radio.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                }
+            items(filteredNearby, key = { it.station.id }) { row ->
+                NearbyStationCard(
+                    row = row,
+                    onToggleFavorite = { viewModel.toggleFavorite(row.station) }
+                )
+            }
+        } else if (state.showFavoritesOnly) {
+            item {
+                Text(
+                    "No tienes gasolineras favoritas en este radio.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
         }
 
@@ -533,6 +592,9 @@ private fun StationMapView(
     // Encontrar centro inicial
     val centerLat = filteredStations.firstOrNull()?.station?.latitude ?: 40.4168
     val centerLon = filteredStations.firstOrNull()?.station?.longitude ?: -3.7038
+    // Identifica el conjunto actual: solo reencuadramos cuando cambia de verdad,
+    // para no pisar el zoom/desplazamiento manual del usuario en cada recomposición.
+    val stationIds = filteredStations.map { it.station.id }
 
     AndroidView(
         factory = { ctx ->
@@ -540,6 +602,11 @@ private fun StationMapView(
             val mapView = MapView(ctx)
             mapView.setTileSource(TileSourceFactory.MAPNIK)
             mapView.setMultiTouchControls(true)
+            // Mismo tratamiento que el mapa de la pantalla Ruta: evita que el
+            // MapView dibuje fuera de su caja dentro del LazyColumn.
+            mapView.setTilesScaledToDpi(true)
+            mapView.setClipToPadding(true)
+            mapView.clipToOutline = true
             mapView.controller.setZoom(12.0)
             mapView.controller.setCenter(GeoPoint(centerLat, centerLon))
 
@@ -549,11 +616,17 @@ private fun StationMapView(
 
             mapView
         },
-        modifier = modifier,
+        modifier = modifier.clipToBounds(),
         update = { mapView ->
             mapView.overlays.clear()
             for (row in filteredStations) {
                 addStationMarker(mapView, row, greenThreshold, yellowThreshold)
+            }
+            // Encuadrar todas las estaciones cuando cambia el conjunto, esperando
+            // a que el mapa tenga tamaño (igual que en la pantalla Ruta).
+            if (mapView.tag != stationIds) {
+                mapView.tag = stationIds
+                mapView.post { fitStationsOnMap(mapView, filteredStations) }
             }
             mapView.invalidate()
         }
@@ -571,6 +644,35 @@ private fun StationMapView(
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
+    }
+}
+
+/** Encuadra el mapa para que todas las estaciones visibles quepan con margen. */
+private fun fitStationsOnMap(
+    mapView: MapView,
+    stations: List<HomeStationRow>
+) {
+    if (stations.isEmpty()) return
+
+    var minLat = Double.MAX_VALUE
+    var maxLat = -Double.MAX_VALUE
+    var minLon = Double.MAX_VALUE
+    var maxLon = -Double.MAX_VALUE
+    for (row in stations) {
+        val lat = row.station.latitude
+        val lon = row.station.longitude
+        if (lat < minLat) minLat = lat
+        if (lat > maxLat) maxLat = lat
+        if (lon < minLon) minLon = lon
+        if (lon > maxLon) maxLon = lon
+    }
+
+    if (minLat == maxLat && minLon == maxLon) {
+        mapView.controller.setZoom(14.0)
+        mapView.controller.setCenter(GeoPoint(minLat, minLon))
+    } else {
+        val box = org.osmdroid.util.BoundingBox(maxLat, maxLon, minLat, minLon)
+        mapView.zoomToBoundingBox(box, false, 80)
     }
 }
 
@@ -678,7 +780,8 @@ private fun RecommendationCard(
     stationLat: Double?,
     stationLon: Double?,
     bestByFuelType: List<HomeFuelOption>,
-    nearbyStations: List<HomeStationRow>
+    nearbyStations: List<HomeStationRow>,
+    state: HomeUiState
 ) {
     val context = LocalContext.current
     Card(modifier = Modifier.fillMaxWidth()) {
@@ -733,7 +836,7 @@ private fun RecommendationCard(
                 )
             }
 
-            // Segundo apartado: otras opciones por tipo de combustible
+            // Segundo apartado: otras opciones por cualquier estación
             if (bestByFuelType.size > 1) {
                 Spacer(Modifier.height(12.dp))
                 HorizontalDivider()
@@ -752,12 +855,6 @@ private fun RecommendationCard(
                             2 -> "🥉"
                             else -> null
                         }
-                        // Buscar la estación correspondiente para distancia y navegación
-                        val optionStation = nearbyStations.firstOrNull { it.station.name == option.stationName }
-                        val optionLat = optionStation?.station?.latitude
-                        val optionLon = optionStation?.station?.longitude
-                        val optionDist = optionStation?.distanceMeters ?: option.distanceMeters ?: 0.0
-
                         Column(Modifier.fillMaxWidth()) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -786,6 +883,10 @@ private fun RecommendationCard(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             )
+                            val optionStation = state.nearby.firstOrNull { it.station.id == option.stationId }
+                            val optionLat = optionStation?.station?.latitude
+                            val optionLon = optionStation?.station?.longitude
+                            val optionDist = optionStation?.distanceMeters ?: option.distanceMeters ?: 0.0
                             if (optionLat != null && optionLon != null) {
                                 OutlinedButton(
                                     onClick = {
