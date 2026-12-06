@@ -1,10 +1,11 @@
 package com.fuelcompare.data.remote
 
 import android.content.Context
+import android.util.Log
+import com.fuelcompare.data.model.FuelType
 import com.fuelcompare.domain.GeoBox
 import com.google.gson.Gson
-import com.google.gson.TypeAdapter
-import com.google.gson.stream.JsonReader
+import com.google.gson.GsonBuilder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
@@ -12,18 +13,32 @@ import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.Dispatcher
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
 
 /**
- * Cliente del Ministerio que evita cargar los ~12 MB de JSON en memoria.
+ * Cliente del Geoportal de carburantes (MITECO).
  *
- * - Descarga el fichero a caché de disco (TTL 6 h), así no se repite en cada búsqueda.
- * - Lo recorre con Gson en modo streaming y solo conserva las estaciones de la caja pedida.
- * - Todo se ejecuta en Dispatchers.IO: nunca bloquea el hilo principal.
+ * El antiguo endpoint EstacionesTerrestres devuelve 503 desde la migración al
+ * nuevo Geoportal. Este cliente usa las nuevas APIs:
+ *
+ * - Catálogo CSV de estaciones (~3 MB, se cachea 6 h): nombre, dirección,
+ *   municipio, provincia y coordenadas.
+ * - `POST /busquedaEstacionesMapa` por producto y bounding box: precios e IDs
+ *   de las estaciones de la zona (respuesta compacta, ~40 KB por producto).
+ * - `GET /{id}/busquedaEstacionPrecio` para búsquedas por nombre: precios de
+ *   una estación concreta.
+ *
+ * Todo el trabajo de red y disco se hace en Dispatchers.IO.
  */
 @Singleton
 class MinistryClient @Inject constructor(
@@ -33,147 +48,356 @@ class MinistryClient @Inject constructor(
     private val client = baseClient.newBuilder()
         .readTimeout(90, TimeUnit.SECONDS)
         .callTimeout(120, TimeUnit.SECONDS)
+        .dispatcher(
+            Dispatcher().apply {
+                maxRequests = 16
+                maxRequestsPerHost = 16
+            }
+        )
         .build()
+
+    /** Gson con nulls: el Geoportal espera el filtro completo. */
+    private val filterGson = GsonBuilder().serializeNulls().create()
+    private val gson = Gson()
 
     private val cacheDir = File(context.cacheDir, "ministry")
-    private val cacheFile = File(cacheDir, "stations.json")
-    private val adapter: TypeAdapter<MinistryStationDto> =
-        Gson().getAdapter(MinistryStationDto::class.java)
-    private val request = Request.Builder()
-        .url(ENDPOINT)
-        .header("Accept", "application/json")
-        .header("User-Agent", "FuelCompare/1.0")
-        .build()
-    private val downloadMutex = Mutex()
+    private val metadataFile = File(cacheDir, "stations.csv")
+    private val metadataMutex = Mutex()
 
-    /** Estaciones oficiales dentro de la caja, ya normalizadas. */
+    init {
+        // Caché del antiguo endpoint (JSON de ~12 MB) que ya no se usa.
+        File(cacheDir, "stations.json").delete()
+        File(cacheDir, "stations.json.tmp").delete()
+    }
+    private val priceCacheMutex = Mutex()
+    private val priceCache = HashMap<String, CachedPrices>()
+
+    @Volatile
+    private var metadataCache: MetadataCache? = null
+
+    private data class MetadataCache(
+        val stamp: Long,
+        val stations: List<MetaStation>,
+        val byId: Map<String, MetaStation>
+    )
+
+    private data class CachedPrices(
+        val timestamp: Long,
+        val prices: Map<FuelType, Double>
+    )
+
+    private data class BoxPrices(
+        val latitude: Double,
+        val longitude: Double,
+        val prices: MutableMap<FuelType, Double> = HashMap()
+    )
+
+    /** Estaciones oficiales dentro de la caja, ya normalizadas y con precios. */
     suspend fun stationsInBox(box: GeoBox): List<OfficialStation> = withContext(Dispatchers.IO) {
-        val file = ensureCache()
-        try {
-            parse(file, box)
-        } catch (e: Exception) {
-            // Caché corrupta o truncada: se borra y se reintenta una vez.
-            cacheFile.delete()
-            parse(ensureCache(), box)
+        val metadata = try {
+            stationsMetadata()
+        } catch (t: Throwable) {
+            // Sin catálogo aún podemos devolver lo que trae el mapa (sin marca
+            // ni dirección), que es mejor que fallar toda la búsqueda.
+            Log.w(TAG, "Catálogo de estaciones no disponible", t)
+            null
         }
+
+        val pricesById = fetchBoxPrices(box)
+        val result = ArrayList<OfficialStation>(pricesById.size)
+        for ((id, boxPrices) in pricesById) {
+            if (boxPrices.prices.isEmpty()) continue
+            val meta = metadata?.byId?.get(id)
+            val latitude = meta?.latitude ?: boxPrices.latitude
+            val longitude = meta?.longitude ?: boxPrices.longitude
+            if (!box.contains(latitude, longitude)) continue
+            result += OfficialStation(
+                id = id,
+                brand = meta?.brand,
+                address = meta?.address,
+                town = meta?.town,
+                province = meta?.province,
+                latitude = latitude,
+                longitude = longitude,
+                prices = boxPrices.prices
+            )
+        }
+        result
     }
 
-    /** Busca estaciones oficiales por nombre, marca, dirección o población en toda la caché. */
+    /** Busca estaciones por marca, dirección, municipio, localidad o provincia. */
     suspend fun searchByName(query: String): List<OfficialStation> = withContext(Dispatchers.IO) {
-        val file = ensureCache()
-        val q = query.lowercase()
-        val result = ArrayList<OfficialStation>(64)
-        try {
-            parseAll(file, q, result)
-        } catch (e: Exception) {
-            cacheFile.delete()
-            val result2 = ArrayList<OfficialStation>(64)
-            parseAll(ensureCache(), q, result2)
-            result2.take(50)
+        val normalized = normalizeForSearch(query)
+        if (normalized.length < MIN_SEARCH_CHARS) return@withContext emptyList()
+
+        val metadata = stationsMetadata()
+        val matches = metadata.stations.asSequence()
+            .filter { it.searchText.contains(normalized) }
+            .take(MAX_SEARCH_RESULTS)
+            .toList()
+        if (matches.isEmpty()) return@withContext emptyList()
+
+        val prices = fetchPricesForStations(matches.map { it.id })
+        matches.map { meta ->
+            OfficialStation(
+                id = meta.id,
+                brand = meta.brand,
+                address = meta.address,
+                town = meta.town,
+                province = meta.province,
+                latitude = meta.latitude,
+                longitude = meta.longitude,
+                prices = prices[meta.id].orEmpty()
+            )
         }
-        result.take(50)
     }
 
-    /** Parsea todas las estaciones de la caché y recoge las que coinciden con la consulta. */
-    private fun parseAll(file: File, query: String, result: MutableList<OfficialStation>) {
-        file.bufferedReader(Charsets.UTF_8).use { text ->
-            text.mark(1)
-            if (text.read() != 0xFEFF) text.reset()
-            JsonReader(text).use { json ->
-                json.beginObject()
-                while (json.hasNext()) {
-                    if (json.nextName() == "ListaEESSPrecio") {
-                        json.beginArray()
-                        while (json.hasNext()) {
-                            val dto = adapter.read(json) ?: continue
-                            val station = dto.toOfficialStation() ?: continue
-                            if (station.brand?.lowercase()?.contains(query) == true ||
-                                station.address?.lowercase()?.contains(query) == true ||
-                                station.town?.lowercase()?.contains(query) == true ||
-                                station.province?.lowercase()?.contains(query) == true
-                            ) {
-                                result += station
-                            }
-                        }
-                        json.endArray()
-                    } else {
-                        json.skipValue()
-                    }
+    // ---------------------------------------------------------------------
+    // Catálogo de estaciones (CSV)
+    // ---------------------------------------------------------------------
+
+    private suspend fun stationsMetadata(): MetadataCache = metadataMutex.withLock {
+        val now = System.currentTimeMillis()
+        var file = metadataFile
+        val isFresh = file.exists() &&
+            file.length() >= MIN_METADATA_BYTES &&
+            now - file.lastModified() < TTL_MS
+
+        if (!isFresh) {
+            file = try {
+                downloadMetadata()
+            } catch (t: Throwable) {
+                if (file.exists() && file.length() >= MIN_METADATA_BYTES) {
+                    Log.w(TAG, "No se pudo actualizar el catálogo; se usa la copia local", t)
+                    file
+                } else {
+                    throw t
                 }
-                json.endObject()
             }
         }
+
+        val stamp = file.lastModified()
+        metadataCache?.takeIf { it.stamp == stamp }?.let { return@withLock it }
+
+        var parsed = file.inputStream().use { parseMetadataCsv(it) }
+        if (parsed.size < MIN_METADATA_STATIONS) {
+            // Fichero truncado o formato cambiado: se borra y se reintenta una vez.
+            file.delete()
+            file = downloadMetadata()
+            parsed = file.inputStream().use { parseMetadataCsv(it) }
+        }
+        if (parsed.size < MIN_METADATA_STATIONS) {
+            throw IOException("Catálogo del Geoportal incompleto (${parsed.size} estaciones)")
+        }
+
+        MetadataCache(
+            stamp = file.lastModified(),
+            stations = parsed,
+            byId = parsed.associateBy { it.id }
+        ).also { metadataCache = it }
     }
 
-    private fun parse(file: File, box: GeoBox): List<OfficialStation> {
-        val result = ArrayList<OfficialStation>(256)
-        file.bufferedReader(Charsets.UTF_8).use { text ->
-            text.mark(1)
-            if (text.read() != 0xFEFF) text.reset()
-            JsonReader(text).use { json ->
-                json.beginObject()
-                while (json.hasNext()) {
-                    if (json.nextName() == "ListaEESSPrecio") {
-                        json.beginArray()
-                        while (json.hasNext()) {
-                            val dto = adapter.read(json) ?: continue
-                            val station = dto.toOfficialStation() ?: continue
-                            if (box.contains(station.latitude, station.longitude)) {
-                                result += station
-                            }
-                        }
-                        json.endArray()
-                    } else {
-                        json.skipValue()
-                    }
+    private fun downloadMetadata(): File {
+        cacheDir.mkdirs()
+        val tmp = File(cacheDir, "stations.csv.tmp")
+        try {
+            val request = Request.Builder()
+                .url(METADATA_URL)
+                .header("Accept", "text/csv,*/*")
+                .header("User-Agent", USER_AGENT)
+                .get()
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw IOException("Geoportal catálogo HTTP ${response.code}")
                 }
-                json.endObject()
+                val body = response.body ?: throw IOException("Catálogo vacío del Geoportal")
+                body.byteStream().use { input ->
+                    tmp.outputStream().use { output -> input.copyTo(output) }
+                }
+            }
+            if (tmp.length() < MIN_METADATA_BYTES) {
+                throw IOException("Catálogo incompleto del Geoportal (${tmp.length()} bytes)")
+            }
+            if (metadataFile.exists()) metadataFile.delete()
+            if (!tmp.renameTo(metadataFile)) {
+                tmp.copyTo(metadataFile, overwrite = true)
+                tmp.delete()
+            }
+            metadataFile.setLastModified(System.currentTimeMillis())
+            return metadataFile
+        } catch (t: Throwable) {
+            tmp.delete()
+            throw t
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Precios por bounding box (mapa)
+    // ---------------------------------------------------------------------
+
+    private suspend fun fetchBoxPrices(box: GeoBox): Map<String, BoxPrices> = coroutineScope {
+        val outcomes = PRODUCT_FUELS.map { (productId, fuelType) ->
+            async(Dispatchers.IO) {
+                fuelType to runCatching { fetchProductInBox(box, productId) }
+            }
+        }.awaitAll()
+
+        if (outcomes.all { it.second.isFailure }) {
+            val cause = outcomes.firstNotNullOfOrNull { it.second.exceptionOrNull() }
+            throw IOException("No se pudieron descargar los precios del Geoportal", cause)
+        }
+
+        val merged = HashMap<String, BoxPrices>()
+        for ((fuelType, outcome) in outcomes) {
+            val stations = outcome.getOrNull()
+            if (stations == null) {
+                Log.w(TAG, "Fallo al descargar precios de $fuelType", outcome.exceptionOrNull())
+                continue
+            }
+            for (station in stations) {
+                val id = station.id?.toString() ?: continue
+                val price = station.precio ?: continue
+                val latitude = station.latitude ?: continue
+                val longitude = station.longitude ?: continue
+                val entry = merged.getOrPut(id) { BoxPrices(latitude, longitude) }
+                entry.prices[fuelType] = price
+            }
+        }
+        merged
+    }
+
+    private fun fetchProductInBox(box: GeoBox, productId: Int): List<MapStation> =
+        fetchProductInBox(box, productId, depth = 0)
+
+    private fun fetchProductInBox(box: GeoBox, productId: Int, depth: Int): List<MapStation> {
+        return try {
+            requestMap(box, productId)
+        } catch (e: GeoportalQueryException) {
+            if (depth >= MAX_SPLIT_DEPTH) throw e
+            val midLat = (box.minLat + box.maxLat) / 2.0
+            val midLon = (box.minLon + box.maxLon) / 2.0
+            if (midLat == box.minLat || midLat == box.maxLat ||
+                midLon == box.minLon || midLon == box.maxLon
+            ) {
+                throw e
+            }
+            // El Geoportal rechaza cajas demasiado grandes: se divide en cuatro.
+            listOf(
+                GeoBox(box.minLat, midLat, box.minLon, midLon),
+                GeoBox(box.minLat, midLat, midLon, box.maxLon),
+                GeoBox(midLat, box.maxLat, box.minLon, midLon),
+                GeoBox(midLat, box.maxLat, midLon, box.maxLon)
+            ).flatMap { fetchProductInBox(it, productId, depth + 1) }
+        }
+    }
+
+    private fun requestMap(box: GeoBox, productId: Int): List<MapStation> {
+        val filter = MapFilter(
+            idProducto = productId,
+            x0 = box.minLon,
+            y0 = box.minLat,
+            x1 = box.maxLon,
+            y1 = box.maxLat
+        )
+        val body = filterGson.toJson(filter).toRequestBody(JSON_MEDIA_TYPE)
+        val request = Request.Builder()
+            .url("$REST_BASE/busquedaEstacionesMapa")
+            .header("Accept", "application/json")
+            .header("Content-Type", "application/json; charset=UTF-8")
+            .header("Origin", ORIGIN)
+            .header("Referer", "$ORIGIN/geoportal-instalaciones/Inicio")
+            .header("User-Agent", USER_AGENT)
+            .post(body)
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw GeoportalQueryException("Geoportal HTTP ${response.code}")
+            }
+            val raw = response.body?.string()
+                ?: throw GeoportalQueryException("Respuesta vacía del Geoportal")
+            val parsed = gson.fromJson(raw, MapSearchResponse::class.java)
+                ?: throw GeoportalQueryException("Respuesta inválida del Geoportal")
+            if (!parsed.errors.isNullOrEmpty()) {
+                throw GeoportalQueryException("Geoportal: ${parsed.errors.joinToString()}")
+            }
+            return parsed.estaciones?.listaEstaciones.orEmpty()
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // Precios por estación (búsqueda por nombre)
+    // ---------------------------------------------------------------------
+
+    private suspend fun fetchPricesForStations(ids: List<String>): Map<String, Map<FuelType, Double>> {
+        val result = HashMap<String, Map<FuelType, Double>>(ids.size)
+        for (chunk in ids.chunked(PRICE_CONCURRENCY)) {
+            val chunkResults = coroutineScope {
+                chunk.map { id ->
+                    async(Dispatchers.IO) { id to fetchStationPricesCached(id) }
+                }.awaitAll()
+            }
+            for ((id, prices) in chunkResults) {
+                if (prices.isNotEmpty()) result[id] = prices
             }
         }
         return result
     }
 
-    private suspend fun ensureCache(): File = downloadMutex.withLock {
+    private suspend fun fetchStationPricesCached(id: String): Map<FuelType, Double> {
         val now = System.currentTimeMillis()
-        if (cacheFile.exists() &&
-            cacheFile.length() > MIN_BYTES &&
-            now - cacheFile.lastModified() < TTL_MS
-        ) {
-            return cacheFile
+        priceCacheMutex.withLock {
+            priceCache[id]?.takeIf { now - it.timestamp < TTL_MS }?.let { return it.prices }
         }
 
-        cacheDir.mkdirs()
-        val tmp = File(cacheDir, "stations.json.tmp")
-        try {
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) {
-                    throw IOException("Ministerio HTTP ${response.code}")
-                }
-                val body = response.body ?: throw IOException("Respuesta vacía del Ministerio")
-                body.byteStream().use { input ->
-                    tmp.outputStream().use { output -> input.copyTo(output) }
-                }
-            }
-            if (tmp.length() < MIN_BYTES) {
-                throw IOException("Respuesta incompleta del Ministerio (${tmp.length()} bytes)")
-            }
-            if (cacheFile.exists()) cacheFile.delete()
-            if (!tmp.renameTo(cacheFile)) {
-                tmp.copyTo(cacheFile, overwrite = true)
-                tmp.delete()
-            }
-            cacheFile.setLastModified(now)
+        val fetched = try {
+            fetchStationPrices(id)
         } catch (t: Throwable) {
-            tmp.delete()
-            throw t
+            Log.w(TAG, "No se pudieron leer los precios de la estación $id", t)
+            priceCacheMutex.withLock { priceCache[id]?.prices } ?: emptyMap()
         }
-        cacheFile
+        if (fetched.isNotEmpty()) {
+            priceCacheMutex.withLock {
+                priceCache[id] = CachedPrices(now, fetched)
+            }
+        }
+        return fetched
     }
 
+    private fun fetchStationPrices(id: String): Map<FuelType, Double> {
+        val request = Request.Builder()
+            .url("$REST_BASE/$id/busquedaEstacionPrecio")
+            .header("Accept", "application/json")
+            .header("User-Agent", USER_AGENT)
+            .get()
+            .build()
+
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Geoportal HTTP ${response.code}")
+            val raw = response.body?.string() ?: throw IOException("Respuesta vacía del Geoportal")
+            val dto = gson.fromJson(raw, StationPriceResponse::class.java)
+                ?: throw IOException("Respuesta inválida del Geoportal")
+            return dto.toFuelPrices()
+        }
+    }
+
+    private class GeoportalQueryException(message: String) : IOException(message)
+
     private companion object {
-        const val ENDPOINT =
-            "https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/"
+        const val TAG = "MinistryClient"
+        const val REST_BASE = "https://geoportalgasolineras.es/geoportal/rest"
+        const val METADATA_URL =
+            "https://geoportalgasolineras.es/geoportal/downloadCSVEstacionesDeServicio?idProvincia="
+        const val ORIGIN = "https://geoportalgasolineras.es"
+        const val USER_AGENT = "FuelCompare/1.0 (Android)"
         const val TTL_MS = 6L * 60 * 60 * 1000
-        const val MIN_BYTES = 1_000_000L
+        const val MIN_METADATA_BYTES = 1_000_000L
+        const val MIN_METADATA_STATIONS = 1_000
+        const val MAX_SEARCH_RESULTS = 50
+        const val MIN_SEARCH_CHARS = 3
+        const val PRICE_CONCURRENCY = 8
+        const val MAX_SPLIT_DEPTH = 2
+        val JSON_MEDIA_TYPE = "application/json; charset=UTF-8".toMediaType()
     }
 }

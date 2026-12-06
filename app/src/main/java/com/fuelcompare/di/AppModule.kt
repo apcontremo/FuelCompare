@@ -14,9 +14,9 @@ import com.fuelcompare.data.remote.ConsumptionReferenceSource
 import com.fuelcompare.data.remote.EmbeddedConsumptionReferenceSource
 import com.fuelcompare.data.remote.EpaConsumptionReferenceSource
 import com.fuelcompare.data.remote.LocalSpanishCatalogSource
-import com.fuelcompare.data.remote.MinistryApi
-import com.fuelcompare.data.remote.OsrmApi
 import com.fuelcompare.data.remote.OverpassApi
+import com.fuelcompare.data.remote.PhotonApi
+import com.fuelcompare.data.remote.ValhallaApi
 import com.fuelcompare.data.repository.FuelRepository
 import com.fuelcompare.data.repository.FuelRepositoryImpl
 import com.fuelcompare.data.repository.StationRepository
@@ -56,6 +56,13 @@ object AppModule {
     fun provideOkHttp(): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(20, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
+        .addInterceptor { chain ->
+            // Algunos servicios públicos (Photon/Nominatim) bloquean el User-Agent por defecto de OkHttp.
+            val request = chain.request().newBuilder()
+                .header("User-Agent", "FuelCompare/1.0 (Android)")
+                .build()
+            chain.proceed(request)
+        }
         .addInterceptor(HttpLoggingInterceptor().apply {
             level = HttpLoggingInterceptor.Level.BASIC
         })
@@ -70,13 +77,6 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideMinistryApi(client: OkHttpClient): MinistryApi = retrofit(
-        "https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/",
-        client
-    ).create(MinistryApi::class.java)
-
-    @Provides
-    @Singleton
     fun provideOverpassApi(client: OkHttpClient): OverpassApi = retrofit(
         "https://overpass.kumi.systems/",
         client
@@ -84,10 +84,17 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideOsrmApi(client: OkHttpClient): OsrmApi = retrofit(
-        "https://router.project-osrm.org/",
+    fun provideValhallaApi(client: OkHttpClient): ValhallaApi = retrofit(
+        "https://valhalla1.openstreetmap.de/",
         client
-    ).create(OsrmApi::class.java)
+    ).create(ValhallaApi::class.java)
+
+    @Provides
+    @Singleton
+    fun providePhotonApi(client: OkHttpClient): PhotonApi = retrofit(
+        "https://photon.komoot.io/",
+        client
+    ).create(PhotonApi::class.java)
 
     @Provides
     @Singleton
