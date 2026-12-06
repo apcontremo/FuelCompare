@@ -89,6 +89,8 @@ fun HomeScreen(
     var selectedVehicleId by remember { mutableStateOf<Long?>(null) }
     var showVehiclePicker by remember { mutableStateOf(false) }
     var showMap by rememberSaveable { mutableStateOf(false) }
+    // Filtro de las N gasolineras más baratas del combustible seleccionado (null = todas)
+    var cheapestFilter by remember { mutableStateOf<Int?>(null) }
 
     // Configurar OSMDroid
     Configuration.getInstance().userAgentValue = "FuelCompare/1.0"
@@ -426,8 +428,24 @@ fun HomeScreen(
             }
         }
 
+        // Top N más baratas del combustible seleccionado (si hay filtro activo)
+        val topNearby = if (state.selectedFuelType != null && cheapestFilter != null) {
+            val label = state.selectedFuelType!!.labelEs()
+            filteredNearby
+                .mapNotNull { row ->
+                    row.options.firstOrNull { it.fuelTypeLabel == label }?.let {
+                        row to it.pricePerLiter
+                    }
+                }
+                .sortedBy { it.second }
+                .take(cheapestFilter!!)
+                .map { it.first }
+        } else {
+            filteredNearby
+        }
+
         // Mejor opción global
-        val allOptions = filteredNearby.flatMap { it.options }
+        val allOptions = topNearby.flatMap { it.options }
         val bestOption = allOptions.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }
         val bestStation = filteredNearby.firstOrNull { it.station.id == bestOption?.stationId }?.station
 
@@ -458,7 +476,7 @@ fun HomeScreen(
         }
 
         // Toggle lista/mapa
-        if (filteredNearby.isNotEmpty()) {
+        if (topNearby.isNotEmpty()) {
             item {
                 Row(
                     Modifier.fillMaxWidth(),
@@ -479,13 +497,13 @@ fun HomeScreen(
         }
 
         // Vista de mapa o lista
-        if (showMap && filteredNearby.isNotEmpty()) {
+        if (showMap && topNearby.isNotEmpty()) {
             item {
                 // Filtrar por favoritas si está activo
                 val mapStations = if (state.showFavoritesOnly) {
-                    filteredNearby.filter { it.station.isFavorite }
+                    topNearby.filter { it.station.isFavorite }
                 } else {
-                    filteredNearby
+                    topNearby
                 }
                 // Filtro por combustible en el mapa
                 val fuelTypes = mapStations.flatMap { it.options.map { o -> o.fuelTypeLabel } }.distinct().sorted()
@@ -508,6 +526,33 @@ fun HomeScreen(
                             )
                         }
                     }
+                    // Filtro de las N más baratas del combustible seleccionado
+                    if (state.selectedFuelType != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            "Más baratas",
+                            style = MaterialTheme.typography.labelMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            FilterChip(
+                                selected = cheapestFilter == null,
+                                onClick = { cheapestFilter = null },
+                                label = { Text("Todas") }
+                            )
+                            listOf(3, 5).forEach { n ->
+                                FilterChip(
+                                    selected = cheapestFilter == n,
+                                    onClick = { cheapestFilter = n },
+                                    label = { Text("$n más baratas") }
+                                )
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     if (mapStations.isEmpty()) {
                         Text(
@@ -525,10 +570,10 @@ fun HomeScreen(
                     }
                 }
             }
-        } else if (filteredNearby.isNotEmpty()) {
+        } else if (topNearby.isNotEmpty()) {
             item {
                 Text(
-                    "Gasolineras cercanas (${filteredNearby.size})" +
+                    "Gasolineras cercanas (${topNearby.size})" +
                         if (state.showFavoritesOnly) " (solo favoritas)" else "",
                     style = MaterialTheme.typography.titleMedium
                 )
@@ -537,7 +582,7 @@ fun HomeScreen(
                     style = MaterialTheme.typography.bodySmall
                 )
             }
-            items(filteredNearby, key = { it.station.id }) { row ->
+            items(topNearby, key = { it.station.id }) { row ->
                 NearbyStationCard(
                     row = row,
                     onToggleFavorite = { viewModel.toggleFavorite(row.station) }
