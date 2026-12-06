@@ -1,4 +1,4 @@
-# FuelCompare — HANDOFF (última actualización: 26/11/2026)
+# FuelCompare — HANDOFF (última actualización: 06/12/2026)
 
 > Para el siguiente LLM. Lea este documento antes de tocar código. Tokens limitados:
 > prioriza bases sólidas, compila y prueba antes de seguir.
@@ -42,6 +42,11 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 5. **Nueva pantalla "Hoy" con selector de coche:** `HomeViewModel` reescrito con `VehicleSelection` (AllVehicles / Single / AllPrices), `HomeFuelOption`, `HomeStationRow`. Marca el mejor coste/km por estación en verde.
 6. **MinistryClient:** descarga JSON a caché de disco (TTL 6h), parseo streaming Gson, filtro por caja geográfica `GeoBox`. Todo en `Dispatchers.IO` (no bloquea UI).
 7. **GeoBox:** nueva clase en `GeoUtils.kt` para prefiltro geográfico eficiente.
+8. **Migración al Geoportal (06/12/2026):** el endpoint antiguo `sedeaplicaciones.minetur.gob.es/.../EstacionesTerrestres/` devuelve HTTP 503. `MinistryClient` usa ahora:
+   - Catálogo CSV `geoportalgasolineras.es/geoportal/downloadCSVEstacionesDeServicio` (~3 MB, TTL 6 h) para nombres/direcciones/coordenadas.
+   - `POST /geoportal/rest/busquedaEstacionesMapa` por producto y bbox (precios compactos; productos 1, 3, 4, 5, 17 y 18).
+   - `GET /geoportal/rest/{id}/busquedaEstacionPrecio` solo para búsquedas por nombre (máx. 50 estaciones).
+   - El buscador de "Hoy" tiene debounce de 350 ms para no lanzar una búsqueda por cada tecla.
 
 ---
 
@@ -63,7 +68,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 ```
 
-**Nota:** No hay git repo en `/Users/contremo/trabajo/FuelCompare` (no es repositorio). No hay rollback VCS.
+**Nota:** El proyecto ya es un repositorio git, pero hay muchos cambios sin commitear (incluidos artefactos de `app/build/`). No revertir cambios ajenos.
 
 ---
 
@@ -91,8 +96,9 @@ app/src/main/java/com/fuelcompare/domain/
   PricingEngine.kt             CostEngine.kt        ConsumptionCalculator.kt
   RecommendationEngine.kt      GeoUtils.kt          (incluye GeoBox)
 app/src/main/java/com/fuelcompare/data/remote/
-  MinistryApi.kt               (DTO corregido: GLP/GNC)
-  MinistryClient.kt            (descarga streaming + caché disco, NUEVO)
+  MinistryApi.kt               (OfficialStation + parseSpanishDouble; sin API antigua)
+  MinistryClient.kt            (Geoportal REST + catálogo CSV cacheado)
+  MinistryParsing.kt           (DTOs del Geoportal, parser CSV, PRODUCT_FUELS)
   OverpassApi.kt               OsrmApi.kt          ReferenceSource.kt
   EmbeddedConsumptionReferenceSource.kt (~45 modelos, NUEVO)
 app/src/main/java/com/fuelcompare/data/repository/
