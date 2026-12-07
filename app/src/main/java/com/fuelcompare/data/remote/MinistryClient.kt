@@ -293,6 +293,24 @@ class MinistryClient @Inject constructor(
     }
 
     private fun requestMap(box: GeoBox, productId: Int): List<MapStation> {
+        var lastError: IOException? = null
+        for (attempt in 0 until MAX_ATTEMPTS) {
+            try {
+                return requestMapOnce(box, productId)
+            } catch (e: GeoportalQueryException) {
+                // Error de validación/consulta: no se reintenta igual, se divide la caja.
+                throw e
+            } catch (e: IOException) {
+                lastError = e
+                if (attempt < MAX_ATTEMPTS - 1) {
+                    Thread.sleep(RETRY_DELAY_MS * (attempt + 1))
+                }
+            }
+        }
+        throw lastError ?: IOException("No se pudo consultar el Geoportal")
+    }
+
+    private fun requestMapOnce(box: GeoBox, productId: Int): List<MapStation> {
         val filter = MapFilter(
             idProducto = productId,
             x0 = box.minLon,
@@ -398,6 +416,8 @@ class MinistryClient @Inject constructor(
         const val MIN_SEARCH_CHARS = 3
         const val PRICE_CONCURRENCY = 8
         const val MAX_SPLIT_DEPTH = 2
+        const val MAX_ATTEMPTS = 3
+        const val RETRY_DELAY_MS = 400L
         val JSON_MEDIA_TYPE = "application/json; charset=UTF-8".toMediaType()
     }
 }
