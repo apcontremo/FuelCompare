@@ -1,4 +1,4 @@
-# FuelCompare — HANDOFF (última actualización: 06/12/2026)
+# FuelCompare — HANDOFF (última actualización: 07/12/2026)
 
 > Para el siguiente LLM. Lea este documento antes de tocar código. Tokens limitados:
 > prioriza bases sólidas, compila y prueba antes de seguir.
@@ -26,7 +26,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 | Pantalla | Estado | Qué hace |
 |---|---|---|
-| **Hoy** | ✅ | Recomendación por coste/km con selector de vehículo (Mis coches / Coche específico / Todos), lista de estaciones con opciones de combustible por coche, coste por km, mejor opción en verde, alternativas. |
+| **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos) y filtro de las N más baratas. |
 | **Vehículos** | ✅ | Lista, alta, **edición** y **borrado** de vehículos. Navegación a detalle. |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
 | **Ajustes** | ✅ | Fuentes y estado de integraciones. |
@@ -47,6 +47,8 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
    - `POST /geoportal/rest/busquedaEstacionesMapa` por producto y bbox (precios compactos; productos 1, 3, 4, 5, 17 y 18).
    - `GET /geoportal/rest/{id}/busquedaEstacionPrecio` solo para búsquedas por nombre (máx. 50 estaciones).
    - El buscador de "Hoy" tiene debounce de 350 ms para no lanzar una búsqueda por cada tecla.
+9. **Coste total con desplazamiento (07/12/2026):** en "Hoy", toggle "Solo precio/L" / "Incluir desplazamiento" y litros (10/20/50). Calcula `precio_efectivo × L + ida/vuelta × coste/km` y lo muestra como información adicional. **El ranking y la recomendación siguen siendo por coste/km** (el GLP puede ser más barato por litro pero más caro por km porque se consume más). Cada tarjeta muestra siempre `€/km` y, con el modo activo, una línea `total = combustible + desplazamiento`. `BreakEven.kt` calcula la envolvente de coste por vehículo+combustible y muestra "Más barata hasta X L" / "Más barata desde X L"; las opciones con el mismo precio y un desvío casi idéntico (p. ej. gasolineras enfrentadas) comparten el mismo aviso. El `€/km` de la opción más económica se resalta en verde y negrita en la recomendación, en la mejor opción de cada estación y en "Otras opciones · mejor €/km".
+10. **Robustez del Geoportal:** `busquedaEstacionesMapa` valida el objeto completo (si falta `idProvincia` responde error). `MinistryClient` ya envía el filtro completo; se añadieron reintentos (3 intentos) ante fallos de red transitorios. Un corte de DNS del móvil puede seguir mostrando error hasta reintentar.
 
 ---
 
@@ -74,6 +76,8 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 ## 3. Próximos pasos recomendados (por prioridad)
 
+La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
+
 1. **Ajustes reales** con `AppSettingsDao`: radio (5/10/20 km), km/mes, corredor. Conectar con Home/Stations.
 2. **Pantalla de gasolineras dedicada:** restaurar `StationsScreen`/`StationsViewModel` con el nuevo flujo de `HomeViewModel` (ya corregido el bloqueo de UI).
 3. **Pantalla de descuentos dedicada:** `DiscountsScreen` + CRUD en `DiscountsViewModel` + ruta en `AppNav.kt`.
@@ -81,6 +85,7 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 5. **Home:** incorporar `Detour` (OSRM con waypoint) al ranking de coste/km.
 6. **Spritmonitor real:** implementar `ConsumptionReferenceSource` (CSV/API/scraping controlado) sin tocar dominio ni UI.
 7. **Mapas:** OSMDroid ya está como dependencia; valorar visualización en mapa.
+8. **Resaltar cajas de gasolineras más baratas en `Hoy`:** usar los colores del mapa (verde/ámbar/rojo) según rentabilidad; preferir un borde y cuidar la legibilidad. Aplicar también al filtro de las N más baratas.
 
 ---
 
@@ -95,9 +100,10 @@ app/src/main/java/com/fuelcompare/ui/screens/
 app/src/main/java/com/fuelcompare/domain/
   PricingEngine.kt             CostEngine.kt        ConsumptionCalculator.kt
   RecommendationEngine.kt      GeoUtils.kt          (incluye GeoBox)
+  BreakEven.kt                 (envolvente precio × litros + desvío; punto de equilibrio)
 app/src/main/java/com/fuelcompare/data/remote/
   MinistryApi.kt               (OfficialStation + parseSpanishDouble; sin API antigua)
-  MinistryClient.kt            (Geoportal REST + catálogo CSV cacheado)
+  MinistryClient.kt            (Geoportal REST + catálogo CSV cacheado + reintentos)
   MinistryParsing.kt           (DTOs del Geoportal, parser CSV, PRODUCT_FUELS)
   OverpassApi.kt               OsrmApi.kt          ReferenceSource.kt
   EmbeddedConsumptionReferenceSource.kt (~45 modelos, NUEVO)
@@ -105,9 +111,10 @@ app/src/main/java/com/fuelcompare/data/repository/
   FuelRepository.kt            StationRepository.kt (usa MinistryClient + GeoBox)
 app/src/main/java/com/fuelcompare/di/AppModule.kt   (Hilt, reference source = Embedded)
 app/src/test/java/com/fuelcompare/domain/
-  CoreEngineTest.kt            GeoAndParsingTest.kt
+  CoreEngineTest.kt            GeoAndParsingTest.kt    BreakEvenTest.kt
 prompt.md                      (especificación completa, actualizada)
 HANDOFF.md                     (este archivo)
+todo.md                        (features futuras y pendientes; borrar al implementar)
 ARCHITECTURE.md                (bases y checklist)
 README.md                      (resumen rápido)
 ```
@@ -131,3 +138,4 @@ README.md                      (resumen rápido)
 13. Sin mapas todavía (OSMDroid en dependencias, sin uso).
 14. `AppSettingsDao` existe pero no se usa en ajustes reales.
 15. JDK 17 requerida (evitar JDK 27 / temurin-27).
+16. El punto de equilibrio usa la distancia en línea recta que ya calcula `StationRepository.nearby` (no ruta real por carretera); el coste del desvío usa el coste/km del combustible de cada opción.

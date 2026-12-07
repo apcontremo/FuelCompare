@@ -54,7 +54,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -271,6 +275,53 @@ fun HomeScreen(
             }
         }
 
+        // Modo coste total con desplazamiento
+        item {
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    "Coste total con desplazamiento",
+                    style = MaterialTheme.typography.labelMedium
+                )
+                Spacer(Modifier.height(4.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    FilterChip(
+                        selected = !state.totalCostMode,
+                        onClick = { viewModel.setTotalCostMode(false) },
+                        label = { Text("Solo precio/L") }
+                    )
+                    FilterChip(
+                        selected = state.totalCostMode,
+                        onClick = { viewModel.setTotalCostMode(true) },
+                        label = { Text("Incluir desplazamiento") }
+                    )
+                }
+                if (state.totalCostMode) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        "Litros para el repostaje",
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(10, 20, 50).forEach { liters ->
+                            FilterChip(
+                                selected = state.selectedLiters == liters,
+                                onClick = { viewModel.setLiters(liters) },
+                                label = { Text("$liters L") }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Resumen
         item {
             Text(
@@ -446,6 +497,7 @@ fun HomeScreen(
 
         // Mejor opción global
         val allOptions = topNearby.flatMap { it.options }
+        // Criterio principal: coste por km. El total con desplazamiento es información extra.
         val bestOption = allOptions.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }
         val bestStation = filteredNearby.firstOrNull { it.station.id == bestOption?.stationId }?.station
 
@@ -464,7 +516,9 @@ fun HomeScreen(
                     vehicleName = bestOption.vehicleName ?: "Vehículo",
                     fuelName = bestOption.fuelName,
                     pricePerLiter = bestOption.pricePerLiter,
+                    effectivePricePerLiter = bestOption.effectivePricePerLiter,
                     costPerKm = bestOption.costPerKm!!,
+                    totalCostWithDetour = bestOption.totalCostWithDetour,
                     distanceMeters = bestOption.distanceMeters ?: 0.0,
                     stationLat = bestStation?.latitude,
                     stationLon = bestStation?.longitude,
@@ -563,6 +617,7 @@ fun HomeScreen(
                         StationMapView(
                             stations = mapStations,
                             fuelFilter = mapFuelFilter,
+                            totalCostMode = state.totalCostMode,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(400.dp)
@@ -585,6 +640,8 @@ fun HomeScreen(
             items(topNearby, key = { it.station.id }) { row ->
                 NearbyStationCard(
                     row = row,
+                    totalCostMode = state.totalCostMode,
+                    selectedLiters = state.selectedLiters,
                     onToggleFavorite = { viewModel.toggleFavorite(row.station) }
                 )
             }
@@ -613,6 +670,7 @@ fun HomeScreen(
 private fun StationMapView(
     stations: List<HomeStationRow>,
     fuelFilter: String? = null,
+    totalCostMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -627,7 +685,11 @@ private fun StationMapView(
 
     // Calcular tiers de precio (top 3 = verde, siguiente tercio = amarillo, resto = rojo, sin datos = gris)
     val stationCosts = filteredStations.mapNotNull { row ->
-        val bestCost = row.options.minOfOrNull { it.costPerKm ?: Double.MAX_VALUE }
+        val bestCost = if (totalCostMode) {
+            row.options.minOfOrNull { it.totalCostWithDetour ?: Double.MAX_VALUE }
+        } else {
+            row.options.minOfOrNull { it.costPerKm ?: Double.MAX_VALUE }
+        }
         if (bestCost != null && bestCost < Double.MAX_VALUE) row.station.id to bestCost else null
     }.toMap()
     val sortedCosts = stationCosts.values.sorted()
@@ -656,7 +718,7 @@ private fun StationMapView(
             mapView.controller.setCenter(GeoPoint(centerLat, centerLon))
 
             for (row in filteredStations) {
-                addStationMarker(mapView, row, greenThreshold, yellowThreshold)
+                addStationMarker(mapView, row, greenThreshold, yellowThreshold, totalCostMode)
             }
 
             mapView
@@ -665,7 +727,7 @@ private fun StationMapView(
         update = { mapView ->
             mapView.overlays.clear()
             for (row in filteredStations) {
-                addStationMarker(mapView, row, greenThreshold, yellowThreshold)
+                addStationMarker(mapView, row, greenThreshold, yellowThreshold, totalCostMode)
             }
             // Encuadrar todas las estaciones cuando cambia el conjunto, esperando
             // a que el mapa tenga tamaño (igual que en la pantalla Ruta).
@@ -725,20 +787,23 @@ private fun addStationMarker(
     mapView: MapView,
     row: HomeStationRow,
     greenThreshold: Double,
-    yellowThreshold: Double
+    yellowThreshold: Double,
+    totalCostMode: Boolean = false
 ) {
     val marker = Marker(mapView)
     marker.position = GeoPoint(row.station.latitude, row.station.longitude)
 
     val bestOption = if (row.options.isNotEmpty()) {
-        row.options.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }
+        row.options.minByOrNull { o ->
+            if (totalCostMode) o.totalCostWithDetour ?: Double.MAX_VALUE else o.costPerKm ?: Double.MAX_VALUE
+        }
     } else null
 
-    val cost = bestOption?.costPerKm
+    val cost = if (totalCostMode) bestOption?.totalCostWithDetour else bestOption?.costPerKm
     val color = when {
         cost == null -> android.graphics.Color.GRAY
         cost <= greenThreshold -> android.graphics.Color.parseColor("#4CAF50") // verde
-        cost <= yellowThreshold -> android.graphics.Color.parseColor("#FF9800") // naranja
+        cost <= yellowThreshold -> android.graphics.Color.parseColor("#FF9800") // ámbar
         else -> android.graphics.Color.parseColor("#F44336") // rojo
     }
 
@@ -820,7 +885,9 @@ private fun RecommendationCard(
     vehicleName: String,
     fuelName: String,
     pricePerLiter: Double,
+    effectivePricePerLiter: Double,
     costPerKm: Double,
+    totalCostWithDetour: Double?,
     distanceMeters: Double,
     stationLat: Double?,
     stationLon: Double?,
@@ -832,7 +899,7 @@ private fun RecommendationCard(
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                "La opción más económica",
+                "La opción más económica por km",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -850,9 +917,41 @@ private fun RecommendationCard(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Metric("Coste/km", format(costPerKm, 3) + " €")
+                Metric("Coste/km", format(costPerKm, 3) + " €", highlight = true)
                 Metric("Por 100 km", format(costPerKm * 100.0, 2) + " €")
                 Metric("Precio/L", format(pricePerLiter, 3) + " €")
+            }
+            if (state.totalCostMode && totalCostWithDetour != null) {
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Repostaje de ${state.selectedLiters} L",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(4.dp))
+                val liters = state.selectedLiters.toDouble()
+                val fuelCost = effectivePricePerLiter * liters
+                val detourCost = (totalCostWithDetour - fuelCost).coerceAtLeast(0.0)
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Metric("Combustible", format(fuelCost, 2) + " €")
+                    Metric("Desplazamiento", format(detourCost, 2) + " €")
+                    Metric("Total", format(totalCostWithDetour, 2) + " €")
+                }
+                Spacer(Modifier.height(4.dp))
+                val discountNote = if (effectivePricePerLiter < pricePerLiter - 0.001) " (con descuento)" else ""
+                Text(
+                    "${state.selectedLiters} L × ${format(effectivePricePerLiter, 3)} €/L$discountNote · " +
+                        "ida y vuelta ${formatDistance(distanceMeters * 2.0)} × " +
+                        "${format(costPerKm, 4)} €/km",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                )
             }
             Spacer(Modifier.height(12.dp))
             if (stationLat != null && stationLon != null) {
@@ -887,7 +986,7 @@ private fun RecommendationCard(
                 HorizontalDivider()
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Otras opciones por combustible",
+                    "Otras opciones · mejor €/km",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -959,6 +1058,19 @@ private fun RecommendationCard(
                                     )
                                 )
                             }
+                            val optionCostLabel = "(${format(option.costPerKm ?: 0.0, 4)} €/km)"
+                            // Cada entrada ya es la mejor de su combustible: se resalta
+                            // igual que la opción más económica de cada estación.
+                            val optionTextStyle = if (index < 3) {
+                                MaterialTheme.typography.bodyMedium
+                            } else {
+                                MaterialTheme.typography.bodySmall
+                            }
+                            val priceSpan = SpanStyle(color = MaterialTheme.colorScheme.primary)
+                            val costSpan = SpanStyle(
+                                color = MaterialTheme.colorScheme.primary,
+                                fontWeight = FontWeight.Bold
+                            )
                             if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
                                 Text(
                                     "${format(option.pricePerLiter, 2)} €/L",
@@ -968,22 +1080,34 @@ private fun RecommendationCard(
                                     )
                                 )
                                 Text(
-                                    "${format(option.effectivePricePerLiter, 2)} €/L (${format(option.costPerKm ?: 0.0, 4)} €/km)",
-                                    style = if (index < 3) MaterialTheme.typography.bodyMedium.copy(
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    else MaterialTheme.typography.bodySmall.copy(
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
+                                    buildAnnotatedString {
+                                        withStyle(priceSpan) {
+                                            append("${format(option.effectivePricePerLiter, 2)} €/L ")
+                                        }
+                                        withStyle(costSpan) { append(optionCostLabel) }
+                                    },
+                                    style = optionTextStyle
                                 )
                             } else {
                                 Text(
-                                    "${format(option.pricePerLiter, 2)} €/L (${format(option.costPerKm ?: 0.0, 4)} €/km)",
-                                    style = if (index < 3) MaterialTheme.typography.bodyMedium
-                                    else MaterialTheme.typography.bodySmall.copy(
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    buildAnnotatedString {
+                                        withStyle(priceSpan) {
+                                            append("${format(option.pricePerLiter, 2)} €/L ")
+                                        }
+                                        withStyle(costSpan) { append(optionCostLabel) }
+                                    },
+                                    style = optionTextStyle
                                 )
+                            }
+                            if (state.totalCostMode) {
+                                option.totalCostWithDetour?.let { total ->
+                                    Text(
+                                        "Total ${format(total, 2)} €",
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    )
+                                }
                             }
                         }
                         if (index < bestByFuelType.lastIndex) {
@@ -997,9 +1121,19 @@ private fun RecommendationCard(
 }
 
 @Composable
-private fun Metric(label: String, value: String) {
+private fun Metric(label: String, value: String, highlight: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(value, style = MaterialTheme.typography.titleMedium)
+        Text(
+            value,
+            style = if (highlight) {
+                MaterialTheme.typography.titleMedium.copy(
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold
+                )
+            } else {
+                MaterialTheme.typography.titleMedium
+            }
+        )
         Text(label, style = MaterialTheme.typography.labelSmall)
     }
 }
@@ -1007,6 +1141,8 @@ private fun Metric(label: String, value: String) {
 @Composable
 private fun NearbyStationCard(
     row: HomeStationRow,
+    totalCostMode: Boolean = false,
+    selectedLiters: Int = 10,
     onToggleFavorite: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -1065,6 +1201,8 @@ private fun NearbyStationCard(
             if (row.options.isEmpty()) {
                 Text("Sin opciones de combustible", style = MaterialTheme.typography.bodySmall)
             } else {
+                // El criterio principal es siempre el coste por km; el total con
+                // desplazamiento se muestra solo como información adicional.
                 val sortedOptions = row.options.sortedBy { it.costPerKm ?: Double.MAX_VALUE }
                 sortedOptions.forEachIndexed { index, option ->
                     val isMedal = index < 3
@@ -1087,6 +1225,7 @@ private fun NearbyStationCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    val costLabel = "(${format(option.costPerKm ?: 0.0, 4)} €/km)"
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Top
@@ -1109,6 +1248,20 @@ private fun NearbyStationCard(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             )
+                            val isCheapestOfStation = index == 0
+                            val lineColor = when {
+                                isCheapestOfStation -> MaterialTheme.colorScheme.primary
+                                isMedal -> medalColor
+                                else -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                            val costSpan = if (isCheapestOfStation) {
+                                SpanStyle(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else {
+                                SpanStyle(color = lineColor)
+                            }
                             if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
                                 Text(
                                     "${format(option.pricePerLiter, 2)} €/L",
@@ -1118,20 +1271,63 @@ private fun NearbyStationCard(
                                     )
                                 )
                                 Text(
-                                    "${format(option.effectivePricePerLiter, 2)} €/L (${format(option.costPerKm ?: 0.0, 4)} €/km)",
-                                    style = textStyle.copy(
-                                        color = if (isMedal) MaterialTheme.colorScheme.primary
-                                        else MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
+                                    buildAnnotatedString {
+                                        withStyle(
+                                            SpanStyle(
+                                                color = if (isMedal) MaterialTheme.colorScheme.primary
+                                                else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        ) {
+                                            append("${format(option.effectivePricePerLiter, 2)} €/L ")
+                                        }
+                                        withStyle(costSpan) { append(costLabel) }
+                                    },
+                                    style = textStyle
                                 )
                             } else {
                                 Text(
-                                    "${format(option.pricePerLiter, 2)} €/L (${format(option.costPerKm ?: 0.0, 4)} €/km)",
-                                    style = textStyle.copy(
-                                        color = if (isMedal) medalColor
-                                        else MaterialTheme.colorScheme.onSurfaceVariant
+                                    buildAnnotatedString {
+                                        withStyle(SpanStyle(color = lineColor)) {
+                                            append("${format(option.pricePerLiter, 2)} €/L ")
+                                        }
+                                        withStyle(costSpan) { append(costLabel) }
+                                    },
+                                    style = textStyle
+                                )
+                            }
+                            val total = option.totalCostWithDetour
+                            if (totalCostMode && total != null) {
+                                val fuelCost = option.effectivePricePerLiter * selectedLiters
+                                val detourCost = (total - fuelCost).coerceAtLeast(0.0)
+                                Text(
+                                    "${format(total, 2)} € total = " +
+                                        "${format(fuelCost, 2)} € combustible + " +
+                                        "${format(detourCost, 2)} € desplazamiento",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 )
+                            }
+                            if (totalCostMode && option.onCheapestEnvelope) {
+                                val from = option.cheapestFromLiters
+                                val to = option.cheapestToLiters
+                                val rangeText = when {
+                                    from == null && to != null ->
+                                        "Más barata hasta ${formatLiters(to)} L"
+                                    from != null && to == null ->
+                                        "Más barata desde ${formatLiters(from)} L"
+                                    from != null && to != null ->
+                                        "Más barata de ${formatLiters(from)} a ${formatLiters(to)} L"
+                                    else -> null
+                                }
+                                if (rangeText != null) {
+                                    Text(
+                                        rangeText,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    )
+                                }
                             }
                         }
                     }
@@ -1185,3 +1381,11 @@ private fun formatDistance(meters: Double): String =
 
 private fun format(value: Double, decimals: Int): String =
     String.format(Locale.US, "%.${decimals}f", value)
+
+/** Litros sin decimales cuando son enteros y con un decimal en caso contrario. */
+private fun formatLiters(value: Double): String =
+    if (kotlin.math.abs(value - kotlin.math.round(value)) < 0.05) {
+        kotlin.math.round(value).toInt().toString()
+    } else {
+        String.format(Locale.US, "%.1f", value)
+    }

@@ -5,14 +5,17 @@ import androidx.lifecycle.viewModelScope
 import com.fuelcompare.data.model.Discount
 import com.fuelcompare.data.model.DiscountScope
 import com.fuelcompare.data.model.Fuel
+import com.fuelcompare.data.model.FuelType
 import com.fuelcompare.data.model.Station
 import com.fuelcompare.data.model.StationPrice
 import com.fuelcompare.data.model.Vehicle
 import com.fuelcompare.data.repository.FuelRepository
 import com.fuelcompare.data.repository.StationRepository
+import com.fuelcompare.domain.BreakEven
+import com.fuelcompare.domain.CostLine
 import com.fuelcompare.domain.CostOption
-import com.fuelcompare.domain.Recommendation
 import com.fuelcompare.domain.PricingEngine
+import com.fuelcompare.domain.compatibleFuelTypes
 import com.fuelcompare.domain.RecommendationEngine
 import com.fuelcompare.ui.labelEs
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -48,7 +51,15 @@ data class HomeFuelOption(
     val pricePerLiter: Double,
     val effectivePricePerLiter: Double,
     val costPerKm: Double?,
-    val isBest: Boolean = false
+    val isBest: Boolean = false,
+    /** Coste total repostando los litros seleccionados, incluyendo el desplazamiento ida+vuelta desde la posición actual. */
+    val totalCostWithDetour: Double? = null,
+    /** Litros desde los que esta opción es la más barata (null = desde 0). */
+    val cheapestFromLiters: Double? = null,
+    /** Litros hasta los que esta opción es la más barata (null = sin límite). */
+    val cheapestToLiters: Double? = null,
+    /** true si la opción es la más barata para algún rango de litros. */
+    val onCheapestEnvelope: Boolean = false
 )
 
 /** Fila de gasolinera con sus opciones de combustible. */
@@ -63,9 +74,15 @@ data class HomeUiState(
     val status: String? = null,
     val vehicleSelection: VehicleSelection = VehicleSelection.AllVehicles,
     val vehicles: List<Vehicle> = emptyList(),
+    val fuels: List<Fuel> = emptyList(),
     val stationCount: Int = 0,
     val nearby: List<HomeStationRow> = emptyList(),
     val showFavoritesOnly: Boolean = false,
+    val selectedFuelType: FuelType? = null,
+    /** Cuando está activo, el ranking se calcula por coste total (precio × litros + ida/vuelta × coste/km). */
+    val totalCostMode: Boolean = false,
+    /** Litros seleccionados para calcular el coste total con desplazamiento. */
+    val selectedLiters: Int = 10,
     val message: String? = null,
     val error: String? = null
 )
@@ -91,11 +108,45 @@ class HomeViewModel @Inject constructor(
 
     /** Cambia el modo de selección de vehículo y recalcula. */
     fun setVehicleSelection(selection: VehicleSelection) {
-        if (_state.value.vehicleSelection == selection) return
-        _state.value = _state.value.copy(vehicleSelection = selection)
+        _state.value = _state.value.copy(
+            vehicleSelection = selection,
+            selectedFuelType = null  // Siempre resetear filtro de combustible al cambiar vehículo
+        )
         viewModelScope.launch {
             recomputeFromSnapshot()
         }
+    }
+
+    /** Cambia el filtro de combustible. */
+    fun setFuelTypeFilter(fuelType: FuelType?) {
+        if (_state.value.selectedFuelType == fuelType) return
+        _state.value = _state.value.copy(selectedFuelType = fuelType)
+        viewModelScope.launch {
+            recomputeFromSnapshot()
+        }
+    }
+
+    /** Activa o desactiva el modo coste total con desplazamiento. */
+    fun setTotalCostMode(enabled: Boolean) {
+        if (_state.value.totalCostMode == enabled) return
+        _state.value = _state.value.copy(totalCostMode = enabled)
+        viewModelScope.launch {
+            recomputeFromSnapshot()
+        }
+    }
+
+    /** Cambia los litros usados para calcular el coste total con desplazamiento. */
+    fun setLiters(liters: Int) {
+        if (_state.value.selectedLiters == liters) return
+        _state.value = _state.value.copy(selectedLiters = liters)
+        viewModelScope.launch {
+            recomputeFromSnapshot()
+        }
+    }
+
+    /** Alterna el filtro de favoritas. */
+    fun toggleFavoritesFilter() {
+        _state.value = _state.value.copy(showFavoritesOnly = !_state.value.showFavoritesOnly)
     }
 
     /** Carga los datos locales y recalcula la recomendación. */
@@ -118,6 +169,9 @@ class HomeViewModel @Inject constructor(
     /**
      * Descarga las gasolineras del Ministerio en el radio indicado y recalcula
      * el coste por km con los vehículos/combustibles seleccionados.
+     * 
+     * IMPORTANTE: nearby SIEMPRE guarda TODAS las estaciones descargadas.
+     * El filtrado por combustible se hace solo en la UI (HomeScreen.kt).
      */
     fun searchNearby(latitude: Double, longitude: Double, radiusKm: Int) {
         if (_state.value.loading) return
@@ -139,11 +193,15 @@ class HomeViewModel @Inject constructor(
                     it.station.id to it.distanceMeters / 1000.0
                 }
                 val options = buildFuelOptions(snapshot, stations, distancesKm)
+                val optionsWithCost = applyTotalCostMode(options)
 
-                // Construir filas de estación a partir de los resultados (con distancia real)
+                // El criterio principal sigue siendo coste/km; el total con desplazamiento
+                // solo se muestra como información adicional.
+                // Construir filas de estación con TODAS las estaciones descargadas
+                // SIEMPRE se guardan todas, sin filtrar por combustible
                 val rows = results.map { result ->
                     val station = result.station
-                    val stationOptions = options
+                    val stationOptions = optionsWithCost
                         .filter { it.stationId == station.id }
                         .sortedBy { it.costPerKm ?: Double.MAX_VALUE }
                     HomeStationRow(
@@ -157,13 +215,17 @@ class HomeViewModel @Inject constructor(
                     loading = false,
                     status = null,
                     vehicleSelection = _state.value.vehicleSelection,
+                    totalCostMode = _state.value.totalCostMode,
+                    selectedLiters = _state.value.selectedLiters,
                     vehicles = snapshot.vehicles,
-                    stationCount = results.size,
+                    fuels = snapshot.fuels,
+                    stationCount = rows.size,
                     nearby = rows,
+                    selectedFuelType = null,  // Resetear filtro de combustible al buscar nuevas estaciones
                     message = messageFor(
                         vehicleCount = snapshot.vehicles.size,
-                        stationCount = results.size,
-                        options = options
+                        stationCount = rows.size,
+                        options = optionsWithCost
                     )
                 )
             } catch (e: Exception) {
@@ -182,10 +244,12 @@ class HomeViewModel @Inject constructor(
         val stations = nearby.map { it.station }
         val distancesKm = nearby.associate { it.station.id to it.distanceMeters / 1000.0 }
         val options = buildFuelOptions(snapshot, stations, distancesKm)
+        val optionsWithCost = applyTotalCostMode(options)
 
+        // El criterio principal sigue siendo coste/km; el total es información adicional.
         // Reconstruir filas con las opciones actualizadas
         val rows = nearby.map { row ->
-            val stationOptions = options
+            val stationOptions = optionsWithCost
                 .filter { it.stationId == row.station.id }
                 .sortedBy { it.costPerKm ?: Double.MAX_VALUE }
             row.copy(options = stationOptions)
@@ -195,13 +259,17 @@ class HomeViewModel @Inject constructor(
             loading = false,
             status = null,
             vehicleSelection = _state.value.vehicleSelection,
+            totalCostMode = _state.value.totalCostMode,
+            selectedLiters = _state.value.selectedLiters,
             vehicles = snapshot.vehicles,
-            stationCount = stations.size,
+            fuels = snapshot.fuels,
+            stationCount = rows.size,
             nearby = rows,
+            selectedFuelType = _state.value.selectedFuelType,
             message = messageFor(
                 vehicleCount = snapshot.vehicles.size,
-                stationCount = stations.size,
-                options = options
+                stationCount = rows.size,
+                options = optionsWithCost
             )
         )
     }
@@ -217,8 +285,8 @@ class HomeViewModel @Inject constructor(
     }
 
     /**
-     * Construye la lista de opciones de combustible (coche + combustible + estación + coste/km)
-     * filtrando por el modo de selección activo.
+     * Construye la lista de opciones de combustible (coche + combustible + estación + coste/km).
+     * NO filtra por combustible aquí. El filtrado se hace en la UI.
      */
     private fun buildFuelOptions(
         snapshot: Snapshot,
@@ -248,7 +316,6 @@ class HomeViewModel @Inject constructor(
 
             if (selection == VehicleSelection.AllPrices) {
                 // Modo "todos": mostrar todos los precios de la estación, con coste/km
-                // usando el vehículo que tenga ese combustible.
                 for ((fuelType, price) in stationPrices) {
                     val applicableDiscounts = snapshot.discounts.filter { d ->
                         d.active && when (d.scope) {
@@ -301,8 +368,12 @@ class HomeViewModel @Inject constructor(
                             ?: continue
                         if (consumption <= 0.0) continue
 
-                        val price = stationPrices[fuel.type]?.pricePerLiter
+                        // Buscar precio: primero el tipo exacto, luego tipos compatibles (95→98, A→Premium)
+                        val compatibleTypes = compatibleFuelTypes(fuel.type)
+                        val priceEntry = compatibleTypes.mapNotNull { stationPrices[it] }.firstOrNull()
                             ?: continue
+                        val price = priceEntry.pricePerLiter
+                        val actualFuelType = priceEntry.fuelType
 
                         val applicableDiscounts = snapshot.discounts.filter { d ->
                             d.active && when (d.scope) {
@@ -328,7 +399,7 @@ class HomeViewModel @Inject constructor(
                             vehicleId = vehicle.id,
                             vehicleName = vehicle.name,
                             fuelName = fuel.name,
-                            fuelTypeLabel = fuel.type.labelEs(),
+                            fuelTypeLabel = actualFuelType.labelEs(),
                             pricePerLiter = price,
                             effectivePricePerLiter = effectivePrice,
                             costPerKm = costPerKm,
@@ -339,16 +410,60 @@ class HomeViewModel @Inject constructor(
             }
         }
 
-        // Marcar el mejor (menor coste/km) por estación
-        val byStation = options.groupBy { it.stationId }
-        val bestOptions = byStation.mapValues { (_, opts) ->
-            opts.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }!!
+        return options
+    }
+
+    /**
+     * Añade el coste total con desplazamiento a cada opción cuando el modo está activado.
+     * coste_total(L) = precio × L + (distancia × 2) × coste_por_km
+     *
+     * Además calcula la envolvente de coste dentro de cada grupo
+     * vehículo + combustible para saber en qué tramo de litros gana cada opción.
+     */
+    private fun applyTotalCostMode(options: List<HomeFuelOption>): List<HomeFuelOption> {
+        val enabled = _state.value.totalCostMode
+        val liters = _state.value.selectedLiters.toDouble()
+
+        val withCost = options.map { opt ->
+            val distanceKm = (opt.distanceMeters ?: 0.0) / 1000.0
+            val detour = distanceKm * 2.0 * (opt.costPerKm ?: 0.0)
+            opt.copy(
+                totalCostWithDetour = if (enabled) opt.effectivePricePerLiter * liters + detour else null,
+                cheapestFromLiters = null,
+                cheapestToLiters = null,
+                onCheapestEnvelope = false
+            )
         }
-        return options.map { opt ->
-            val best = bestOptions[opt.stationId]
-            opt.copy(isBest = best != null && opt.stationId == best.stationId &&
-                opt.costPerKm == best.costPerKm)
+        if (!enabled) return withCost
+
+        // Comparar solo opciones comparables: mismo vehículo y mismo combustible.
+        val groups = withCost.indices.groupBy { withCost[it].vehicleId to withCost[it].fuelName }
+        val result = withCost.toMutableList()
+
+        for (indices in groups.values) {
+            if (indices.size < 2) continue
+            if (indices.any { withCost[it].distanceMeters == null || withCost[it].costPerKm == null }) continue
+
+            val lines = indices.map { index ->
+                val opt = withCost[index]
+                val detour = (opt.distanceMeters!! / 1000.0) * 2.0 * opt.costPerKm!!
+                CostLine(
+                    id = index.toString(),
+                    pricePerLiter = opt.effectivePricePerLiter,
+                    fixedCost = detour
+                )
+            }
+            val ranges = BreakEven.cheapestRanges(lines)
+            for (index in indices) {
+                val range = ranges[index.toString()] ?: continue
+                result[index] = result[index].copy(
+                    cheapestFromLiters = range.start.takeIf { it > 0.05 },
+                    cheapestToLiters = range.end,
+                    onCheapestEnvelope = true
+                )
+            }
         }
+        return result
     }
 
     private fun messageFor(
@@ -360,11 +475,6 @@ class HomeViewModel @Inject constructor(
         stationCount == 0 -> "Pulsa «Buscar gasolineras cercanas» para cargar precios."
         options.isEmpty() -> "No hay opciones de combustible para los vehículos seleccionados."
         else -> null
-    }
-
-    /** Alterna el filtro de favoritas. */
-    fun toggleFavoritesFilter() {
-        _state.value = _state.value.copy(showFavoritesOnly = !_state.value.showFavoritesOnly)
     }
 
     /** Busca gasolineras por nombre en el Ministerio (toda España) y en la BD local. */
