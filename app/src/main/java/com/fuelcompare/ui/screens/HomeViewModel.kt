@@ -59,7 +59,9 @@ data class HomeFuelOption(
     /** Litros hasta los que esta opción es la más barata (null = sin límite). */
     val cheapestToLiters: Double? = null,
     /** true si la opción es la más barata para algún rango de litros. */
-    val onCheapestEnvelope: Boolean = false
+    val onCheapestEnvelope: Boolean = false,
+    /** true si es la más barata con los litros seleccionados (total con desplazamiento). */
+    val cheapestNow: Boolean = false
 )
 
 /** Fila de gasolinera con sus opciones de combustible. */
@@ -431,7 +433,8 @@ class HomeViewModel @Inject constructor(
                 totalCostWithDetour = if (enabled) opt.effectivePricePerLiter * liters + detour else null,
                 cheapestFromLiters = null,
                 cheapestToLiters = null,
-                onCheapestEnvelope = false
+                onCheapestEnvelope = false,
+                cheapestNow = false
             )
         }
         if (!enabled) return withCost
@@ -459,7 +462,9 @@ class HomeViewModel @Inject constructor(
                 result[index] = result[index].copy(
                     cheapestFromLiters = range.start.takeIf { it > 0.05 },
                     cheapestToLiters = range.end,
-                    onCheapestEnvelope = true
+                    onCheapestEnvelope = true,
+                    cheapestNow = liters >= range.start - 0.05 &&
+                        (range.end == null || liters < range.end)
                 )
             }
         }

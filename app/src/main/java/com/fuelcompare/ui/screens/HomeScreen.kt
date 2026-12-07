@@ -495,16 +495,38 @@ fun HomeScreen(
             filteredNearby
         }
 
-        // Mejor opción global
+        // Mejor opción global: el combustible/vehículo se elige por €/km (criterio
+        // principal). Dentro de ese grupo, si el modo total está activo, se elige
+        // la estación más barata para los litros seleccionados (incluye ida/vuelta).
         val allOptions = topNearby.flatMap { it.options }
-        // Criterio principal: coste por km. El total con desplazamiento es información extra.
-        val bestOption = allOptions.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }
+        val optionsByGroup = allOptions
+            .filter { it.costPerKm != null }
+            .groupBy { it.vehicleId to it.fuelName }
+        val bestGroup = optionsByGroup.values.minByOrNull { opts ->
+            opts.minOf { it.costPerKm!! }
+        }
+        val bestOption = bestGroup?.let { opts ->
+            if (state.totalCostMode) {
+                opts.firstOrNull { it.cheapestNow } ?: opts.minByOrNull { it.costPerKm!! }
+            } else {
+                opts.minByOrNull { it.costPerKm!! }
+            }
+        }
         val bestStation = filteredNearby.firstOrNull { it.station.id == bestOption?.stationId }?.station
 
+        // Mejor opción de cada combustible: con el modo total activo, la que gana
+        // con los litros seleccionados; sin él, la de menor €/km.
         val bestByFuelType = allOptions
             .filter { it.costPerKm != null }
             .groupBy { it.fuelTypeLabel }
-            .mapValues { (_, opts) -> opts.minByOrNull { it.costPerKm!! }!! }
+            .mapValues { (_, opts) ->
+                if (state.totalCostMode) {
+                    opts.filter { it.cheapestNow }.minByOrNull { it.costPerKm!! }
+                        ?: opts.minByOrNull { it.costPerKm!! }!!
+                } else {
+                    opts.minByOrNull { it.costPerKm!! }!!
+                }
+            }
             .values
             .sortedBy { it.costPerKm ?: Double.MAX_VALUE }
 
@@ -519,11 +541,14 @@ fun HomeScreen(
                     effectivePricePerLiter = bestOption.effectivePricePerLiter,
                     costPerKm = bestOption.costPerKm!!,
                     totalCostWithDetour = bestOption.totalCostWithDetour,
+                    vehicleId = bestOption.vehicleId,
+                    cheapestFromLiters = bestOption.cheapestFromLiters,
+                    cheapestToLiters = bestOption.cheapestToLiters,
                     distanceMeters = bestOption.distanceMeters ?: 0.0,
                     stationLat = bestStation?.latitude,
                     stationLon = bestStation?.longitude,
                     bestByFuelType = bestByFuelType,
-                    nearbyStations = filteredNearby,
+                    nearbyStations = state.nearby,
                     state = state
                 )
             }
@@ -642,6 +667,7 @@ fun HomeScreen(
                     row = row,
                     totalCostMode = state.totalCostMode,
                     selectedLiters = state.selectedLiters,
+                    allStations = state.nearby,
                     onToggleFavorite = { viewModel.toggleFavorite(row.station) }
                 )
             }
@@ -888,6 +914,9 @@ private fun RecommendationCard(
     effectivePricePerLiter: Double,
     costPerKm: Double,
     totalCostWithDetour: Double?,
+    vehicleId: Long?,
+    cheapestFromLiters: Double?,
+    cheapestToLiters: Double?,
     distanceMeters: Double,
     stationLat: Double?,
     stationLon: Double?,
@@ -952,6 +981,21 @@ private fun RecommendationCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 )
+                breakEvenHintWithCounterpart(
+                    vehicleId = vehicleId,
+                    fuelName = fuelName,
+                    from = cheapestFromLiters,
+                    to = cheapestToLiters,
+                    stations = nearbyStations
+                )?.let { hint ->
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        hint,
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                }
             }
             Spacer(Modifier.height(12.dp))
             if (stationLat != null && stationLon != null) {
@@ -986,7 +1030,11 @@ private fun RecommendationCard(
                 HorizontalDivider()
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Otras opciones · mejor €/km",
+                    if (state.totalCostMode) {
+                        "Otras opciones · mejor para ${state.selectedLiters} L"
+                    } else {
+                        "Otras opciones · mejor €/km"
+                    },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1108,6 +1156,20 @@ private fun RecommendationCard(
                                         )
                                     )
                                 }
+                                breakEvenHintWithCounterpart(
+                                    vehicleId = option.vehicleId,
+                                    fuelName = option.fuelName,
+                                    from = option.cheapestFromLiters,
+                                    to = option.cheapestToLiters,
+                                    stations = nearbyStations
+                                )?.let { hint ->
+                                    Text(
+                                        hint,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    )
+                                }
                             }
                         }
                         if (index < bestByFuelType.lastIndex) {
@@ -1143,6 +1205,7 @@ private fun NearbyStationCard(
     row: HomeStationRow,
     totalCostMode: Boolean = false,
     selectedLiters: Int = 10,
+    allStations: List<HomeStationRow> = emptyList(),
     onToggleFavorite: () -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -1309,18 +1372,13 @@ private fun NearbyStationCard(
                                 )
                             }
                             if (totalCostMode && option.onCheapestEnvelope) {
-                                val from = option.cheapestFromLiters
-                                val to = option.cheapestToLiters
-                                val rangeText = when {
-                                    from == null && to != null ->
-                                        "Más barata hasta ${formatLiters(to)} L"
-                                    from != null && to == null ->
-                                        "Más barata desde ${formatLiters(from)} L"
-                                    from != null && to != null ->
-                                        "Más barata de ${formatLiters(from)} a ${formatLiters(to)} L"
-                                    else -> null
-                                }
-                                if (rangeText != null) {
+                                breakEvenHintWithCounterpart(
+                                    vehicleId = option.vehicleId,
+                                    fuelName = option.fuelName,
+                                    from = option.cheapestFromLiters,
+                                    to = option.cheapestToLiters,
+                                    stations = allStations
+                                )?.let { rangeText ->
                                     Text(
                                         rangeText,
                                         style = MaterialTheme.typography.bodySmall.copy(
@@ -1381,6 +1439,63 @@ private fun formatDistance(meters: Double): String =
 
 private fun format(value: Double, decimals: Int): String =
     String.format(Locale.US, "%.${decimals}f", value)
+
+/** Texto del tramo de litros en el que una opción es la más barata. */
+private fun breakEvenHintText(from: Double?, to: Double?): String? = when {
+    from == null && to != null -> "Más barata hasta ${formatLiters(to)} L"
+    from != null && to == null -> "Más barata desde ${formatLiters(from)} L"
+    from != null && to != null -> "Más barata de ${formatLiters(from)} a ${formatLiters(to)} L"
+    else -> null
+}
+
+/**
+ * Busca la estación que gana justo al otro lado del punto de equilibrio, para
+ * poder mostrar las dos caras del aviso ("hasta X L" y "desde X L").
+ */
+private fun breakEvenCounterpart(
+    vehicleId: Long?,
+    fuelName: String,
+    from: Double?,
+    to: Double?,
+    stations: List<HomeStationRow>
+): HomeFuelOption? {
+    val target = when {
+        from != null && to == null -> from
+        from == null && to != null -> to
+        else -> return null
+    }
+    // Si esta opción gana "hasta X", la contraria empieza en X; si gana
+    // "desde X", la contraria termina en X.
+    val counterpartStarts = from == null
+    return stations.asSequence()
+        .flatMap { it.options.asSequence() }
+        .firstOrNull { candidate ->
+            candidate.vehicleId == vehicleId &&
+                candidate.fuelName == fuelName &&
+                if (counterpartStarts) {
+                    candidate.cheapestFromLiters
+                        ?.let { kotlin.math.abs(it - target) < 0.05 } == true
+                } else {
+                    candidate.cheapestToLiters
+                        ?.let { kotlin.math.abs(it - target) < 0.05 } == true
+                }
+        }
+}
+
+/** Aviso de punto de equilibrio con el nombre de la estación contraria. */
+private fun breakEvenHintWithCounterpart(
+    vehicleId: Long?,
+    fuelName: String,
+    from: Double?,
+    to: Double?,
+    stations: List<HomeStationRow>
+): String? {
+    val base = breakEvenHintText(from, to) ?: return null
+    if (from != null && to != null) return base
+    val other = breakEvenCounterpart(vehicleId, fuelName, from, to, stations) ?: return base
+    val where = "${other.stationName} (${formatDistance(other.distanceMeters ?: 0.0)})"
+    return if (from == null) "$base · después, $where" else "$base · antes, $where"
+}
 
 /** Litros sin decimales cuando son enteros y con un decimal en caso contrario. */
 private fun formatLiters(value: Double): String =
