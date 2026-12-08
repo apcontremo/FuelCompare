@@ -207,27 +207,17 @@ fun RouteScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            Text("Origen", style = MaterialTheme.typography.labelMedium)
+            // Etiqueta de origen con enlace discreto a ubicación actual (FC-015)
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
-                    value = origin,
-                    onValueChange = {
-                        origin = it
-                        originLat = null
-                        originLon = null
-                        viewModel.searchPlaces(it, true)
-                    },
-                    label = { Text("Ciudad, dirección o estación") },
-                    modifier = Modifier.weight(1f)
-                )
+                Text("Origen", style = MaterialTheme.typography.labelMedium)
                 if (originLat == null && originLon == null) {
                     TextButton(
                         onClick = { requestCurrentLocationAsOrigin() },
-                        enabled = !state.loading,
-                        modifier = Modifier.align(Alignment.CenterVertically)
+                        enabled = !state.loading
                     ) {
                         Row(
                             horizontalArrangement = Arrangement.Center,
@@ -236,9 +226,9 @@ fun RouteScreen(
                             Icon(
                                 imageVector = Icons.Default.LocationOn,
                                 contentDescription = "Usar ubicación actual",
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(14.dp)
                             )
-                            Spacer(Modifier.width(4.dp))
+                            Spacer(Modifier.width(2.dp))
                             Text(
                                 "Ubicación actual",
                                 style = MaterialTheme.typography.labelSmall.copy(
@@ -248,24 +238,25 @@ fun RouteScreen(
                         }
                     }
                 } else {
-                    Button(
-                        onClick = { originLat = null; originLon = null; origin = "" },
-                        enabled = !state.loading,
-                        modifier = Modifier.align(Alignment.CenterVertically)
-                    ) {
-                        Text("×", style = MaterialTheme.typography.titleLarge)
-                    }
+                    Text(
+                        "(Ubicación actual)",
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
                 }
             }
-            if (originLat != null && originLon != null) {
-                Text(
-                    "Origen: ubicación actual (${format(originLat!!, 4)}, ${format(originLon!!, 4)})",
-                    style = MaterialTheme.typography.bodySmall.copy(
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    ),
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
+            OutlinedTextField(
+                value = origin,
+                onValueChange = {
+                    origin = it
+                    originLat = null
+                    originLon = null
+                    viewModel.searchPlaces(it, true)
+                },
+                label = { Text("Ciudad, dirección o estación") },
+                modifier = Modifier.fillMaxWidth()
+            )
             if (state.originResults.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth()) {
                     state.originResults.take(5).forEach { result ->
