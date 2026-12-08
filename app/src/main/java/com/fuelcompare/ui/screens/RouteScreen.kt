@@ -140,6 +140,16 @@ fun RouteScreen(
             selectedVehicleId = state.vehicles.firstOrNull { it.isFavorite }?.id
         }
     }
+
+    // FC-015: al entrar en Ruta, usar la ubicación actual como origen por defecto
+    // para ahorrarle un clic al usuario. Solo si no hay origen ya establecido.
+    var originInitialized by remember { mutableStateOf(false) }
+    LaunchedEffect(originInitialized) {
+        if (!originInitialized && origin.isBlank() && originLat == null && originLon == null) {
+            originInitialized = true
+            requestCurrentLocationAsOrigin()
+        }
+    }
     var showSearchForm by remember { mutableStateOf(true) }
     var showMap by remember { mutableStateOf(false) }
     var mapStationLimit by remember { mutableStateOf(5) } // 3, 5, 10, o todas
