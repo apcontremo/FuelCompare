@@ -83,6 +83,7 @@ data class RouteUiState(
 )
 
 @HiltViewModel
+// FC-005: cálculo de ruta, corredor y ordenación de estaciones por €/km.
 class RouteViewModel @Inject constructor(
     private val fuelRepository: FuelRepository,
     private val stationRepository: StationRepository,

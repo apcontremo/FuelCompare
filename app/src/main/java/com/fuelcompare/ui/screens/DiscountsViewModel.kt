@@ -22,6 +22,7 @@ data class DiscountsUiState(
 )
 
 @HiltViewModel
+// FC-004: CRUD y activación de descuentos por marca/estación.
 class DiscountsViewModel @Inject constructor(
     private val repository: FuelRepository
 ) : ViewModel() {

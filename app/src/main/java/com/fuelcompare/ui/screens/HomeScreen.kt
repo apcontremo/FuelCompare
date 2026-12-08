@@ -78,6 +78,7 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import java.util.Locale
 
+// FC-008: vista de mapa de las gasolineras cercanas.
 @Composable
 fun HomeScreen(
     padding: PaddingValues,
@@ -378,7 +379,7 @@ fun HomeScreen(
         // Buscador de gasolineras por nombre
         item {
             var searchQuery by remember { mutableStateOf("") }
-            var searchResults by remember { mutableStateOf<List<com.fuelcompare.data.model.Station>>(emptyList()) }
+            var searchResults by remember { mutableStateOf<List<StationSearchResult>>(emptyList()) }
             androidx.compose.runtime.LaunchedEffect(searchQuery) {
                 if (searchQuery.isBlank()) {
                     searchResults = emptyList()
@@ -403,39 +404,74 @@ fun HomeScreen(
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(top = 4.dp)
                         )
-                        searchResults.take(10).forEach { station ->
+                        searchResults.take(10).forEach { result ->
+                            val station = result.station
                             Card(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 4.dp)
                             ) {
-                                Row(
-                                    Modifier.padding(8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(Modifier.weight(1f)) {
-                                        Text(station.name, style = MaterialTheme.typography.bodyMedium)
-                                        Text(
-                                            listOfNotNull(station.brand, station.town, station.address)
-                                                .filter { it.isNotBlank() }
-                                                .joinToString(" · "),
-                                            style = MaterialTheme.typography.bodySmall
-                                        )
-                                    }
-                                    IconButton(
-                                        onClick = {
-                                            viewModel.toggleFavorite(station)
-                                            // Actualizar el estado local para feedback inmediato
-                                            searchResults = searchResults.map { s ->
-                                                if (s.id == station.id) s.copy(isFavorite = !s.isFavorite) else s
-                                            }
-                                        }
+                                Column(Modifier.padding(8.dp)) {
+                                    Row(
+                                        Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Icon(
-                                            imageVector = if (station.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
-                                            contentDescription = "Favorita",
-                                            tint = if (station.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                        Column(Modifier.weight(1f)) {
+                                            Text(station.name, style = MaterialTheme.typography.bodyMedium)
+                                            Text(
+                                                listOfNotNull(station.brand, station.town, station.address)
+                                                    .filter { it.isNotBlank() }
+                                                    .joinToString(" · "),
+                                                style = MaterialTheme.typography.bodySmall
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                viewModel.toggleFavorite(station)
+                                                // Actualizar el estado local para feedback inmediato
+                                                searchResults = searchResults.map { r ->
+                                                    if (r.station.id == station.id) {
+                                                        r.copy(station = r.station.copy(isFavorite = !r.station.isFavorite))
+                                                    } else r
+                                                }
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = if (station.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                                                contentDescription = "Favorita",
+                                                tint = if (station.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    // FC-012: precios y €/km como en la lista de cercanas.
+                                    if (result.options.isEmpty()) {
+                                        Text(
+                                            "Sin precios disponibles",
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            ),
+                                            modifier = Modifier.padding(top = 2.dp)
                                         )
+                                    } else {
+                                        result.options.forEach { option ->
+                                            val priceText =
+                                                if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
+                                                    "${format(option.pricePerLiter, 2)} → " +
+                                                        "${format(option.effectivePricePerLiter, 2)} €/L"
+                                                } else {
+                                                    "${format(option.pricePerLiter, 3)} €/L"
+                                                }
+                                            val costText = option.costPerKm
+                                                ?.let { " · ${format(it, 4)} €/km" }
+                                                .orEmpty()
+                                            Text(
+                                                "${option.fuelTypeLabel} · $priceText$costText",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.padding(top = 2.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }

@@ -43,6 +43,7 @@ import com.fuelcompare.data.model.Discount
 import com.fuelcompare.data.model.DiscountScope
 import java.util.Locale
 
+// FC-004: pantalla de descuentos (alta, activación y borrado).
 @Composable
 fun DiscountsScreen(
     padding: PaddingValues,

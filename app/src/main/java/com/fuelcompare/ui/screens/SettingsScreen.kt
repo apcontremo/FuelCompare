@@ -23,11 +23,12 @@ fun SettingsScreen(padding: PaddingValues) {
     ) {
         Text("Ajustes", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(16.dp))
-        SettingRow("Radio de búsqueda", "10 km (por defecto)")
-        SettingRow("Fuente de precios", "Ministerio de Industria")
+        SettingRow("Radio de búsqueda", "10 km (por defecto, no se guarda todavía)")
+        SettingRow("Fuente de precios", "Ministerio de Industria (Geoportal)")
         SettingRow("Gasolineras", "OpenStreetMap / Overpass")
-        SettingRow("Rutas", "OSRM")
-        SettingRow("Consumos de referencia", "Spritmonitor (pendiente de integración)")
+        SettingRow("Rutas", "Valhalla")
+        SettingRow("Geocodificación", "Photon · CartoCiudad · Nominatim")
+        SettingRow("Consumos de referencia", "Catálogo local IDAE (12 modelos)")
         SettingRow("Funcionamiento", "Sin backend propio, servicios gratuitos")
     }
 }

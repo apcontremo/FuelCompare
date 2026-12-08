@@ -13,7 +13,7 @@ domain/        Lógica pura y testeable (sin Android)
 data/
   ├─ model/     entidades Room
   ├─ local/     DAOs + FuelDatabase
-  ├─ remote/    Ministerio, MinistryClient (streaming+caché), Overpass (OSM), OSRM, ReferenceSource (Spritmonitor/embebido)
+  ├─ remote/    Ministerio/Geoportal, Overpass (OSM), Valhalla (rutas), geocodificadores (Photon/CartoCiudad/Nominatim), ReferenceSource (catálogo IDAE local)
   └─ repository/ FuelRepository, StationRepository
 di/            módulos Hilt
 ```
@@ -50,10 +50,11 @@ Varios descuentos aplicables: se suman porcentajes y lineales (documentado en
 
 | Fuente | Uso | Endpoint |
 |---|---|---|
-| Ministerio | precios oficiales | `sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/...` |
+| Ministerio / Geoportal | precios oficiales | `geoportalgasolineras.es/geoportal/...` (REST + CSV, TTL 6 h) |
 | Overpass | gasolineras OSM `amenity=fuel` | `overpass-api.de/api/interpreter` |
-| OSRM | geometría de rutas | `router.project-osrm.org/route/v1/driving/...` |
-| Spritmonitor | consumo de referencia | interfaz `ConsumptionReferenceSource` (sin API pública estable) |
+| Valhalla | geometría de rutas | router público de Valhalla |
+| Photon / CartoCiudad / Nominatim | geocodificación con respaldo | APIs públicas |
+| Catálogo IDAE | consumo de referencia | `assets/coches_idae.json` (12 modelos) |
 
 ### Flujo gasolineras cercanas
 1. Overpass devuelve nodos/ways `amenity=fuel` en el radio.
@@ -62,40 +63,48 @@ Varios descuentos aplicables: se suman porcentajes y lineales (documentado en
 4. Si no → estación no verificada; se permiten precios manuales.
 
 ### Flujo ruta
-1. OSRM devuelve geometría (GeoJSON).
+1. Valhalla devuelve la ruta origen/destino (con parada intermedia opcional).
 2. Se calcula la distancia de cada estación oficial a la polilínea.
-3. Se quedan las que están dentro del corredor configurable.
+3. Se quedan las que están dentro del corredor configurable (2 km por defecto).
+4. Se ordenan por €/km y, a igualdad, por cercanía a la ruta.
 
-### Spritmonitor
-No hay API pública documentada. Se deja tras `ConsumptionReferenceSource` para
-poder añadir scraping/API key/CSV más adelante sin tocar dominio ni UI.
-Por defecto `NoopReferenceSource`: la app funciona solo con consumos manuales
-y calculados.
+### Consumos de referencia
+Actualmente se usa `LocalSpanishCatalogSource`, un catálogo local IDAE
+(`assets/coches_idae.json`, 12 modelos). La interfaz `ConsumptionReferenceSource`
+permite añadir Spritmonitor/EPA más adelante sin tocar dominio ni UI
+(`Embedded`, `Epa` y `Composite` existen pero no están conectados: FC-007).
 
 ## Estado actual (esqueleto funcional)
 
 - [x] Proyecto Gradle + Hilt + Room + Compose compilando
 - [x] Entidades y DAOs completos
 - [x] Motor de precios, costes, consumos, ranking y desvío
-- [x] Clientes Ministerio / Overpass / OSRM con mapeo y normalización
+- [x] Clientes Ministerio/Geoportal / Overpass / Valhalla con mapeo y normalización
 - [x] Repositorios de vehículos, repostajes, estaciones y precios
 - [x] Pantalla principal con recomendación + navegación + selector de vehículo (Mis coches / Coche específico / Todos)
-- [x] Alta, edición y borrado de vehículos
+- [x] Alta, edición y borrado de vehículos + coche favorito
 - [x] Detalle de vehículo: combustibles, fuentes de consumo, búsqueda de referencia, repostajes
 - [x] Gasolineras cercanas integradas en "Hoy" con opciones de combustible por coche y coste/km
-- [x] Fuente de referencia embebida (~45 modelos españoles) en lugar de Noop
-- [x] Tests JUnit del núcleo (+ GeoBox y parsing decimales)
-- [ ] Pantalla de gasolineras dedicada (StationsScreen eliminado temporalmente por bugs de estado)
-- [ ] Pantalla de ruta (origen/destino + corredor)
-- [ ] Gestión de descuentos en UI
-- [ ] Ajustes reales (radio, km/mes, corredor)
-- [ ] Integración real de Spritmonitor
-- [ ] Ubicación en segundo plano / mapa
+- [x] Pantalla de ruta origen/destino + corredor (Valhalla)
+- [x] Gestión de descuentos en UI
+- [x] Mapas en Hoy y Ruta (OSMDroid)
+- [x] Catálogo local IDAE (12 modelos) como fuente de referencia
+- [x] Tests JUnit del núcleo (+ GeoBox, parsing decimales, ordenación de ruta)
+- [ ] Pantalla de gasolineras dedicada (FC-003, pendiente de decidir)
+- [ ] Ajustes persistentes (radio, km/mes, corredor) (FC-002)
+- [ ] Integración real de Spritmonitor/EPA o ampliación del catálogo (FC-007)
+- [ ] Home: distancia real del desvío con router (FC-006)
+- [ ] Ruta: coste de ida y vuelta del desvío (FC-011)
+- [ ] Resaltar cajas de gasolineras en Hoy (FC-009)
+- [ ] Ubicación en segundo plano / refresco periódico
 
 ## Decisiones pendientes
 
-- Mapa: OSMDroid ya está como dependencia; valorar MapLibre.
+- Mapa: OSMDroid ya está integrado en Hoy y Ruta; valorar MapLibre si se necesita más.
 - `fallbackToDestructiveMigration` es aceptable en desarrollo; sustituir por
   migraciones reales antes de publicar.
-- El coste de desvío ya está modelado (`Detour`, `CostOption.detourCost`) pero
-  todavía no se calcula el `extraDistanceKm` real (requiere OSRM con waypoint).
+- El coste del desvío en Hoy usa distancia en línea recta × 2. `Detour`,
+  `CostOption.detourCost` y `OsrmApi` están modelados pero sin usar; falta el
+  `extraDistanceKm` real con router (FC-006).
+- `AppSettingsDao` existe pero ninguna pantalla lo usa: radio, corredor y km/mes
+  no se persisten (FC-002).

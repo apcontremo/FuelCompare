@@ -259,6 +259,7 @@ private fun ConfirmDeleteDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+// FC-010: marcar un coche como favorito desde la lista.
 fun VehiclesScreen(
     padding: PaddingValues,
     onOpenVehicle: (Long) -> Unit,

@@ -71,6 +71,12 @@ data class HomeStationRow(
     val options: List<HomeFuelOption>
 )
 
+/** Resultado del buscador por nombre, con los precios y €/km ya calculados. */
+data class StationSearchResult(
+    val station: Station,
+    val options: List<HomeFuelOption>
+)
+
 data class HomeUiState(
     val loading: Boolean = false,
     val status: String? = null,
@@ -90,6 +96,7 @@ data class HomeUiState(
 )
 
 @HiltViewModel
+// FC-010: preselección del coche favorito al entrar en Hoy.
 class HomeViewModel @Inject constructor(
     private val fuelRepository: FuelRepository,
     private val stationRepository: StationRepository
@@ -228,7 +235,10 @@ class HomeViewModel @Inject constructor(
                         distanceMeters = result.distanceMeters,
                         options = stationOptions
                     )
-                }.sortedBy { it.distanceMeters }
+                }.sortedWith(compareBy(
+                    { (it.options.minByOrNull { o -> o.costPerKm ?: Double.MAX_VALUE }?.costPerKm) ?: Double.MAX_VALUE },
+                    { it.distanceMeters }
+                ))
 
                 _state.value = HomeUiState(
                     loading = false,
@@ -274,7 +284,10 @@ class HomeViewModel @Inject constructor(
                 .filter { it.stationId == row.station.id }
                 .sortedBy { it.costPerKm ?: Double.MAX_VALUE }
             row.copy(options = stationOptions)
-        }.sortedBy { it.distanceMeters }
+        }.sortedWith(compareBy(
+            { (it.options.minByOrNull { o -> o.costPerKm ?: Double.MAX_VALUE }?.costPerKm) ?: Double.MAX_VALUE },
+            { it.distanceMeters }
+        ))
 
         _state.value = HomeUiState(
             loading = false,
@@ -501,25 +514,105 @@ class HomeViewModel @Inject constructor(
         else -> null
     }
 
-    /** Busca gasolineras por nombre en el Ministerio (toda España) y en la BD local. */
-    suspend fun searchStationsByName(query: String): List<Station> {
+    /**
+     * FC-012: busca gasolineras por nombre y devuelve sus precios y €/km.
+     * Primero usa la BD local y además consulta el Ministerio para refrescar
+     * precios, de modo que se puedan comprobar estaciones concretas.
+     */
+    suspend fun searchStationsByName(query: String): List<StationSearchResult> {
         if (query.isBlank()) return emptyList()
         return try {
-            // Primero buscar en la BD local (estaciones ya guardadas)
             val localMatches = stationRepository.allStations().filter { station ->
                 station.name.contains(query, ignoreCase = true) ||
                     station.brand?.contains(query, ignoreCase = true) == true ||
                     station.address?.contains(query, ignoreCase = true) == true ||
                     station.town?.contains(query, ignoreCase = true) == true
             }
-            if (localMatches.isNotEmpty()) return localMatches
 
-            // Si no hay resultados locales, buscar en el Ministerio (toda España)
-            val ministryResults = stationRepository.searchByName(query)
-            ministryResults.map { it.station }
+            // Refresca precios en el Ministerio cuando haya conexión; si falla,
+            // se mantienen los resultados locales.
+            val ministryMatches = runCatching {
+                stationRepository.searchByName(query)
+            }.getOrNull().orEmpty().map { it.station }
+
+            val stations = (localMatches + ministryMatches).distinctBy { it.id }
+            if (stations.isEmpty()) return emptyList()
+
+            val snapshot = loadSnapshot()
+            stations.map { station ->
+                StationSearchResult(
+                    station = station,
+                    options = buildSearchOptions(snapshot, station)
+                )
+            }
         } catch (e: Exception) {
             emptyList()
         }
+    }
+
+    /**
+     * FC-012: opciones de precio para el buscador por nombre. Muestra todos los
+     * combustibles con precio de la estación y su €/km cuando hay algún vehículo
+     * con consumo para ese combustible. Sin distancia no se aplica desplazamiento.
+     */
+    private fun buildSearchOptions(
+        snapshot: Snapshot,
+        station: Station
+    ): List<HomeFuelOption> {
+        val prices = snapshot.prices
+            .filter { it.stationId == station.id }
+            .associateBy { it.fuelType }
+        if (prices.isEmpty()) return emptyList()
+
+        val fuelsByVehicle = snapshot.fuels.groupBy { it.vehicleId }
+        val selectedVehicleId =
+            (_state.value.vehicleSelection as? VehicleSelection.Single)?.vehicleId
+        val applicableDiscounts = snapshot.discounts.filter { discount ->
+            discount.active && when (discount.scope) {
+                DiscountScope.BRAND ->
+                    discount.brand?.trim()?.lowercase() == station.brand?.trim()?.lowercase()
+                DiscountScope.STATION -> discount.stationId == station.id
+            }
+        }
+        val linearSum = applicableDiscounts.sumOf { it.linearPerLiter }
+        val percentSum = applicableDiscounts.sumOf { it.percent }
+
+        return prices.values.map { price ->
+            val effectivePrice = PricingEngine.effectivePrice(
+                pricePerLiter = price.pricePerLiter,
+                linearPerLiter = linearSum,
+                percent = percentSum
+            )
+            // Preferir el coche seleccionado; si no, cualquiera con ese combustible.
+            val vehicleFuel = snapshot.vehicles
+                .sortedBy { if (it.id == selectedVehicleId) 0 else 1 }
+                .asSequence()
+                .mapNotNull { vehicle ->
+                    val fuel = (fuelsByVehicle[vehicle.id] ?: emptyList())
+                        .firstOrNull {
+                            it.type == price.fuelType &&
+                                (it.effectiveConsumption ?: 0.0) > 0.0
+                        }
+                    if (fuel != null) vehicle to fuel else null
+                }
+                .firstOrNull()
+
+            val consumption = vehicleFuel?.second?.effectiveConsumption
+            HomeFuelOption(
+                stationId = station.id,
+                stationName = station.name,
+                stationBrand = station.brand,
+                stationAddress = station.address,
+                distanceMeters = null,
+                vehicleId = vehicleFuel?.first?.id,
+                vehicleName = vehicleFuel?.first?.name,
+                fuelName = price.fuelType.labelEs(),
+                fuelTypeLabel = price.fuelType.labelEs(),
+                pricePerLiter = price.pricePerLiter,
+                effectivePricePerLiter = effectivePrice,
+                costPerKm = consumption?.let { effectivePrice / 100.0 * it }
+            )
+        }.sortedWith(compareBy({ it.costPerKm ?: Double.MAX_VALUE }, { it.pricePerLiter }))
     }
 
     /** Alterna el estado de favorita de una gasolinera. */

@@ -26,18 +26,18 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 | Pantalla | Estado | Qué hace |
 |---|---|---|
-| **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (activo por defecto, litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos) y filtro de las N más baratas. |
+| **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (activo por defecto, litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos), radio 5/10/20 km, filtro de favoritas, vista de mapa, buscador por nombre con precios/€/km y filtro de las N más baratas. |
 | **Vehículos** | ✅ | Lista, alta, **edición**, **borrado** y **coche favorito** (estrella). El favorito se preselecciona al entrar en "Hoy"; el usuario puede cambiar a otro coche o a "Mis coches". Navegación a detalle. |
-| **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto), ruta Valhalla y gasolineras del corredor con coste/km y `≈ X L · Y km desde el origen`. Coche favorito preseleccionado. |
+| **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L` y consumo estimado. Coche favorito preseleccionado. |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
-| **Ajustes** | ✅ | Fuentes y estado de integraciones. |
-| **Gasolineras** | ⚠️ | Integrada en "Hoy" (lista cercana con precios). Pantalla dedicada `StationsScreen`/`StationsViewModel` fue eliminada temporalmente por bugs de estado. |
-| **Descuentos** | ⚠️ | Lógica de dominio lista (`Discount`, `PricingEngine`, `FuelRepository.saveDiscount`/`activeDiscounts`) pero sin UI dedicada. `DiscountsViewModel` está simplificado. |
+| **Ajustes** | ⚠️ | Informativa y estática: muestra fuentes, pero no permite editar radio, corredor ni km/mes (FC-002). |
+| **Gasolineras** | ✅ | Integrada en "Hoy": lista cercana, búsqueda, favoritas y mapa. No hay pantalla dedicada (FC-003 pendiente de decidir). |
+| **Descuentos** | ✅ | `DiscountsScreen` + `DiscountsViewModel`: crear, activar/desactivar y borrar descuentos de marca/estación; se aplican al coste. Sin edición inline. |
 
 ### ✅ Correcciones clave de esta sesión
 
 1. **GLP visible en gasolineras:** `MinistryApi.kt` — `@SerializedName` corregido: `"Precio Gases licuados del petróleo"` y `"Precio Gas Natural Comprimido"` (antes eran `"Precio GLP"` y `"Precio GNC"` que nunca coincidían).
-2. **Fuente de referencia embebida:** `EmbeddedConsumptionReferenceSource.kt` (nuevo) con ~45 modelos españoles y consumos medios. Conectado en `AppModule.kt` en lugar de `NoopReferenceSource`.
+2. **Fuente de referencia:** `ConsumptionReferenceSource` está conectado a `LocalSpanishCatalogSource` (`assets/coches_idae.json`, **12 modelos**). `EmbeddedConsumptionReferenceSource` (~45), `EpaConsumptionReferenceSource` y `CompositeConsumptionReferenceSource` existen pero **no están conectados** (FC-007).
 3. **Búsqueda de referencia en detalle vehículo:** `VehicleDetailViewModel.searchReference(query)` + UI en `AddFuelDialog` (botón "Buscar referencia" que rellena consumo automático).
 4. **Editar y borrar vehículos:** `VehiclesViewModel.updateVehicle`/`deleteVehicle` + `VehiclesScreen` con botones Editar/Eliminar por fila y diálogos de confirmación.
 5. **Nueva pantalla "Hoy" con selector de coche:** `HomeViewModel` reescrito con `VehicleSelection` (AllVehicles / Single / AllPrices), `HomeFuelOption`, `HomeStationRow`. Marca el mejor coste/km por estación en verde.
@@ -54,6 +54,27 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 12. **Ruta: combustible estimado hasta la estación (08/12/2026):** cada opción muestra `≈ X L · Y km desde el origen` y el consumo usado (`Consumo estimado 6,2 L/100 km`), calculado con la distancia recorrida sobre la ruta hasta el punto más cercano a la gasolinera más el desvío, y el consumo del combustible. No hay veredicto de "te llega": el conductor compara los litros con lo que le queda en el depósito. Las estaciones se ordenan por coste/km y, a igualdad, por cercanía a la ruta (`sortedForRoute`, con tests).
 13. **Sugerencias de Ruta con respaldo (08/12/2026):** el Photon público puede estar caído (timeouts). `RouteViewModel.suggestPlaces` consulta en paralelo Photon (900 ms de preferencia) y CartoCiudad, el geocodificador oficial español; si ambos fallan, usa Nominatim. `geocodePlace` (origen/destino/parada intermedia) sigue el mismo orden. Los candidatos de CartoCiudad se reordenan para que los nombres que empiezan por la consulta salgan primero (los municipios venían al final). Nuevos `CartoCiudadApi.kt` y `NominatimApi.kt`, providers en `AppModule` y tests en `PlaceMappingTest`.
 14. **Robustez del Geoportal:** `busquedaEstacionesMapa` valida el objeto completo (si falta `idProvincia` responde error). `MinistryClient` ya envía el filtro completo; se añadieron reintentos (3 intentos) ante fallos de red transitorios. Un corte de DNS del móvil puede seguir mostrando error hasta reintentar.
+15. **Buscador por nombre con precios (08/12/2026, FC-012):** los resultados del buscador de "Hoy" muestran todos los combustibles con precio de cada estación y su €/km (si hay un vehículo con consumo para ese combustible). Además de la BD local se consulta el Ministerio para refrescar precios. No aplica coste de desplazamiento porque no hay distancia de referencia.
+
+### 🎫 Tickets
+
+Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-012**.
+
+Al cerrar un ticket:
+1. Se borra de `todo.md`.
+2. Se documenta aquí con el ticket y los ficheros principales.
+3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
+4. El commit incluye `Refs: FC-NNN` en el cuerpo.
+
+Tickets cerrados:
+
+| Ticket | Feature | Dónde está |
+|---|---|---|
+| FC-004 | Descuentos en UI | `DiscountsScreen.kt`, `DiscountsViewModel.kt`, `AppNav.kt` |
+| FC-005 | Pantalla de Ruta | `RouteScreen.kt`, `RouteViewModel.kt`, `StationRepository.kt` |
+| FC-008 | Mapas en Hoy y Ruta | `HomeScreen.kt`, `RouteScreen.kt` |
+| FC-010 | Coche favorito | `VehiclesScreen.kt`, `HomeViewModel.kt`, `FuelDatabase.kt` |
+| FC-012 | Buscador por nombre con precio y €/km | `HomeScreen.kt`, `HomeViewModel.kt` |
 
 ---
 
@@ -75,7 +96,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 ```
 
-**Nota:** El proyecto ya es un repositorio git, pero hay muchos cambios sin commitear (incluidos artefactos de `app/build/`). No revertir cambios ajenos.
+**Nota:** El proyecto es un repositorio git en `main`. El árbol de trabajo debe quedar limpio: no se versionan `app/build/` ni `.gradle/`. `.opencode/skills/handoff-workflow/` es local y se deja sin trackear. El último commit publicado es `97c81ab`.
 
 ---
 
@@ -83,14 +104,12 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
-1. **Ajustes reales** con `AppSettingsDao`: radio (5/10/20 km), km/mes, corredor. Conectar con Home/Stations.
-2. **Pantalla de gasolineras dedicada:** restaurar `StationsScreen`/`StationsViewModel` con el nuevo flujo de `HomeViewModel` (ya corregido el bloqueo de UI).
-3. **Pantalla de descuentos dedicada:** `DiscountsScreen` + CRUD en `DiscountsViewModel` + ruta en `AppNav.kt`.
-4. **Ruta (TODO - opción b):** pantalla origen/destino usando `StationRepository.stationsAlongRoute` (ya implementado en datos) + selector de corredor y coste/km. Permitir al usuario establecer una ruta de punto A a punto B y mostrar las gasolineras a una distancia de X kms en sus cercanías.
-5. **Home:** incorporar `Detour` (OSRM con waypoint) al ranking de coste/km.
-6. **Spritmonitor real:** implementar `ConsumptionReferenceSource` (CSV/API/scraping controlado) sin tocar dominio ni UI.
-7. **Mapas:** OSMDroid ya está como dependencia; valorar visualización en mapa.
-8. **Resaltar cajas de gasolineras más baratas en `Hoy`:** usar los colores del mapa (verde/ámbar/rojo) según rentabilidad; preferir un borde y cuidar la legibilidad. Aplicar también al filtro de las N más baratas.
+1. **FC-002 · Ajustes persistentes:** usar `AppSettingsDao` para radio de Hoy, corredor de Ruta y `km/mes`; hacer editable `SettingsScreen`.
+2. **FC-006 · Home: distancia real del desvío:** sustituir la distancia en línea recta (×2) por ruta real con OSRM/Valhalla. Mantener el ranking por €/km; el coste es información adicional.
+3. **FC-011 · Ruta: coste del desvío:** añadir el coste de ida y vuelta por estación y la distancia real por carretera (waypoint).
+4. **FC-009 · Resaltar cajas en Hoy:** borde o fondo verde/ámbar/rojo según rentabilidad, sin romper la legibilidad.
+5. **FC-003 · Pantalla de gasolineras dedicada:** decidir si se descarta (Hoy ya cubre lista, búsqueda, favoritas y mapa) o se recupera.
+6. **FC-007 · Consumos de referencia:** ampliar el catálogo local IDAE (12 modelos) o conectar Spritmonitor/EPA.
 
 ---
 
@@ -98,30 +117,37 @@ La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se impl
 
 ```
 app/src/main/java/com/fuelcompare/ui/screens/
-  HomeScreen.kt                + HomeViewModel.kt       (selector coche, opciones combustible, mejor en verde)
+  HomeScreen.kt                + HomeViewModel.kt       (selector coche, opciones combustible, mapa, favoritas)
+  RouteScreen.kt               + RouteViewModel.kt      (ruta origen/destino, corredor, lista/mapa, orden)
+  DiscountsScreen.kt           + DiscountsViewModel.kt  (alta/activación/borrado de descuentos)
   VehiclesScreen.kt            + VehiclesViewModel.kt   (alta/edición/borrado vehículos)
   VehicleDetailScreen.kt       + VehicleDetailViewModel.kt (combustibles, repostajes, búsqueda referencia)
-  SettingsScreen.kt
+  SettingsScreen.kt            (informativa; FC-002 para hacerla editable)
 app/src/main/java/com/fuelcompare/domain/
   PricingEngine.kt             CostEngine.kt        ConsumptionCalculator.kt
-  RecommendationEngine.kt      GeoUtils.kt          (incluye GeoBox)
+  RecommendationEngine.kt      GeoUtils.kt          (incluye GeoBox y distancia a polilínea)
   BreakEven.kt                 (envolvente precio × litros + desvío; punto de equilibrio)
 app/src/main/java/com/fuelcompare/data/remote/
   MinistryApi.kt               (OfficialStation + parseSpanishDouble; sin API antigua)
   MinistryClient.kt            (Geoportal REST + catálogo CSV cacheado + reintentos)
   MinistryParsing.kt           (DTOs del Geoportal, parser CSV, PRODUCT_FUELS)
-  OverpassApi.kt               OsrmApi.kt          ReferenceSource.kt
+  OverpassApi.kt               ValhallaApi.kt        (router activo)
+  OsrmApi.kt                   (existe pero sin uso en el flujo actual)
+  ReferenceSource.kt           LocalSpanishCatalogSource.kt (catálogo IDAE, activo)
+  EmbeddedConsumptionReferenceSource.kt / EpaConsumptionReferenceSource.kt /
+  CompositeConsumptionReferenceSource.kt (sin conectar, FC-007)
   PhotonApi.kt                 CartoCiudadApi.kt   NominatimApi.kt (geocodificación con respaldo)
-  EmbeddedConsumptionReferenceSource.kt (~45 modelos, NUEVO)
 app/src/main/java/com/fuelcompare/data/repository/
-  FuelRepository.kt            StationRepository.kt (usa MinistryClient + GeoBox)
-app/src/main/java/com/fuelcompare/di/AppModule.kt   (Hilt, reference source = Embedded)
+  FuelRepository.kt            StationRepository.kt (usa MinistryClient + GeoBox + Valhalla)
+app/src/main/java/com/fuelcompare/di/AppModule.kt   (Hilt; reference source = LocalSpanishCatalogSource)
+app/src/main/assets/coches_idae.json                (catálogo local, 12 modelos)
 app/src/test/java/com/fuelcompare/
   domain/CoreEngineTest.kt     GeoAndParsingTest.kt    BreakEvenTest.kt
   data/remote/PlaceMappingTest.kt (mapeo CartoCiudad/Nominatim)
+  ui/screens/RouteSortingTest.kt  (orden por €/km y cercanía)
 prompt.md                      (especificación completa, actualizada)
 HANDOFF.md                     (este archivo)
-todo.md                        (features futuras y pendientes; borrar al implementar)
+todo.md                        (features futuras y pendientes con tickets FC-NNN)
 ARCHITECTURE.md                (bases y checklist)
 README.md                      (resumen rápido)
 ```
@@ -136,13 +162,14 @@ README.md                      (resumen rápido)
 4. `HomeViewModel.refresh()`: foto puntual, no observa cambios en caliente.
 5. Distancias no se persisten; `RecommendationEngine` recibe `distancesKm`.
 6. Precio manual sobre estación verificada: `savePrice` reemplaza oficial (`isManual = true`).
-7. Favoritas no se filtran ni priorizan todavía.
-8. Spritmonitor: fuente embebida como base funcional; sin API pública real todavía.
+7. Favoritas: se pueden marcar y filtrar en Hoy, pero no se priorizan en el ranking.
+8. Consumos de referencia: catálogo local IDAE de 12 modelos; Spritmonitor/EPA no están conectados (FC-007).
 9. Errores de red: mensajes amigables básicos (timeout, sin conexión, IOException).
 10. Fechas repostaje: `dd/MM/yyyy`; inválida → hoy.
 11. `FuelType.OTHER`: sin precio en Ministerio; requiere precio manual.
 12. Sin refresco periódico ni WorkManager.
-13. Sin mapas todavía (OSMDroid en dependencias, sin uso).
+13. Mapas integrados en Hoy y Ruta con OSMDroid; no hay ubicación en segundo plano.
 14. `AppSettingsDao` existe pero no se usa en ajustes reales.
 15. JDK 17 requerida (evitar JDK 27 / temurin-27).
 16. El punto de equilibrio usa la distancia en línea recta que ya calcula `StationRepository.nearby` (no ruta real por carretera); el coste del desvío usa el coste/km del combustible de cada opción.
+17. En Hoy, el coste del desplazamiento usa distancia en línea recta × 2 (ida/vuelta), no ruta real por carretera (FC-006).

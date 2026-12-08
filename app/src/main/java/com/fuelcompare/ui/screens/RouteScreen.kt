@@ -43,6 +43,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.fuelcompare.data.model.Station
 
+// FC-005: pantalla de ruta origen/destino con gasolineras en el corredor.
+// FC-008: vista de mapa de la ruta y sus estaciones.
 @Composable
 fun RouteScreen(
     padding: PaddingValues,
