@@ -23,6 +23,8 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 APK: `app/build/outputs/apk/debug/app-debug.apk`
 
+⚠️ **Dispositivo conectado obligatorio para instalar el APK:** los comandos de `adb install` y `adb shell` requieren que el móvil esté conectado por USB con depuración USB activada. Si el dispositivo no está conectado, emite un warning y no continúes con los comandos de `adb`; solo compila y prueba con `./gradlew :app:testDebugUnitTest`.
+
 ## Pantallas
 
 - **Hoy**: recomendación (vehículo + combustible + gasolinera + €/km),

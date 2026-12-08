@@ -98,6 +98,8 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 ```
 
+⚠️ **Dispositivo conectado obligatorio para `adb`:** los comandos de `adb install` y `adb shell am start` requieren que el móvil esté conectado por USB y depuración USB activada. Si el dispositivo no está conectado, emite un warning y no continúes con los comandos de `adb`; solo compila y prueba con `./gradlew :app:testDebugUnitTest`.
+
 **Nota:** El proyecto es un repositorio git en `main`. El árbol de trabajo debe quedar limpio: no se versionan `app/build/` ni `.gradle/`. `.opencode/skills/handoff-workflow/` es local y se deja sin trackear. El último commit publicado es `97c81ab`.
 
 ---
