@@ -41,8 +41,32 @@ import kotlinx.coroutines.withTimeoutOrNull
 data class RouteStationRow(
     val station: Station,
     val distanceMeters: Double,
+    /** Metros de ruta hasta el punto más cercano a la estación (para estimar combustible). */
+    val alongRouteMeters: Double? = null,
     val options: List<HomeFuelOption>
 )
+
+/** Coste/km más bajo de la estación; sin opciones válidas se va al final. */
+internal val RouteStationRow.cheapestCostPerKm: Double
+    get() = options.minOfOrNull { it.costPerKm ?: Double.MAX_VALUE } ?: Double.MAX_VALUE
+
+/**
+ * Coste/km redondeado al detalle con el que se muestra (4 decimales).
+ * Precios que solo difieren en la tercera cifra (1,298 vs 1,299) se ven
+ * iguales en pantalla, así que deben desempatar por cercanía.
+ */
+private fun Double.roundedCostPerKm(): Double =
+    if (this >= Double.MAX_VALUE) this else Math.round(this * 10_000.0) / 10_000.0
+
+/**
+ * Orden de las estaciones en Ruta: primero por el coste/km mostrado y, a
+ * igualdad, por cercanía a la ruta (una estación en la ruta gana a otra a 2 km).
+ */
+internal fun List<RouteStationRow>.sortedForRoute(): List<RouteStationRow> =
+    sortedWith(
+        compareBy<RouteStationRow> { it.cheapestCostPerKm.roundedCostPerKm() }
+            .thenBy { it.distanceMeters }
+    )
 
 data class RouteUiState(
     val loading: Boolean = false,
@@ -301,11 +325,10 @@ class RouteViewModel @Inject constructor(
                     RouteStationRow(
                         station = station,
                         distanceMeters = swd.distanceMeters,
+                        alongRouteMeters = swd.alongRouteMeters,
                         options = stationOptions
                     )
-                }.sortedBy { row ->
-                    row.options.minOfOrNull { it.costPerKm ?: Double.MAX_VALUE } ?: Double.MAX_VALUE
-                }
+                }.sortedForRoute()
 
                 _state.value = _state.value.copy(
                     loading = false,

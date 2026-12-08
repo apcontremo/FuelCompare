@@ -82,7 +82,7 @@ data class HomeUiState(
     val showFavoritesOnly: Boolean = false,
     val selectedFuelType: FuelType? = null,
     /** Cuando está activo, el ranking se calcula por coste total (precio × litros + ida/vuelta × coste/km). */
-    val totalCostMode: Boolean = false,
+    val totalCostMode: Boolean = true,
     /** Litros seleccionados para calcular el coste total con desplazamiento. */
     val selectedLiters: Int = 10,
     val message: String? = null,

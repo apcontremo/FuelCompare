@@ -11,7 +11,6 @@ Cuando una tarea se implementa, se **borra de aquí** y se documenta en `HANDOFF
 | 2 | Ajustes reales con `AppSettingsDao` | UI / datos | Radio (5/10/20 km), km/mes, corredor. Conectar con Home/Stations. |
 | 3 | Pantalla de gasolineras dedicada | UI | Restaurar `StationsScreen`/`StationsViewModel` con el nuevo flujo de `HomeViewModel`. |
 | 4 | Pantalla de descuentos dedicada | UI | `DiscountsScreen` + CRUD en `DiscountsViewModel` + ruta en `AppNav.kt`. |
-| 5 | Ruta origen/destino con corredor | UI / dominio | Usar `StationRepository.stationsAlongRoute` + selector de corredor y coste/km. |
 | 6 | Home: incorporar `Detour` (OSRM waypoint) al ranking | dominio | Añadir coste del desvío al ranking de coste/km. |
 | 7 | Spritmonitor real | datos | `ConsumptionReferenceSource` real (CSV/API/scraping controlado) sin tocar dominio ni UI. |
 | 8 | Mapas en pantalla | UI | OSMDroid ya es dependencia; integrar visualización en mapa. |

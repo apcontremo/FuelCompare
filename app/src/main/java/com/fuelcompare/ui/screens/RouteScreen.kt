@@ -55,8 +55,17 @@ fun RouteScreen(
     var origin by remember { mutableStateOf("") }
     var destination by remember { mutableStateOf("") }
     var waypoint by remember { mutableStateOf("") }
-    var corridorMeters by remember { mutableStateOf(5000) }
+    // En ruta interesa desviarse lo mínimo: 2 km por defecto.
+    var corridorMeters by remember { mutableStateOf(2000) }
     var selectedVehicleId by remember { mutableStateOf<Long?>(null) }
+    var vehicleChosenByUser by remember { mutableStateOf(false) }
+
+    // Al entrar por primera vez, seleccionar el coche favorito (si existe).
+    LaunchedEffect(state.vehicles) {
+        if (!vehicleChosenByUser && selectedVehicleId == null) {
+            selectedVehicleId = state.vehicles.firstOrNull { it.isFavorite }?.id
+        }
+    }
     var showSearchForm by remember { mutableStateOf(true) }
     var showMap by remember { mutableStateOf(false) }
     var mapStationLimit by remember { mutableStateOf(5) } // 3, 5, 10, o todas
@@ -113,6 +122,7 @@ fun RouteScreen(
                     FilterChip(
                         selected = selectedVehicleId == vehicle.id,
                         onClick = {
+                            vehicleChosenByUser = true
                             selectedVehicleId = vehicle.id
                             keyboardController?.hide()
                         },
@@ -429,6 +439,31 @@ private fun StationRouteCard(
                                 "${option.fuelName}",
                                 style = MaterialTheme.typography.bodySmall
                             )
+                            // Gasto estimado desde el origen: el conductor decide si
+                            // le llega con el combustible que lleva en ese momento.
+                            val distanceToStation = row.alongRouteMeters?.plus(row.distanceMeters)
+                            val price = option.effectivePricePerLiter
+                            val consumption = if (price > 0.0) {
+                                (option.costPerKm ?: 0.0) * 100.0 / price
+                            } else 0.0
+                            val estimatedLiters = distanceToStation?.let { meters ->
+                                if (consumption > 0.0) meters / 1000.0 * consumption / 100.0 else null
+                            }
+                            if (estimatedLiters != null && distanceToStation != null) {
+                                Text(
+                                    "≈ ${format(estimatedLiters, 1)} L · " +
+                                        "${formatDistance(distanceToStation)} desde el origen",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                )
+                                Text(
+                                    "Consumo estimado ${format(consumption, 1)} L/100 km",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                )
+                            }
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {

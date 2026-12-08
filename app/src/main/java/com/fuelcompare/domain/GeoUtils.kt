@@ -94,7 +94,44 @@ object GeoUtils {
         lon: Double,
         a: Pair<Double, Double>,
         b: Pair<Double, Double>
-    ): Double {
+    ): Double = projectionOnSegment(lat, lon, a, b).second
+
+    /**
+     * Distancia recorrida sobre la ruta hasta el punto de la polilínea más
+     * cercano. Sirve para estimar el combustible gastado hasta una gasolinera.
+     */
+    fun distanceAlongPolylineMeters(
+        lat: Double,
+        lon: Double,
+        polyline: List<Pair<Double, Double>>
+    ): Double? {
+        if (polyline.isEmpty()) return null
+        if (polyline.size == 1) return 0.0
+
+        var bestDistance = Double.MAX_VALUE
+        var bestAlong = 0.0
+        var accumulated = 0.0
+        for (i in 0 until polyline.size - 1) {
+            val a = polyline[i]
+            val b = polyline[i + 1]
+            val segmentLength = distanceMeters(a.first, a.second, b.first, b.second)
+            val (t, distance) = projectionOnSegment(lat, lon, a, b)
+            if (distance < bestDistance) {
+                bestDistance = distance
+                bestAlong = accumulated + t * segmentLength
+            }
+            accumulated += segmentLength
+        }
+        return bestAlong
+    }
+
+    /** Proyección de un punto sobre un segmento: (fracción 0..1, distancia en metros). */
+    private fun projectionOnSegment(
+        lat: Double,
+        lon: Double,
+        a: Pair<Double, Double>,
+        b: Pair<Double, Double>
+    ): Pair<Double, Double> {
         val refLat = Math.toRadians((a.first + b.first + lat) / 3.0)
         fun x(lonDeg: Double) = Math.toRadians(lonDeg) * cos(refLat) * EARTH_RADIUS_M
         fun y(latDeg: Double) = Math.toRadians(latDeg) * EARTH_RADIUS_M
@@ -109,6 +146,7 @@ object GeoUtils {
             (((px - ax) * dx + (py - ay) * dy) / lenSq).coerceIn(0.0, 1.0)
         val projX = ax + t * dx
         val projY = ay + t * dy
-        return sqrt((px - projX) * (px - projX) + (py - projY) * (py - projY))
+        val distance = sqrt((px - projX) * (px - projX) + (py - projY) * (py - projY))
+        return t to distance
     }
 }

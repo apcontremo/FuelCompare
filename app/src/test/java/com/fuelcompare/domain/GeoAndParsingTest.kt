@@ -31,6 +31,29 @@ class GeoAndParsingTest {
     }
 
     @Test
+    fun `distancia recorrida hasta la proyeccion en la ruta`() {
+        val route = listOf(0.0 to 0.0, 0.0 to 0.01)
+        val total = GeoUtils.distanceMeters(0.0, 0.0, 0.0, 0.01)
+        val along = GeoUtils.distanceAlongPolylineMeters(0.0, 0.005, route)!!
+
+        assertEquals(total / 2.0, along, 50.0)
+    }
+
+    @Test
+    fun `punto pasado el final se proyecta al final de la ruta`() {
+        val route = listOf(0.0 to 0.0, 0.0 to 0.01)
+        val total = GeoUtils.distanceMeters(0.0, 0.0, 0.0, 0.01)
+        val along = GeoUtils.distanceAlongPolylineMeters(0.0, 0.02, route)!!
+
+        assertEquals(total, along, 1.0)
+    }
+
+    @Test
+    fun `sin polilinea no hay distancia recorrida`() {
+        assertNull(GeoUtils.distanceAlongPolylineMeters(0.0, 0.0, emptyList()))
+    }
+
+    @Test
     fun `coma decimal del ministerio`() {
         assertEquals(1.459, parseSpanishDouble("1,459")!!, 1e-9)
         assertEquals(-3.7038, parseSpanishDouble("-3,703800")!!, 1e-9)

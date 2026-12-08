@@ -20,7 +20,9 @@ import kotlinx.coroutines.withContext
 
 data class StationWithDistance(
     val station: Station,
-    val distanceMeters: Double
+    val distanceMeters: Double,
+    /** Metros recorridos sobre la ruta hasta el punto más cercano a la estación. */
+    val alongRouteMeters: Double? = null
 )
 
 interface StationRepository {
@@ -151,13 +153,19 @@ class StationRepositoryImpl @Inject constructor(
                 val distance = GeoUtils.distanceToPolylineMeters(
                     official.latitude, official.longitude, polyline
                 )
-                if (distance <= corridorMeters) official to distance else null
+                if (distance > corridorMeters) return@mapNotNull null
+                val alongRoute = GeoUtils.distanceAlongPolylineMeters(
+                    official.latitude, official.longitude, polyline
+                )
+                Triple(official, distance, alongRoute)
             }
         if (distances.isEmpty()) return@withContext RouteStationsResult(route, emptyList())
 
         val persisted = persistOfficials(distances.map { it.first })
-        val stations = distances.mapNotNull { (official, distance) ->
-            persisted[official.id]?.let { StationWithDistance(it, distance) }
+        val stations = distances.mapNotNull { (official, distance, alongRoute) ->
+            persisted[official.id]?.let {
+                StationWithDistance(it, distance, alongRouteMeters = alongRoute)
+            }
         }.sortedBy { it.distanceMeters }
 
         RouteStationsResult(route, stations)
