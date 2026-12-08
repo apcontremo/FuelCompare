@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -169,6 +171,7 @@ private fun VehicleRow(
     onOpen: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    onToggleFavorite: () -> Unit,
 ) {
     Card(
         modifier = Modifier
@@ -191,11 +194,33 @@ private fun VehicleRow(
                 if (subtitle.isNotBlank()) {
                     Text(subtitle, style = MaterialTheme.typography.bodySmall)
                 }
+                if (vehicle.isFavorite) {
+                    Text(
+                        "Favorito",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        imageVector = if (vehicle.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
+                        contentDescription = if (vehicle.isFavorite) {
+                            "Quitar de favorito"
+                        } else {
+                            "Marcar como favorito"
+                        },
+                        tint = if (vehicle.isFavorite) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
                 IconButton(onClick = onEdit) {
                     Icon(Icons.Default.Edit, contentDescription = "Editar")
                 }
@@ -274,6 +299,7 @@ fun VehiclesScreen(
                             onOpen = { onOpenVehicle(vehicle.id) },
                             onEdit = { editingVehicle = vehicle },
                             onDelete = { deleteVehicle = vehicle },
+                            onToggleFavorite = { viewModel.toggleFavoriteVehicle(vehicle) },
                         )
                     }
                 }

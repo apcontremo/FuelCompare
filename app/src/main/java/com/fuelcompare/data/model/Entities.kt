@@ -24,7 +24,9 @@ data class Vehicle(
     val model: String = "",
     val year: Int? = null,
     val engine: String? = null,
-    val notes: String? = null
+    val notes: String? = null,
+    /** Solo puede haber un vehículo favorito; se preselecciona al entrar en la app. */
+    val isFavorite: Boolean = false
 )
 
 @Entity(

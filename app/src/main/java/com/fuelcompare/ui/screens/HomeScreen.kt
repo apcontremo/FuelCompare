@@ -42,6 +42,7 @@ import androidx.compose.material3.Text
 import com.fuelcompare.data.model.FuelType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -92,6 +93,13 @@ fun HomeScreen(
     var locationError by remember { mutableStateOf<String?>(null) }
     var selectedVehicleId by remember { mutableStateOf<Long?>(null) }
     var showVehiclePicker by remember { mutableStateOf(false) }
+
+    // El ViewModel puede preseleccionar el coche favorito; reflejarlo en el selector.
+    LaunchedEffect(state.vehicleSelection) {
+        (state.vehicleSelection as? VehicleSelection.Single)?.let {
+            selectedVehicleId = it.vehicleId
+        }
+    }
     var showMap by rememberSaveable { mutableStateOf(false) }
     // Filtro de las N gasolineras más baratas del combustible seleccionado (null = todas)
     var cheapestFilter by remember { mutableStateOf<Int?>(null) }
@@ -185,25 +193,34 @@ fun HomeScreen(
                         },
                         label = { Text("Todos") }
                     )
-                    Button(
-                        onClick = { showVehiclePicker = true },
-                        enabled = state.vehicles.isNotEmpty(),
-                        modifier = Modifier.weight(1f)
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(
+                    onClick = { showVehiclePicker = true },
+                    enabled = state.vehicles.isNotEmpty(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                selectedVehicle?.name ?: "Coche específico",
-                                style = MaterialTheme.typography.bodyMedium,
-                                maxLines = 1
-                            )
+                        Text(
+                            selectedVehicle?.name ?: "Coche específico",
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (selectedVehicle?.isFavorite == true) {
                             Icon(
-                                imageVector = Icons.Default.ArrowDropDown,
-                                contentDescription = "Desplegar"
+                                imageVector = Icons.Default.Star,
+                                contentDescription = "Favorito"
                             )
                         }
+                        Icon(
+                            imageVector = Icons.Default.ArrowDropDown,
+                            contentDescription = "Desplegar"
+                        )
                     }
                 }
                 if (showVehiclePicker && state.vehicles.isNotEmpty()) {
@@ -895,10 +912,19 @@ private fun VehiclePicker(
                 if (isSelected) {
                     Icon(Icons.Default.Check, contentDescription = null)
                 }
+                Spacer(Modifier.width(4.dp))
                 Text(
                     "${vehicle.name}" + (vehicle.brand?.let { " · $it" } ?: ""),
                     style = MaterialTheme.typography.bodyMedium
                 )
+                if (vehicle.isFavorite) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        Icons.Default.Star,
+                        contentDescription = "Favorito",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
         }
     }

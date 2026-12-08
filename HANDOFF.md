@@ -27,7 +27,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 | Pantalla | Estado | Qué hace |
 |---|---|---|
 | **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos) y filtro de las N más baratas. |
-| **Vehículos** | ✅ | Lista, alta, **edición** y **borrado** de vehículos. Navegación a detalle. |
+| **Vehículos** | ✅ | Lista, alta, **edición**, **borrado** y **coche favorito** (estrella). El favorito se preselecciona al entrar en "Hoy"; el usuario puede cambiar a otro coche o a "Mis coches". Navegación a detalle. |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
 | **Ajustes** | ✅ | Fuentes y estado de integraciones. |
 | **Gasolineras** | ⚠️ | Integrada en "Hoy" (lista cercana con precios). Pantalla dedicada `StationsScreen`/`StationsViewModel` fue eliminada temporalmente por bugs de estado. |
@@ -48,7 +48,9 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
    - `GET /geoportal/rest/{id}/busquedaEstacionPrecio` solo para búsquedas por nombre (máx. 50 estaciones).
    - El buscador de "Hoy" tiene debounce de 350 ms para no lanzar una búsqueda por cada tecla.
 9. **Coste total con desplazamiento (07/12/2026):** en "Hoy", toggle "Solo precio/L" / "Incluir desplazamiento" y litros (10/20/50). Calcula `precio_efectivo × L + ida/vuelta × coste/km` y lo muestra como información adicional. **El ranking y la recomendación siguen siendo por coste/km** (el GLP puede ser más barato por litro pero más caro por km porque se consume más). Cada tarjeta muestra siempre `€/km` y, con el modo activo, una línea `total = combustible + desplazamiento`. `BreakEven.kt` calcula la envolvente de coste por vehículo+combustible y muestra "Más barata hasta X L" / "Más barata desde X L"; las opciones con el mismo precio y un desvío casi idéntico (p. ej. gasolineras enfrentadas) comparten el mismo aviso. Cada aviso incluye la estación contraria y su distancia ("… · después, BALLENOIL (4.6 km)" / "… · antes, GVOIL (623 m)"), así se ven siempre las dos caras del punto de equilibrio. El `€/km` de la opción más económica se resalta en verde y negrita en la recomendación, en la mejor opción de cada estación y en "Otras opciones". Con el modo total activo, la opción destacada de cada combustible y la recomendación principal son las que ganan **con los litros seleccionados** (las que solo ganan a partir de más litros no se destacan); el encabezado pasa a "Otras opciones · mejor para N L".
-10. **Robustez del Geoportal:** `busquedaEstacionesMapa` valida el objeto completo (si falta `idProvincia` responde error). `MinistryClient` ya envía el filtro completo; se añadieron reintentos (3 intentos) ante fallos de red transitorios. Un corte de DNS del móvil puede seguir mostrando error hasta reintentar.
+10. **Coche favorito (07/12/2026):** `Vehicle.isFavorite` (un solo favorito, `FuelRepository.setFavoriteVehicle` limpia el anterior). En **Vehículos**, estrella por fila + etiqueta "Favorito". `HomeViewModel.selectionOrDefault` preselecciona el favorito al entrar en "Hoy" hasta que el usuario elige otro modo en la sesión. La BD sube a versión 2 con migración `MIGRATION_1_2` (`ALTER TABLE vehicles ADD COLUMN isFavorite`), sin perder datos.
+11. **Sugerencias de Ruta con respaldo (08/12/2026):** el Photon público puede estar caído (timeouts). `RouteViewModel.suggestPlaces` consulta en paralelo Photon (900 ms de preferencia) y CartoCiudad, el geocodificador oficial español; si ambos fallan, usa Nominatim. `geocodePlace` (origen/destino/parada intermedia) sigue el mismo orden. Los candidatos de CartoCiudad se reordenan para que los nombres que empiezan por la consulta salgan primero (los municipios venían al final). Nuevos `CartoCiudadApi.kt` y `NominatimApi.kt`, providers en `AppModule` y tests en `PlaceMappingTest`.
+12. **Robustez del Geoportal:** `busquedaEstacionesMapa` valida el objeto completo (si falta `idProvincia` responde error). `MinistryClient` ya envía el filtro completo; se añadieron reintentos (3 intentos) ante fallos de red transitorios. Un corte de DNS del móvil puede seguir mostrando error hasta reintentar.
 
 ---
 
@@ -106,12 +108,14 @@ app/src/main/java/com/fuelcompare/data/remote/
   MinistryClient.kt            (Geoportal REST + catálogo CSV cacheado + reintentos)
   MinistryParsing.kt           (DTOs del Geoportal, parser CSV, PRODUCT_FUELS)
   OverpassApi.kt               OsrmApi.kt          ReferenceSource.kt
+  PhotonApi.kt                 CartoCiudadApi.kt   NominatimApi.kt (geocodificación con respaldo)
   EmbeddedConsumptionReferenceSource.kt (~45 modelos, NUEVO)
 app/src/main/java/com/fuelcompare/data/repository/
   FuelRepository.kt            StationRepository.kt (usa MinistryClient + GeoBox)
 app/src/main/java/com/fuelcompare/di/AppModule.kt   (Hilt, reference source = Embedded)
-app/src/test/java/com/fuelcompare/domain/
-  CoreEngineTest.kt            GeoAndParsingTest.kt    BreakEvenTest.kt
+app/src/test/java/com/fuelcompare/
+  domain/CoreEngineTest.kt     GeoAndParsingTest.kt    BreakEvenTest.kt
+  data/remote/PlaceMappingTest.kt (mapeo CartoCiudad/Nominatim)
 prompt.md                      (especificación completa, actualizada)
 HANDOFF.md                     (este archivo)
 todo.md                        (features futuras y pendientes; borrar al implementar)

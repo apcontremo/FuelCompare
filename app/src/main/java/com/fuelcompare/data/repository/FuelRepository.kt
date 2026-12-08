@@ -20,6 +20,9 @@ interface FuelRepository {
     suspend fun updateVehicle(vehicle: Vehicle)
     suspend fun deleteVehicle(vehicle: Vehicle)
 
+    /** Marca un vehículo como favorito o quita el favorito si se pasa null. */
+    suspend fun setFavoriteVehicle(vehicleId: Long?)
+
     fun observeFuels(vehicleId: Long): Flow<List<Fuel>>
     suspend fun allFuels(): List<Fuel>
     suspend fun addFuel(fuel: Fuel): Long
@@ -53,6 +56,11 @@ class FuelRepositoryImpl @Inject constructor(
     override suspend fun addVehicle(vehicle: Vehicle): Long = vehicleDao.insert(vehicle)
     override suspend fun updateVehicle(vehicle: Vehicle) = vehicleDao.update(vehicle)
     override suspend fun deleteVehicle(vehicle: Vehicle) = vehicleDao.delete(vehicle)
+
+    override suspend fun setFavoriteVehicle(vehicleId: Long?) {
+        vehicleDao.clearFavorite()
+        if (vehicleId != null) vehicleDao.markFavorite(vehicleId)
+    }
 
     override fun observeFuels(vehicleId: Long): Flow<List<Fuel>> = fuelDao.observeByVehicle(vehicleId)
     override suspend fun allFuels(): List<Fuel> = fuelDao.getAll()

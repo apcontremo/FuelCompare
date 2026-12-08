@@ -106,10 +106,25 @@ class HomeViewModel @Inject constructor(
         val discounts: List<Discount>
     )
 
+    /** true cuando el usuario elige un modo a mano; deja de aplicarse el favorito. */
+    private var selectionChosenByUser = false
+
     init { refresh() }
+
+    /**
+     * Al entrar en la app se usa el vehículo favorito (si existe). En cuanto el
+     * usuario elige otro modo, se respeta su elección durante la sesión.
+     */
+    private fun selectionOrDefault(vehicles: List<Vehicle>): VehicleSelection {
+        if (selectionChosenByUser) return _state.value.vehicleSelection
+        val favorite = vehicles.firstOrNull { it.isFavorite }
+            ?: return _state.value.vehicleSelection
+        return VehicleSelection.Single(favorite.id)
+    }
 
     /** Cambia el modo de selección de vehículo y recalcula. */
     fun setVehicleSelection(selection: VehicleSelection) {
+        selectionChosenByUser = true
         _state.value = _state.value.copy(
             vehicleSelection = selection,
             selectedFuelType = null  // Siempre resetear filtro de combustible al cambiar vehículo
@@ -190,6 +205,8 @@ class HomeViewModel @Inject constructor(
                 _state.value = _state.value.copy(status = "Calculando coste por km…")
 
                 val snapshot = loadSnapshot()
+                val selection = selectionOrDefault(snapshot.vehicles)
+                _state.value = _state.value.copy(vehicleSelection = selection)
                 val stations = results.map { it.station }
                 val distancesKm = results.associate {
                     it.station.id to it.distanceMeters / 1000.0
@@ -216,7 +233,7 @@ class HomeViewModel @Inject constructor(
                 _state.value = HomeUiState(
                     loading = false,
                     status = null,
-                    vehicleSelection = _state.value.vehicleSelection,
+                    vehicleSelection = selection,
                     totalCostMode = _state.value.totalCostMode,
                     selectedLiters = _state.value.selectedLiters,
                     vehicles = snapshot.vehicles,
@@ -242,6 +259,8 @@ class HomeViewModel @Inject constructor(
 
     private suspend fun recomputeFromSnapshot() {
         val snapshot = withContext(Dispatchers.Default) { loadSnapshot() }
+        val selection = selectionOrDefault(snapshot.vehicles)
+        _state.value = _state.value.copy(vehicleSelection = selection)
         val nearby = _state.value.nearby
         val stations = nearby.map { it.station }
         val distancesKm = nearby.associate { it.station.id to it.distanceMeters / 1000.0 }
@@ -260,7 +279,7 @@ class HomeViewModel @Inject constructor(
         _state.value = HomeUiState(
             loading = false,
             status = null,
-            vehicleSelection = _state.value.vehicleSelection,
+            vehicleSelection = selection,
             totalCostMode = _state.value.totalCostMode,
             selectedLiters = _state.value.selectedLiters,
             vehicles = snapshot.vehicles,

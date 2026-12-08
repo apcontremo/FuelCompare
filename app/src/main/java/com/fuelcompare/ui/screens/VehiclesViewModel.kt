@@ -63,6 +63,13 @@ class VehiclesViewModel @Inject constructor(
         viewModelScope.launch { repository.deleteVehicle(vehicle) }
     }
 
+    /** Marca o desmarca el vehículo como favorito (solo puede haber uno). */
+    fun toggleFavoriteVehicle(vehicle: Vehicle) {
+        viewModelScope.launch {
+            repository.setFavoriteVehicle(if (vehicle.isFavorite) null else vehicle.id)
+        }
+    }
+
     /** Busca vehículos de referencia por marca/modelo/año. */
     fun searchReference(query: String) {
         if (query.isBlank()) {

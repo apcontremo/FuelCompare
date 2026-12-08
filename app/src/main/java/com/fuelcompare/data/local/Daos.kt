@@ -33,6 +33,13 @@ interface VehicleDao {
     @Insert suspend fun insert(vehicle: Vehicle): Long
     @Update suspend fun update(vehicle: Vehicle)
     @Delete suspend fun delete(vehicle: Vehicle)
+
+    /** Quita el favorito a todos los vehículos (solo puede haber uno). */
+    @Query("UPDATE vehicles SET isFavorite = 0")
+    suspend fun clearFavorite()
+
+    @Query("UPDATE vehicles SET isFavorite = 1 WHERE id = :vehicleId")
+    suspend fun markFavorite(vehicleId: Long)
 }
 
 @Dao
