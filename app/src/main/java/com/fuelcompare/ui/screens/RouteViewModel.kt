@@ -21,6 +21,7 @@ import com.fuelcompare.data.repository.FuelRepository
 import com.fuelcompare.data.repository.StationRepository
 import com.fuelcompare.domain.PricingEngine
 import com.fuelcompare.ui.labelEs
+import com.fuelcompare.utils.AppLogger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -84,6 +85,7 @@ data class RouteUiState(
 
 @HiltViewModel
 // FC-005: cálculo de ruta, corredor y ordenación de estaciones por €/km.
+// FC-015: origen desde ubicación actual (FusedLocation).
 class RouteViewModel @Inject constructor(
     private val fuelRepository: FuelRepository,
     private val stationRepository: StationRepository,
@@ -234,7 +236,6 @@ class RouteViewModel @Inject constructor(
         waypointText: String? = null
     ) {
         if (_state.value.loading) return
-        // Evita que las búsquedas de sugerencias sigan en paralelo.
         originSearchJob?.cancel()
         destinationSearchJob?.cancel()
         waypointSearchJob?.cancel()
@@ -248,7 +249,6 @@ class RouteViewModel @Inject constructor(
                 val origin = withContext(Dispatchers.IO) {
                     geocodePlace(originText)
                 }
-                // Pequeña pausa para no saturar los servicios públicos.
                 delay(350)
                 val dest = withContext(Dispatchers.IO) {
                     geocodePlace(destinationText)
@@ -270,75 +270,14 @@ class RouteViewModel @Inject constructor(
                     return@launch
                 }
 
-                val originLat = origin.latitude
-                val originLon = origin.longitude
-                val destLat = dest.latitude
-                val destLon = dest.longitude
-
-                _state.value = _state.value.copy(status = "Calculando ruta…")
-
-                val routeResult = withContext(Dispatchers.IO) {
-                    if (waypoint != null) {
-                        val first = stationRepository.stationsAlongRoute(
-                            originLat, originLon,
-                            waypoint.latitude, waypoint.longitude,
-                            corridorMeters,
-                            false
-                        )
-                        val second = stationRepository.stationsAlongRoute(
-                            waypoint.latitude, waypoint.longitude,
-                            destLat, destLon,
-                            corridorMeters,
-                            false
-                        )
-                        val mergedPolyline = first.route.polyline + second.route.polyline.drop(1)
-                        RouteStationsResult(
-                            RouteResult(
-                                distanceMeters = first.route.distanceMeters + second.route.distanceMeters,
-                                durationSeconds = first.route.durationSeconds + second.route.durationSeconds,
-                                polyline = mergedPolyline
-                            ),
-                            (first.stations + second.stations).distinctBy { it.station.id }
-                        )
-                    } else {
-                        stationRepository.stationsAlongRoute(
-                            originLat, originLon,
-                            destLat, destLon,
-                            corridorMeters,
-                            false
-                        )
-                    }
-                }
-
-                val snapshot = loadSnapshot()
-                val stations = routeResult.stations
-                val distances = stations.map { swd ->
-                    swd.station.id to swd.distanceMeters
-                }.toMap()
-
-                val options = buildFuelOptions(snapshot, stations.map { it.station }, distances, selectedVehicleId)
-
-                val rows = stations.map { swd ->
-                    val station = swd.station
-                    val stationOptions = options
-                        .filter { it.stationId == station.id }
-                        .sortedBy { it.costPerKm ?: Double.MAX_VALUE }
-                    RouteStationRow(
-                        station = station,
-                        distanceMeters = swd.distanceMeters,
-                        alongRouteMeters = swd.alongRouteMeters,
-                        options = stationOptions
-                    )
-                }.sortedForRoute()
-
-                _state.value = _state.value.copy(
-                    loading = false,
-                    status = null,
-                    routeDistance = routeResult.route.distanceMeters,
-                    routeDuration = routeResult.route.durationSeconds,
-                    routePolyline = routeResult.route.polyline,
-                    stations = rows,
-                    error = null
+                executeRouteCalculation(
+                    originLat = origin.latitude,
+                    originLon = origin.longitude,
+                    destLat = dest.latitude,
+                    destLon = dest.longitude,
+                    waypoint = waypoint,
+                    corridorMeters = corridorMeters,
+                    selectedVehicleId = selectedVehicleId
                 )
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
@@ -348,6 +287,145 @@ class RouteViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    /**
+     * FC-015: calcula la ruta usando coordenadas reales como origen (ubicación actual)
+     * y geocodificando solo el destino por texto.
+     */
+    fun calculateRouteFromCurrentLocation(
+        originLat: Double,
+        originLon: Double,
+        destinationText: String,
+        corridorMeters: Int,
+        selectedVehicleId: Long? = null,
+        waypointText: String? = null
+    ) {
+        if (_state.value.loading) return
+        originSearchJob?.cancel()
+        destinationSearchJob?.cancel()
+        waypointSearchJob?.cancel()
+        viewModelScope.launch {
+            _state.value = _state.value.copy(
+                loading = true,
+                status = "Buscando destino…",
+                error = null
+            )
+            try {
+                val dest = withContext(Dispatchers.IO) {
+                    geocodePlace(destinationText)
+                }
+
+                val waypoint = if (!waypointText.isNullOrBlank()) {
+                    delay(350)
+                    withContext(Dispatchers.IO) {
+                        geocodePlace(waypointText)
+                    }
+                } else null
+
+                if (dest == null) {
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        status = null,
+                        error = "No se encontró el destino. Intenta con otra búsqueda."
+                    )
+                    return@launch
+                }
+
+                executeRouteCalculation(
+                    originLat = originLat,
+                    originLon = originLon,
+                    destLat = dest.latitude,
+                    destLon = dest.longitude,
+                    waypoint = waypoint,
+                    corridorMeters = corridorMeters,
+                    selectedVehicleId = selectedVehicleId
+                )
+            } catch (e: Exception) {
+                AppLogger.error("RouteViewModel", "Error calculando ruta desde ubicación actual", e)
+                _state.value = _state.value.copy(
+                    loading = false,
+                    status = null,
+                    error = friendlyError(e)
+                )
+            }
+        }
+    }
+
+    /**
+     * Ejecuta el cálculo de ruta una vez conocidas las coordenadas de origen y destino.
+     * Compartido por calculateRouteByText y calculateRouteFromCurrentLocation.
+     */
+    private suspend fun executeRouteCalculation(
+        originLat: Double,
+        originLon: Double,
+        destLat: Double,
+        destLon: Double,
+        waypoint: PlaceResult?,
+        corridorMeters: Int,
+        selectedVehicleId: Long?
+    ) = withContext(Dispatchers.IO) {
+        val routeResult = if (waypoint != null) {
+            val first = stationRepository.stationsAlongRoute(
+                originLat, originLon,
+                waypoint.latitude, waypoint.longitude,
+                corridorMeters,
+                false
+            )
+            val second = stationRepository.stationsAlongRoute(
+                waypoint.latitude, waypoint.longitude,
+                destLat, destLon,
+                corridorMeters,
+                false
+            )
+            val mergedPolyline = first.route.polyline + second.route.polyline.drop(1)
+            RouteStationsResult(
+                RouteResult(
+                    distanceMeters = first.route.distanceMeters + second.route.distanceMeters,
+                    durationSeconds = first.route.durationSeconds + second.route.durationSeconds,
+                    polyline = mergedPolyline
+                ),
+                (first.stations + second.stations).distinctBy { it.station.id }
+            )
+        } else {
+            stationRepository.stationsAlongRoute(
+                originLat, originLon,
+                destLat, destLon,
+                corridorMeters,
+                false
+            )
+        }
+
+        val snapshot = loadSnapshot()
+        val stations = routeResult.stations
+        val distances = stations.map { swd ->
+            swd.station.id to swd.distanceMeters
+        }.toMap()
+
+        val options = buildFuelOptions(snapshot, stations.map { it.station }, distances, selectedVehicleId)
+
+        val rows = stations.map { swd ->
+            val station = swd.station
+            val stationOptions = options
+                .filter { it.stationId == station.id }
+                .sortedBy { it.costPerKm ?: Double.MAX_VALUE }
+            RouteStationRow(
+                station = station,
+                distanceMeters = swd.distanceMeters,
+                alongRouteMeters = swd.alongRouteMeters,
+                options = stationOptions
+            )
+        }.sortedForRoute()
+
+        _state.value = _state.value.copy(
+            loading = false,
+            status = null,
+            routeDistance = routeResult.route.distanceMeters,
+            routeDuration = routeResult.route.durationSeconds,
+            routePolyline = routeResult.route.polyline,
+            stations = rows,
+            error = null
+        )
     }
 
     private suspend fun loadSnapshot(): Snapshot = withContext(Dispatchers.Default) {

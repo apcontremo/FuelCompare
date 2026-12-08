@@ -42,9 +42,24 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.fuelcompare.data.model.Station
+import com.fuelcompare.utils.AppLogger
+import android.content.Context
+import android.content.pm.PackageManager
+import android.Manifest
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 
 // FC-005: pantalla de ruta origen/destino con gasolineras en el corredor.
 // FC-008: vista de mapa de la ruta y sus estaciones.
+// FC-015: origen desde ubicación actual (FusedLocation).
 @Composable
 fun RouteScreen(
     padding: PaddingValues,
@@ -57,6 +72,60 @@ fun RouteScreen(
     var origin by remember { mutableStateOf("") }
     var destination by remember { mutableStateOf("") }
     var waypoint by remember { mutableStateOf("") }
+    var originLat by remember { mutableStateOf<Double?>(null) }
+    var originLon by remember { mutableStateOf<Double?>(null) }
+
+    // Permiso y obtención de ubicación actual (FC-015)
+    var locationPermissionGranted by remember { mutableStateOf(false) }
+
+    val getCurrentLocationAsOrigin = {
+        val fusedClient = LocationServices.getFusedLocationProviderClient(context)
+        fusedClient.lastLocation.addOnSuccessListener { location ->
+            if (location != null) {
+                originLat = location.latitude
+                originLon = location.longitude
+                origin = "Mi ubicación"
+            } else {
+                fusedClient.getCurrentLocation(
+                    Priority.PRIORITY_HIGH_ACCURACY,
+                    null
+                ).addOnSuccessListener { loc ->
+                    if (loc != null) {
+                        originLat = loc.latitude
+                        originLon = loc.longitude
+                        origin = "Mi ubicación"
+                    }
+                }.addOnFailureListener { e ->
+                    AppLogger.warning("RouteScreen", "No se pudo obtener ubicación actual", e)
+                }
+            }
+        }.addOnFailureListener { e ->
+            AppLogger.warning("RouteScreen", "Error obteniendo última ubicación", e)
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        RequestPermission()
+    ) { granted ->
+        locationPermissionGranted = granted
+        if (granted) {
+            getCurrentLocationAsOrigin()
+        }
+    }
+
+    val requestCurrentLocationAsOrigin = {
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            locationPermissionGranted = true
+            getCurrentLocationAsOrigin()
+        } else {
+            permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
+
     // En ruta interesa desviarse lo mínimo: 2 km por defecto.
     var corridorMeters by remember { mutableStateOf(2000) }
     var selectedVehicleId by remember { mutableStateOf<Long?>(null) }
@@ -136,15 +205,51 @@ fun RouteScreen(
             Spacer(Modifier.height(8.dp))
 
             Text("Origen", style = MaterialTheme.typography.labelMedium)
-            OutlinedTextField(
-                value = origin,
-                onValueChange = {
-                    origin = it
-                    viewModel.searchPlaces(it, true)
-                },
-                label = { Text("Ciudad, dirección o estación") },
-                modifier = Modifier.fillMaxWidth()
-            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                OutlinedTextField(
+                    value = origin,
+                    onValueChange = {
+                        origin = it
+                        originLat = null
+                        originLon = null
+                        viewModel.searchPlaces(it, true)
+                    },
+                    label = { Text("Ciudad, dirección o estación") },
+                    modifier = Modifier.weight(1f)
+                )
+                if (originLat == null && originLon == null) {
+                    Button(
+                        onClick = { requestCurrentLocationAsOrigin() },
+                        enabled = !state.loading,
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.LocationOn,
+                            contentDescription = "Usar ubicación actual"
+                        )
+                    }
+                } else {
+                    Button(
+                        onClick = { originLat = null; originLon = null; origin = "" },
+                        enabled = !state.loading,
+                        modifier = Modifier.align(Alignment.CenterVertically)
+                    ) {
+                        Text("×", style = MaterialTheme.typography.titleLarge)
+                    }
+                }
+            }
+            if (originLat != null && originLon != null) {
+                Text(
+                    "Origen: ubicación actual (${format(originLat!!, 4)}, ${format(originLon!!, 4)})",
+                    style = MaterialTheme.typography.bodySmall.copy(
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    ),
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
             if (state.originResults.isNotEmpty()) {
                 Column(Modifier.fillMaxWidth()) {
                     state.originResults.take(5).forEach { result ->
@@ -248,12 +353,33 @@ fun RouteScreen(
                 onClick = {
                     keyboardController?.hide()
                     showSearchForm = false
-                    viewModel.calculateRouteByText(origin, destination, corridorMeters, selectedVehicleId, waypoint.takeIf { it.isNotBlank() })
+                    if (originLat != null && originLon != null) {
+                        viewModel.calculateRouteFromCurrentLocation(
+                            originLat = originLat!!,
+                            originLon = originLon!!,
+                            destinationText = destination,
+                            corridorMeters = corridorMeters,
+                            selectedVehicleId = selectedVehicleId,
+                            waypointText = waypoint.takeIf { it.isNotBlank() }
+                        )
+                    } else {
+                        viewModel.calculateRouteByText(
+                            originText = origin,
+                            destinationText = destination,
+                            corridorMeters = corridorMeters,
+                            selectedVehicleId = selectedVehicleId,
+                            waypointText = waypoint.takeIf { it.isNotBlank() }
+                        )
+                    }
                 },
-                enabled = origin.isNotEmpty() && destination.isNotEmpty() && !state.loading,
+                enabled = ((originLat != null && originLon != null) || origin.isNotEmpty())
+                    && destination.isNotEmpty()
+                    && !state.loading,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (state.loading) Text("Calculando ruta…") else Text("Buscar ruta")
+                if (state.loading) Text("Calculando ruta…")
+                else if (originLat != null && originLon != null) Text("Buscar desde mi ubicación")
+                else Text("Buscar ruta")
             }
 
             Spacer(Modifier.height(12.dp))

@@ -28,7 +28,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 |---|---|---|
 | **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (activo por defecto, litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos), radio 5/10/20 km, filtro de favoritas, vista de mapa, buscador por nombre con precios/€/km y filtro de las N más baratas. |
 | **Vehículos** | ✅ | Lista, alta, **edición**, **borrado** y **coche favorito** (estrella). El favorito se preselecciona al entrar en "Hoy"; el usuario puede cambiar a otro coche o a "Mis coches". Navegación a detalle. |
-| **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L` y consumo estimado. Coche favorito preseleccionado. |
+| **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L` y consumo estimado. Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
 | **Ajustes** | ⚠️ | Informativa y estática: muestra fuentes, pero no permite editar radio, corredor ni km/mes (FC-002). |
 | **Gasolineras** | ✅ | Integrada en "Hoy": lista cercana, búsqueda, favoritas y mapa. No hay pantalla dedicada (FC-003 pendiente de decidir). |
@@ -58,7 +58,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 ### 🎫 Tickets
 
-Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-015**.
+Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-016**.
 
 Al cerrar un ticket:
 1. Se borra de `todo.md`.
@@ -76,6 +76,7 @@ Tickets cerrados:
 | FC-010 | Coche favorito | `VehiclesScreen.kt`, `HomeViewModel.kt`, `FuelDatabase.kt` |
 | FC-012 | Buscador por nombre con precio y €/km | `HomeScreen.kt`, `HomeViewModel.kt` |
 | FC-014 | Logger persistente para fallos de recuperación | `FuelCompareApp.kt`, `AppLogger.kt`, `MinistryClient.kt`, `HomeViewModel.kt` |
+| FC-015 | Ruta: origen desde ubicación actual | `RouteScreen.kt`, `RouteViewModel.kt` |
 
 ---
 
