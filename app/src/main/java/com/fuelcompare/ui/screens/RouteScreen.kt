@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -223,7 +224,7 @@ fun RouteScreen(
                     modifier = Modifier.weight(1f)
                 )
                 if (originLat == null && originLon == null) {
-                    Button(
+                    TextButton(
                         onClick = { requestCurrentLocationAsOrigin() },
                         enabled = !state.loading,
                         modifier = Modifier.align(Alignment.CenterVertically)
@@ -235,11 +236,11 @@ fun RouteScreen(
                             Icon(
                                 imageVector = Icons.Default.LocationOn,
                                 contentDescription = "Usar ubicación actual",
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(16.dp)
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                "Mi ubicación",
+                                "Ubicación actual",
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = MaterialTheme.colorScheme.primary
                                 )
