@@ -18,6 +18,7 @@ import com.fuelcompare.domain.PricingEngine
 import com.fuelcompare.domain.compatibleFuelTypes
 import com.fuelcompare.domain.RecommendationEngine
 import com.fuelcompare.ui.labelEs
+import com.fuelcompare.utils.AppLogger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.IOException
 import java.net.SocketTimeoutException
@@ -101,6 +102,9 @@ class HomeViewModel @Inject constructor(
     private val fuelRepository: FuelRepository,
     private val stationRepository: StationRepository
 ) : ViewModel() {
+    companion object {
+        private const val TAG = "HomeViewModel"
+    }
 
     private val _state = MutableStateFlow(HomeUiState())
     val state: StateFlow<HomeUiState> = _state.asStateFlow()
@@ -181,6 +185,7 @@ class HomeViewModel @Inject constructor(
             try {
                 recomputeFromSnapshot()
             } catch (e: Exception) {
+                AppLogger.error("HomeViewModel", "Error calculando estaciones cercanas", e)
                 _state.value = _state.value.copy(
                     loading = false,
                     status = null,
@@ -258,6 +263,7 @@ class HomeViewModel @Inject constructor(
                     )
                 )
             } catch (e: Exception) {
+                AppLogger.error("HomeViewModel", "Error calculando estaciones cercanas", e)
                 _state.value = _state.value.copy(
                     loading = false,
                     status = null,
@@ -546,6 +552,7 @@ class HomeViewModel @Inject constructor(
                 )
             }
         } catch (e: Exception) {
+            AppLogger.error("HomeViewModel", "Error buscando gasolineras por nombre", e)
             emptyList()
         }
     }

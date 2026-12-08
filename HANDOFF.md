@@ -58,7 +58,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 ### 🎫 Tickets
 
-Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-012**.
+Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-015**.
 
 Al cerrar un ticket:
 1. Se borra de `todo.md`.
@@ -75,6 +75,7 @@ Tickets cerrados:
 | FC-008 | Mapas en Hoy y Ruta | `HomeScreen.kt`, `RouteScreen.kt` |
 | FC-010 | Coche favorito | `VehiclesScreen.kt`, `HomeViewModel.kt`, `FuelDatabase.kt` |
 | FC-012 | Buscador por nombre con precio y €/km | `HomeScreen.kt`, `HomeViewModel.kt` |
+| FC-014 | Logger persistente para fallos de recuperación | `FuelCompareApp.kt`, `AppLogger.kt`, `MinistryClient.kt`, `HomeViewModel.kt` |
 
 ---
 
@@ -173,3 +174,23 @@ README.md                      (resumen rápido)
 15. JDK 17 requerida (evitar JDK 27 / temurin-27).
 16. El punto de equilibrio usa la distancia en línea recta que ya calcula `StationRepository.nearby` (no ruta real por carretera); el coste del desvío usa el coste/km del combustible de cada opción.
 17. En Hoy, el coste del desplazamiento usa distancia en línea recta × 2 (ida/vuelta), no ruta real por carretera (FC-006).
+
+---
+
+## Log persistente para depuración
+
+Cuando falle la recuperación de gasolineras (cercanas o por nombre), el error queda registrado en:
+
+```
+<filesDir>/logs/fuelcompare_errors.log
+```
+
+Se puede extraer con el teléfono conectado:
+
+```bash
+adb pull /data/user/0/com.fuelcompare/files/logs/fuelcompare_errors.log
+# o, si el dispositivo tiene root/debuggable:
+adb shell run-as com.fuelcompare cat files/logs/fuelcompare_errors.log
+```
+
+El log mantiene las últimas 500 líneas y descarta entradas con más de 24 h.

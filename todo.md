@@ -14,7 +14,7 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-014**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-015**.
 
 ## Pendientes (por prioridad)
 

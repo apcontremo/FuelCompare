@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.fuelcompare.data.model.FuelType
 import com.fuelcompare.domain.GeoBox
+import com.fuelcompare.utils.AppLogger
 import com.google.gson.Gson
 import com.google.gson.GsonBuilder
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -100,6 +101,7 @@ class MinistryClient @Inject constructor(
             // Sin catálogo aún podemos devolver lo que trae el mapa (sin marca
             // ni dirección), que es mejor que fallar toda la búsqueda.
             Log.w(TAG, "Catálogo de estaciones no disponible", t)
+            AppLogger.warning(TAG, "Catálogo de estaciones no disponible", t)
             null
         }
 
@@ -187,7 +189,9 @@ class MinistryClient @Inject constructor(
             parsed = file.inputStream().use { parseMetadataCsv(it) }
         }
         if (parsed.size < MIN_METADATA_STATIONS) {
-            throw IOException("Catálogo del Geoportal incompleto (${parsed.size} estaciones)")
+            throw IOException("Catálogo del Geoportal incompleto (${parsed.size} estaciones)").also {
+                AppLogger.error(TAG, "Catálogo del Geoportal incompleto (${parsed.size} estaciones)", it)
+            }
         }
 
         MetadataCache(
@@ -228,6 +232,7 @@ class MinistryClient @Inject constructor(
             return metadataFile
         } catch (t: Throwable) {
             tmp.delete()
+            AppLogger.error(TAG, "Error descargando catálogo del Geoportal", t)
             throw t
         }
     }
@@ -245,6 +250,7 @@ class MinistryClient @Inject constructor(
 
         if (outcomes.all { it.second.isFailure }) {
             val cause = outcomes.firstNotNullOfOrNull { it.second.exceptionOrNull() }
+            AppLogger.error(TAG, "No se pudieron descargar los precios del Geoportal", cause)
             throw IOException("No se pudieron descargar los precios del Geoportal", cause)
         }
 
@@ -307,7 +313,7 @@ class MinistryClient @Inject constructor(
                 }
             }
         }
-        throw lastError ?: IOException("No se pudo consultar el Geoportal")
+        throw lastError ?: IOException("No se pudo consultar el Geoportal").also { AppLogger.error(TAG, "No se pudo consultar el Geoportal", it) }
     }
 
     private fun requestMapOnce(box: GeoBox, productId: Int): List<MapStation> {
@@ -373,6 +379,7 @@ class MinistryClient @Inject constructor(
             fetchStationPrices(id)
         } catch (t: Throwable) {
             Log.w(TAG, "No se pudieron leer los precios de la estación $id", t)
+            AppLogger.warning(TAG, "No se pudieron leer los precios de la estación $id", t)
             priceCacheMutex.withLock { priceCache[id]?.prices } ?: emptyMap()
         }
         if (fetched.isNotEmpty()) {
