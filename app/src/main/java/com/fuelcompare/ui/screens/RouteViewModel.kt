@@ -1,0 +1,467 @@
+package com.fuelcompare.ui.screens
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.fuelcompare.data.model.Discount
+import com.fuelcompare.data.model.DiscountScope
+import com.fuelcompare.data.model.Fuel
+import com.fuelcompare.data.model.Station
+import com.fuelcompare.data.model.StationPrice
+import com.fuelcompare.data.remote.CartoCiudadApi
+import com.fuelcompare.data.remote.NominatimApi
+import com.fuelcompare.data.remote.PhotonApi
+import com.fuelcompare.data.remote.PlaceResult
+import com.fuelcompare.data.remote.RouteResult
+import com.fuelcompare.data.remote.sortedForSuggestions
+import com.fuelcompare.data.remote.toPlaceResult
+import com.fuelcompare.data.remote.toPlaceResults
+import com.fuelcompare.data.repository.RouteStationsResult
+import com.fuelcompare.data.remote.toRouteResult
+import com.fuelcompare.data.repository.FuelRepository
+import com.fuelcompare.data.repository.StationRepository
+import com.fuelcompare.domain.PricingEngine
+import com.fuelcompare.ui.labelEs
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.io.IOException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+data class RouteStationRow(
+    val station: Station,
+    val distanceMeters: Double,
+    val options: List<HomeFuelOption>
+)
+
+data class RouteUiState(
+    val loading: Boolean = false,
+    val status: String? = null,
+    val originResults: List<PlaceResult> = emptyList(),
+    val destinationResults: List<PlaceResult> = emptyList(),
+    val waypointResults: List<PlaceResult> = emptyList(),
+    val vehicles: List<com.fuelcompare.data.model.Vehicle> = emptyList(),
+    val routeDistance: Double = 0.0,
+    val routeDuration: Double = 0.0,
+    val routePolyline: List<Pair<Double, Double>> = emptyList(),
+    val stations: List<RouteStationRow> = emptyList(),
+    val error: String? = null
+)
+
+@HiltViewModel
+class RouteViewModel @Inject constructor(
+    private val fuelRepository: FuelRepository,
+    private val stationRepository: StationRepository,
+    private val photonApi: PhotonApi,
+    private val cartoCiudadApi: CartoCiudadApi,
+    private val nominatimApi: NominatimApi
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(RouteUiState())
+    val state: StateFlow<RouteUiState> = _state.asStateFlow()
+
+    private var originSearchJob: Job? = null
+    private var destinationSearchJob: Job? = null
+    private var waypointSearchJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            val vehicles = withContext(Dispatchers.IO) { fuelRepository.allVehicles() }
+            _state.value = _state.value.copy(vehicles = vehicles)
+        }
+    }
+
+    private data class Snapshot(
+        val vehicles: List<com.fuelcompare.data.model.Vehicle>,
+        val fuels: List<Fuel>,
+        val stations: List<Station>,
+        val prices: List<StationPrice>,
+        val discounts: List<Discount>
+    )
+
+    /** Limpia los resultados de origen. */
+    fun clearOriginResults() {
+        _state.value = _state.value.copy(originResults = emptyList())
+    }
+
+    /** Limpia los resultados de destino. */
+    fun clearDestinationResults() {
+        _state.value = _state.value.copy(destinationResults = emptyList())
+    }
+
+    /** Limpia los resultados del punto intermedio. */
+    fun clearWaypointResults() {
+        _state.value = _state.value.copy(waypointResults = emptyList())
+    }
+
+    /**
+     * Geocodificación para sugerencias. Photon es el que mejor resuelve
+     * prefijos, pero el servidor público se cae a menudo: si no responde en
+     * unos segundos se prueba CartoCiudad (España) y, por último, Nominatim.
+     */
+    private suspend fun suggestPlaces(query: String): List<PlaceResult> = coroutineScope {
+        val photon = async {
+            withTimeoutOrNull(PHOTON_TIMEOUT_MS) {
+                runCatching { photonApi.search(query).toPlaceResults() }.getOrNull()
+            }
+        }
+        val cartoCiudad = async {
+            runCatching {
+                cartoCiudadApi.candidates(query, limit = 25)
+                    .sortedForSuggestions(query)
+                    .toPlaceResults()
+            }.getOrNull()
+        }
+
+        // Se consultan en paralelo y se da una preferencia breve a Photon
+        // (mejor búsqueda por prefijo). Si no llega, gana CartoCiudad.
+        val photonFast = withTimeoutOrNull(PHOTON_PREFERENCE_MS) { photon.await() }
+        if (!photonFast.isNullOrEmpty()) {
+            cartoCiudad.cancel()
+            return@coroutineScope photonFast
+        }
+
+        val cartoResults = cartoCiudad.await()
+        if (!cartoResults.isNullOrEmpty()) {
+            photon.cancel()
+            return@coroutineScope cartoResults
+        }
+
+        val photonResults = photonFast ?: photon.await()
+        if (!photonResults.isNullOrEmpty()) return@coroutineScope photonResults
+
+        runCatching { nominatimApi.search(query).toPlaceResults() }
+            .getOrDefault(emptyList())
+    }
+
+    /** Geocodifica un único punto (origen/destino/parada) para calcular la ruta. */
+    private suspend fun geocodePlace(query: String): PlaceResult? {
+        val photon = withTimeoutOrNull(PHOTON_TIMEOUT_MS) {
+            runCatching {
+                photonApi.search(query, limit = 1).toPlaceResults().firstOrNull()
+            }.getOrNull()
+        }
+        if (photon != null) return photon
+
+        val cartoCiudad = runCatching { cartoCiudadApi.find(query).toPlaceResult() }.getOrNull()
+        if (cartoCiudad != null) return cartoCiudad
+
+        return runCatching {
+            nominatimApi.search(query, limit = 1).toPlaceResults().firstOrNull()
+        }.getOrNull()
+    }
+
+    /** Busca lugares por texto, esperando a que el usuario deje de escribir. */
+    fun searchPlaces(query: String, isOrigin: Boolean, isWaypoint: Boolean = false) {
+        val cancelJob = when {
+            isOrigin -> { originSearchJob?.cancel(); true }
+            isWaypoint -> { waypointSearchJob?.cancel(); true }
+            else -> { destinationSearchJob?.cancel(); true }
+        }
+
+        if (query.length < 3) {
+            when {
+                isOrigin -> _state.value = _state.value.copy(originResults = emptyList())
+                isWaypoint -> _state.value = _state.value.copy(waypointResults = emptyList())
+                else -> _state.value = _state.value.copy(destinationResults = emptyList())
+            }
+            return
+        }
+
+        val job = viewModelScope.launch {
+            delay(700)
+            try {
+                val results = withContext(Dispatchers.IO) {
+                    suggestPlaces(query)
+                }
+                when {
+                    isOrigin -> _state.value = _state.value.copy(originResults = results)
+                    isWaypoint -> _state.value = _state.value.copy(waypointResults = results)
+                    else -> _state.value = _state.value.copy(destinationResults = results)
+                }
+            } catch (e: Exception) {
+                // ignore
+            }
+        }
+        when {
+            isOrigin -> originSearchJob = job
+            isWaypoint -> waypointSearchJob = job
+            else -> destinationSearchJob = job
+        }
+    }
+
+    /** Calcula la ruta geocodificando origen y destino por texto. */
+    fun calculateRouteByText(
+        originText: String,
+        destinationText: String,
+        corridorMeters: Int,
+        selectedVehicleId: Long? = null,
+        waypointText: String? = null
+    ) {
+        if (_state.value.loading) return
+        // Evita que las búsquedas de sugerencias sigan en paralelo.
+        originSearchJob?.cancel()
+        destinationSearchJob?.cancel()
+        waypointSearchJob?.cancel()
+        viewModelScope.launch {
+            _state.value = _state.value.copy(
+                loading = true,
+                status = "Buscando origen…",
+                error = null
+            )
+            try {
+                val origin = withContext(Dispatchers.IO) {
+                    geocodePlace(originText)
+                }
+                // Pequeña pausa para no saturar los servicios públicos.
+                delay(350)
+                val dest = withContext(Dispatchers.IO) {
+                    geocodePlace(destinationText)
+                }
+
+                val waypoint = if (!waypointText.isNullOrBlank()) {
+                    delay(350)
+                    withContext(Dispatchers.IO) {
+                        geocodePlace(waypointText)
+                    }
+                } else null
+
+                if (origin == null || dest == null) {
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        status = null,
+                        error = "No se encontró origen o destino. Intenta con otra búsqueda."
+                    )
+                    return@launch
+                }
+
+                val originLat = origin.latitude
+                val originLon = origin.longitude
+                val destLat = dest.latitude
+                val destLon = dest.longitude
+
+                _state.value = _state.value.copy(status = "Calculando ruta…")
+
+                val routeResult = withContext(Dispatchers.IO) {
+                    if (waypoint != null) {
+                        val first = stationRepository.stationsAlongRoute(
+                            originLat, originLon,
+                            waypoint.latitude, waypoint.longitude,
+                            corridorMeters,
+                            false
+                        )
+                        val second = stationRepository.stationsAlongRoute(
+                            waypoint.latitude, waypoint.longitude,
+                            destLat, destLon,
+                            corridorMeters,
+                            false
+                        )
+                        val mergedPolyline = first.route.polyline + second.route.polyline.drop(1)
+                        RouteStationsResult(
+                            RouteResult(
+                                distanceMeters = first.route.distanceMeters + second.route.distanceMeters,
+                                durationSeconds = first.route.durationSeconds + second.route.durationSeconds,
+                                polyline = mergedPolyline
+                            ),
+                            (first.stations + second.stations).distinctBy { it.station.id }
+                        )
+                    } else {
+                        stationRepository.stationsAlongRoute(
+                            originLat, originLon,
+                            destLat, destLon,
+                            corridorMeters,
+                            false
+                        )
+                    }
+                }
+
+                val snapshot = loadSnapshot()
+                val stations = routeResult.stations
+                val distances = stations.map { swd ->
+                    swd.station.id to swd.distanceMeters
+                }.toMap()
+
+                val options = buildFuelOptions(snapshot, stations.map { it.station }, distances, selectedVehicleId)
+
+                val rows = stations.map { swd ->
+                    val station = swd.station
+                    val stationOptions = options
+                        .filter { it.stationId == station.id }
+                        .sortedBy { it.costPerKm ?: Double.MAX_VALUE }
+                    RouteStationRow(
+                        station = station,
+                        distanceMeters = swd.distanceMeters,
+                        options = stationOptions
+                    )
+                }.sortedBy { row ->
+                    row.options.minOfOrNull { it.costPerKm ?: Double.MAX_VALUE } ?: Double.MAX_VALUE
+                }
+
+                _state.value = _state.value.copy(
+                    loading = false,
+                    status = null,
+                    routeDistance = routeResult.route.distanceMeters,
+                    routeDuration = routeResult.route.durationSeconds,
+                    routePolyline = routeResult.route.polyline,
+                    stations = rows,
+                    error = null
+                )
+            } catch (e: Exception) {
+                _state.value = _state.value.copy(
+                    loading = false,
+                    status = null,
+                    error = friendlyError(e)
+                )
+            }
+        }
+    }
+
+    private suspend fun loadSnapshot(): Snapshot = withContext(Dispatchers.Default) {
+        Snapshot(
+            vehicles = fuelRepository.allVehicles(),
+            fuels = fuelRepository.allFuels(),
+            stations = stationRepository.allStations(),
+            prices = stationRepository.allPrices(),
+            discounts = fuelRepository.activeDiscounts()
+        )
+    }
+
+    private fun buildFuelOptions(
+        snapshot: Snapshot,
+        stations: List<Station>,
+        distancesKm: Map<Long, Double>,
+        selectedVehicleId: Long? = null
+    ): List<HomeFuelOption> {
+        val fuelsByVehicle = snapshot.fuels.groupBy { it.vehicleId }
+        val pricesByStationAndType = snapshot.prices
+            .groupBy { it.stationId }
+            .mapValues { (_, list) -> list.associateBy { it.fuelType } }
+
+        val options = mutableListOf<HomeFuelOption>()
+
+        // Filtrar vehículos según selección
+        val activeVehicles = if (selectedVehicleId != null) {
+            snapshot.vehicles.filter { it.id == selectedVehicleId }
+        } else {
+            snapshot.vehicles
+        }
+
+        for (station in stations) {
+            val distanceKm = distancesKm[station.id] ?: 0.0
+            val distanceMeters = distanceKm * 1000.0
+            val stationPrices = pricesByStationAndType[station.id] ?: emptyMap()
+
+            for (vehicle in activeVehicles) {
+                val vehicleFuels = fuelsByVehicle[vehicle.id] ?: emptyList()
+                for (fuel in vehicleFuels) {
+                    val consumption = fuel.effectiveConsumption ?: continue
+                    if (consumption <= 0.0) continue
+
+                    // Buscar precio: primero el tipo exacto, luego tipos compatibles (95→98, A→Premium)
+                    val compatibleTypes = com.fuelcompare.domain.compatibleFuelTypes(fuel.type)
+                    val priceEntry = compatibleTypes.mapNotNull { stationPrices[it] }.firstOrNull()
+                        ?: continue
+                    val price = priceEntry.pricePerLiter
+                    val actualFuelType = priceEntry.fuelType
+
+                    val applicableDiscounts = snapshot.discounts.filter { d ->
+                        d.active && when (d.scope) {
+                            DiscountScope.BRAND -> d.brand?.trim()?.lowercase() == station.brand?.trim()?.lowercase()
+                            DiscountScope.STATION -> d.stationId == station.id
+                        }
+                    }
+                    val linearSum = applicableDiscounts.sumOf { it.linearPerLiter }
+                    val percentSum = applicableDiscounts.sumOf { it.percent }
+                    val effectivePrice = PricingEngine.effectivePrice(
+                        pricePerLiter = price,
+                        linearPerLiter = linearSum,
+                        percent = percentSum
+                    )
+
+                    val costPerKm = effectivePrice / 100.0 * consumption
+                    options += HomeFuelOption(
+                        stationId = station.id,
+                        stationName = station.name,
+                        stationBrand = station.brand,
+                        stationAddress = station.address,
+                        distanceMeters = distanceMeters,
+                        vehicleId = vehicle.id,
+                        vehicleName = vehicle.name,
+                        fuelName = fuel.name,
+                        fuelTypeLabel = actualFuelType.labelEs(),
+                        pricePerLiter = price,
+                        effectivePricePerLiter = effectivePrice,
+                        costPerKm = costPerKm,
+                        isBest = false
+                    )
+                }
+            }
+
+            // AllPrices mode: show all station prices (only when no vehicle selected)
+            if (selectedVehicleId == null) {
+                for ((fuelType, price) in stationPrices) {
+                    val costPerKm = price.pricePerLiter / 100.0 * 7.0 // generic estimate
+                    options += HomeFuelOption(
+                        stationId = station.id,
+                        stationName = station.name,
+                        stationBrand = station.brand,
+                        stationAddress = station.address,
+                        distanceMeters = distanceMeters,
+                        vehicleId = null,
+                        vehicleName = null,
+                        fuelName = fuelType.labelEs(),
+                        fuelTypeLabel = fuelType.labelEs(),
+                        pricePerLiter = price.pricePerLiter,
+                        effectivePricePerLiter = price.pricePerLiter,
+                        costPerKm = costPerKm,
+                        isBest = false
+                    )
+                }
+            }
+        }
+
+        // Mark best per station
+        val byStation = options.groupBy { it.stationId }
+        val bestOptions = byStation.mapValues { (_, opts) ->
+            opts.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }!!
+        }
+        return options.map { opt ->
+            val best = bestOptions[opt.stationId]
+            opt.copy(isBest = best != null && opt.stationId == best.stationId &&
+                opt.costPerKm == best.costPerKm)
+        }
+    }
+
+    private fun friendlyError(e: Exception): String = when (e) {
+        is SocketTimeoutException ->
+            "El servidor tardó demasiado en responder. Inténtalo de nuevo."
+        is UnknownHostException ->
+            "Sin conexión a internet. Comprueba la red e inténtalo de nuevo."
+        is retrofit2.HttpException ->
+            if (e.code() == 429 || e.code() == 629)
+                "El servicio de búsqueda está ocupado. Espera unos segundos e inténtalo de nuevo."
+            else
+                "Error de red (${e.code()})."
+        is IOException ->
+            "Error de red: ${e.message ?: e.javaClass.simpleName}"
+        else ->
+            "Error inesperado: ${e.message ?: e.javaClass.simpleName}"
+    }
+
+    private companion object {
+        /** Photon puede tardar mucho o estar caído; no bloquear las sugerencias. */
+        const val PHOTON_TIMEOUT_MS = 3_000L
+        /** Margen para que Photon llegue antes que CartoCiudad si está sano. */
+        const val PHOTON_PREFERENCE_MS = 900L
+    }
+}

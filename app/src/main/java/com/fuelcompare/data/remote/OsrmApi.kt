@@ -14,7 +14,8 @@ interface OsrmApi {
         @Path("coordinates") coordinates: String,
         @Query("overview") overview: String = "full",
         @Query("geometries") geometries: String = "geojson",
-        @Query("alternatives") alternatives: Boolean = false
+        @Query("alternatives") alternatives: Boolean = false,
+        @Query("exclude") exclude: String? = null
     ): OsrmResponse
 }
 

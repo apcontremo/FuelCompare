@@ -1,0 +1,652 @@
+package com.fuelcompare.ui.screens
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.fuelcompare.data.model.Station
+
+@Composable
+fun RouteScreen(
+    padding: PaddingValues,
+    viewModel: RouteViewModel = hiltViewModel()
+) {
+    val state = viewModel.state.collectAsState().value
+    val context = LocalContext.current
+    val keyboardController = LocalSoftwareKeyboardController.current
+
+    var origin by remember { mutableStateOf("") }
+    var destination by remember { mutableStateOf("") }
+    var waypoint by remember { mutableStateOf("") }
+    var corridorMeters by remember { mutableStateOf(5000) }
+    var selectedVehicleId by remember { mutableStateOf<Long?>(null) }
+    var showSearchForm by remember { mutableStateOf(true) }
+    var showMap by remember { mutableStateOf(false) }
+    var mapStationLimit by remember { mutableStateOf(5) } // 3, 5, 10, o todas
+
+    val hasResults = state.routeDistance > 0 ||
+        state.stations.isNotEmpty() ||
+        state.routePolyline.isNotEmpty()
+
+    // Al calcular una ruta nueva, mostramos el mapa directamente con la polilínea.
+    LaunchedEffect(state.routePolyline) {
+        if (state.routePolyline.isNotEmpty()) {
+            showMap = true
+            showSearchForm = false
+        }
+    }
+
+    // Colapsar el formulario cuando hay resultados para dejar espacio.
+    LaunchedEffect(hasResults) {
+        if (hasResults) {
+            showSearchForm = false
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(padding)
+            .verticalScroll(rememberScrollState())
+    ) {
+        Text("Ruta y gasolineras", style = MaterialTheme.typography.headlineSmall)
+
+        Spacer(Modifier.height(8.dp))
+
+        // Botón para expandir/colapsar el formulario de búsqueda
+        if (hasResults) {
+            Button(
+                onClick = { showSearchForm = !showSearchForm },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(if (showSearchForm) "Ocultar búsqueda" else "Mostrar búsqueda")
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+
+        // Formulario de búsqueda (colapsable)
+        if (showSearchForm) {
+            // Selector de vehículo
+            Text("Vehículo para el cálculo", style = MaterialTheme.typography.labelMedium)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                state.vehicles.forEach { vehicle ->
+                    FilterChip(
+                        selected = selectedVehicleId == vehicle.id,
+                        onClick = {
+                            selectedVehicleId = vehicle.id
+                            keyboardController?.hide()
+                        },
+                        label = { Text(vehicle.name) }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Text("Origen", style = MaterialTheme.typography.labelMedium)
+            OutlinedTextField(
+                value = origin,
+                onValueChange = {
+                    origin = it
+                    viewModel.searchPlaces(it, true)
+                },
+                label = { Text("Ciudad, dirección o estación") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (state.originResults.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth()) {
+                    state.originResults.take(5).forEach { result ->
+                        Text(
+                            text = result.displayName,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp)
+                                .clickable {
+                                    origin = result.displayName
+                                    viewModel.clearOriginResults()
+                                    keyboardController?.hide()
+                                }
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Text("Destino", style = MaterialTheme.typography.labelMedium)
+            OutlinedTextField(
+                value = destination,
+                onValueChange = {
+                    destination = it
+                    viewModel.searchPlaces(it, false)
+                },
+                label = { Text("Ciudad, dirección o estación") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (state.destinationResults.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth()) {
+                    state.destinationResults.take(5).forEach { result ->
+                        Text(
+                            text = result.displayName,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp)
+                                .clickable {
+                                    destination = result.displayName
+                                    viewModel.clearDestinationResults()
+                                    keyboardController?.hide()
+                                }
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Text("Punto intermedio (opcional)", style = MaterialTheme.typography.labelMedium)
+            OutlinedTextField(
+                value = waypoint,
+                onValueChange = {
+                    waypoint = it
+                    viewModel.searchPlaces(it, false, true)
+                },
+                label = { Text("Ciudad, dirección o estación") },
+                modifier = Modifier.fillMaxWidth()
+            )
+            if (state.waypointResults.isNotEmpty()) {
+                Column(Modifier.fillMaxWidth()) {
+                    state.waypointResults.take(5).forEach { result ->
+                        Text(
+                            text = result.displayName,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(4.dp)
+                                .clickable {
+                                    waypoint = result.displayName
+                                    viewModel.clearWaypointResults()
+                                    keyboardController?.hide()
+                                }
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Text("Corredor de búsqueda", style = MaterialTheme.typography.labelMedium)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(2000, 5000, 10000, 20000).forEach { meters ->
+                    FilterChip(
+                        selected = corridorMeters == meters,
+                        onClick = { corridorMeters = meters },
+                        label = { Text("${meters / 1000} km") }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            Button(
+                onClick = {
+                    keyboardController?.hide()
+                    showSearchForm = false
+                    viewModel.calculateRouteByText(origin, destination, corridorMeters, selectedVehicleId, waypoint.takeIf { it.isNotBlank() })
+                },
+                enabled = origin.isNotEmpty() && destination.isNotEmpty() && !state.loading,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (state.loading) Text("Calculando ruta…") else Text("Buscar ruta")
+            }
+
+            Spacer(Modifier.height(12.dp))
+        }
+
+        state.error?.let { error ->
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+            ) {
+                Text(
+                    text = error,
+                    modifier = Modifier.padding(12.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+
+        if (hasResults) {
+            Text(
+                "Ruta: ${formatDistance(state.routeDistance)} · ${formatDuration(state.routeDuration)}",
+                style = MaterialTheme.typography.bodyMedium
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            // Toggle lista/mapa
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = !showMap,
+                    onClick = { showMap = false },
+                    label = { Text("Lista") }
+                )
+                FilterChip(
+                    selected = showMap,
+                    onClick = { showMap = true },
+                    label = { Text("Mapa") }
+                )
+            }
+
+            val displayStations = if (mapStationLimit > 0) {
+                state.stations.take(mapStationLimit)
+            } else {
+                state.stations
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            // Filtro de número de estaciones más baratas
+            Text("Mostrar las más baratas", style = MaterialTheme.typography.labelMedium)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf(3, 5, 10, 0).forEach { limit ->
+                    FilterChip(
+                        selected = mapStationLimit == limit,
+                        onClick = { mapStationLimit = limit },
+                        label = { Text(if (limit == 0) "Todas" else "$limit") }
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            Text(
+                "Estaciones en el corredor (${displayStations.size} de ${state.stations.size})",
+                style = MaterialTheme.typography.titleMedium
+            )
+
+            Spacer(Modifier.height(4.dp))
+
+            Text(
+                "Los servicios de evitación de peajes no están disponibles para España.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+
+            if (showMap) {
+                // El mapa se muestra aunque no haya gasolineras, para poder ver la ruta.
+                RouteMapView(
+                    stations = displayStations,
+                    polyline = state.routePolyline,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(360.dp)
+                        .clipToBounds()
+                )
+                if (state.stations.isEmpty()) {
+                    Text(
+                        "No hay gasolineras en este corredor.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
+            } else if (state.stations.isEmpty()) {
+                Text(
+                    "No hay gasolineras en este corredor.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(300.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(displayStations, key = { it.station.id }) { swp ->
+                        StationRouteCard(
+                            row = swp,
+                            context = context
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StationRouteCard(
+    row: RouteStationRow,
+    context: android.content.Context
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(row.station.name, style = MaterialTheme.typography.titleMedium)
+                    val subtitle = listOfNotNull(row.station.brand, row.station.town)
+                        .filter { it.isNotBlank() }
+                        .distinct()
+                        .joinToString(" · ")
+                    if (subtitle.isNotBlank()) {
+                        Text(subtitle, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Text(
+                        "a ${formatDistance(row.distanceMeters)} de la ruta",
+                        style = MaterialTheme.typography.bodySmall.copy(
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        val uri = android.net.Uri.parse(
+                            "geo:${row.station.latitude},${row.station.longitude}?q=${row.station.latitude},${row.station.longitude}(${row.station.name})"
+                        )
+                        val intent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                        intent.setPackage("com.google.android.apps.maps")
+                        try {
+                            context.startActivity(intent)
+                        } catch (e: Exception) {
+                            val fallback = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                            context.startActivity(fallback)
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.LocationOn,
+                        contentDescription = "Navegar"
+                    )
+                }
+            }
+
+            if (row.options.isEmpty()) {
+                Text("Sin opciones de combustible", style = MaterialTheme.typography.bodySmall)
+            } else {
+                row.options.forEach { option ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                "${option.fuelName}",
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
+                                Text(
+                                    "${format(option.pricePerLiter, 2)} €/L",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
+                                    )
+                                )
+                                Text(
+                                    "${format(option.effectivePricePerLiter, 2)} €/L",
+                                    style = MaterialTheme.typography.bodySmall.copy(
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                )
+                            } else {
+                                Text(
+                                    "${format(option.pricePerLiter, 2)} €/L",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Text(
+                                "${format(option.costPerKm ?: 0.0, 4)} €/km",
+                                style = MaterialTheme.typography.titleSmall.copy(
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RouteMapView(
+    stations: List<RouteStationRow>,
+    polyline: List<Pair<Double, Double>> = emptyList(),
+    modifier: Modifier = Modifier
+) {
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+
+    val initialCenter = polyline.firstOrNull()
+        ?: stations.firstOrNull()?.station?.let { it.latitude to it.longitude }
+        ?: (40.4168 to -3.7038)
+
+    androidx.compose.ui.viewinterop.AndroidView(
+        factory = { ctx ->
+            org.osmdroid.config.Configuration.getInstance().userAgentValue = "FuelCompare/1.0"
+            val mapView = org.osmdroid.views.MapView(ctx)
+            mapView.setTileSource(org.osmdroid.tileprovider.tilesource.TileSourceFactory.MAPNIK)
+            mapView.setMultiTouchControls(true)
+            mapView.setTilesScaledToDpi(true)
+            mapView.setClipToPadding(true)
+            mapView.clipToOutline = true
+            mapView.controller.setZoom(10.0)
+            mapView.controller.setCenter(
+                org.osmdroid.util.GeoPoint(initialCenter.first, initialCenter.second)
+            )
+            mapView
+        },
+        update = { mapView ->
+            mapView.overlays.clear()
+            addRouteOverlays(mapView, stations, polyline)
+
+            // Ajustar el zoom a la ruta solo cuando cambia (no en cada recomposición).
+            if (polyline.isNotEmpty() && mapView.tag != polyline) {
+                mapView.tag = polyline
+                // Esperar a que el mapa tenga tamaño antes de calcular el encuadre.
+                mapView.post { fitRouteOnMap(mapView, polyline) }
+            }
+
+            mapView.invalidate()
+        },
+        modifier = modifier
+    )
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_RESUME -> {}
+                androidx.lifecycle.Lifecycle.Event.ON_PAUSE -> {}
+                else -> {}
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+}
+
+private fun addRouteOverlays(
+    mapView: org.osmdroid.views.MapView,
+    stations: List<RouteStationRow>,
+    polyline: List<Pair<Double, Double>>
+) {
+    if (polyline.size >= 2) {
+        val points = polyline.map { (lat, lon) ->
+            org.osmdroid.util.GeoPoint(lat, lon)
+        }
+
+        // Borde oscuro para que la línea destaque sobre el mapa.
+        val casing = org.osmdroid.views.overlay.Polyline(mapView)
+        casing.setPoints(points)
+        casing.outlinePaint.color = android.graphics.Color.parseColor("#0D47A1")
+        casing.outlinePaint.strokeWidth = 14f
+        casing.outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+        casing.outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
+        mapView.overlays.add(casing)
+
+        val routeLine = org.osmdroid.views.overlay.Polyline(mapView)
+        routeLine.setPoints(points)
+        routeLine.outlinePaint.color = android.graphics.Color.parseColor("#2196F3")
+        routeLine.outlinePaint.strokeWidth = 8f
+        routeLine.outlinePaint.strokeCap = android.graphics.Paint.Cap.ROUND
+        routeLine.outlinePaint.strokeJoin = android.graphics.Paint.Join.ROUND
+        mapView.overlays.add(routeLine)
+    }
+
+    if (polyline.isNotEmpty()) {
+        addEndpointMarker(mapView, polyline.first(), "Origen", "#4CAF50")
+        addEndpointMarker(mapView, polyline.last(), "Destino", "#F44336")
+    }
+
+    for (row in stations) {
+        addStationMarker(mapView, row)
+    }
+}
+
+private fun addEndpointMarker(
+    mapView: org.osmdroid.views.MapView,
+    point: Pair<Double, Double>,
+    title: String,
+    color: String
+) {
+    val density = mapView.resources.displayMetrics.density
+    val size = (16 * density).toInt()
+    val dot = android.graphics.drawable.GradientDrawable().apply {
+        shape = android.graphics.drawable.GradientDrawable.OVAL
+        setColor(android.graphics.Color.parseColor(color))
+        setStroke((3 * density).toInt(), android.graphics.Color.WHITE)
+        setSize(size, size)
+    }
+
+    val marker = org.osmdroid.views.overlay.Marker(mapView)
+    marker.position = org.osmdroid.util.GeoPoint(point.first, point.second)
+    marker.title = title
+    marker.icon = dot
+    marker.setAnchor(
+        org.osmdroid.views.overlay.Marker.ANCHOR_CENTER,
+        org.osmdroid.views.overlay.Marker.ANCHOR_CENTER
+    )
+    mapView.overlays.add(marker)
+}
+
+private fun addStationMarker(
+    mapView: org.osmdroid.views.MapView,
+    row: RouteStationRow
+) {
+    val marker = org.osmdroid.views.overlay.Marker(mapView)
+    marker.position = org.osmdroid.util.GeoPoint(row.station.latitude, row.station.longitude)
+    val bestOption = row.options.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }
+    val priceText = if (bestOption != null) {
+        "${bestOption.fuelTypeLabel} ${format(bestOption.pricePerLiter, 2)} €/L"
+    } else {
+        row.station.brand ?: "Gasolinera"
+    }
+    marker.title = "${row.station.name} — $priceText"
+    marker.snippet = if (bestOption != null) {
+        "${bestOption.fuelName} · ${format(bestOption.pricePerLiter, 3)} €/L · ${format(bestOption.costPerKm ?: 0.0, 4)} €/km"
+    } else {
+        row.station.brand ?: "Gasolinera"
+    }
+    marker.setAnchor(
+        org.osmdroid.views.overlay.Marker.ANCHOR_CENTER,
+        org.osmdroid.views.overlay.Marker.ANCHOR_BOTTOM
+    )
+    mapView.overlays.add(marker)
+}
+
+private fun fitRouteOnMap(
+    mapView: org.osmdroid.views.MapView,
+    polyline: List<Pair<Double, Double>>
+) {
+    var minLat = Double.MAX_VALUE
+    var maxLat = -Double.MAX_VALUE
+    var minLon = Double.MAX_VALUE
+    var maxLon = -Double.MAX_VALUE
+    for ((lat, lon) in polyline) {
+        if (lat < minLat) minLat = lat
+        if (lat > maxLat) maxLat = lat
+        if (lon < minLon) minLon = lon
+        if (lon > maxLon) maxLon = lon
+    }
+
+    if (minLat == maxLat && minLon == maxLon) {
+        mapView.controller.setZoom(14.0)
+        mapView.controller.setCenter(org.osmdroid.util.GeoPoint(minLat, minLon))
+    } else {
+        val box = org.osmdroid.util.BoundingBox(maxLat, maxLon, minLat, minLon)
+        mapView.zoomToBoundingBox(box, false, 80)
+    }
+}
+
+private fun format(value: Double, decimals: Int): String =
+    String.format("%.${decimals}f", value)
+
+private fun formatDistance(meters: Double): String {
+    if (meters < 1000.0) return "${meters.toInt()} m"
+    return String.format("%.1f km", meters / 1000.0)
+}
+
+private fun formatDuration(seconds: Double): String {
+    val minutes = (seconds / 60).toInt()
+    val hours = minutes / 60
+    val mins = minutes % 60
+    return if (hours > 0) "${hours}h ${mins}min" else "${mins} min"
+}

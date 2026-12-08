@@ -15,6 +15,8 @@ import com.fuelcompare.data.remote.EmbeddedConsumptionReferenceSource
 import com.fuelcompare.data.remote.EpaConsumptionReferenceSource
 import com.fuelcompare.data.remote.LocalSpanishCatalogSource
 import com.fuelcompare.data.remote.OverpassApi
+import com.fuelcompare.data.remote.CartoCiudadApi
+import com.fuelcompare.data.remote.NominatimApi
 import com.fuelcompare.data.remote.PhotonApi
 import com.fuelcompare.data.remote.ValhallaApi
 import com.fuelcompare.data.repository.FuelRepository
@@ -95,6 +97,22 @@ object AppModule {
         "https://photon.komoot.io/",
         client
     ).create(PhotonApi::class.java)
+
+    /** Respaldo español cuando Photon no responde. */
+    @Provides
+    @Singleton
+    fun provideCartoCiudadApi(client: OkHttpClient): CartoCiudadApi = retrofit(
+        "https://www.cartociudad.es/geocoder/api/geocoder/",
+        client
+    ).create(CartoCiudadApi::class.java)
+
+    /** Último recurso de geocodificación. */
+    @Provides
+    @Singleton
+    fun provideNominatimApi(client: OkHttpClient): NominatimApi = retrofit(
+        "https://nominatim.openstreetmap.org/",
+        client
+    ).create(NominatimApi::class.java)
 
     @Provides
     @Singleton

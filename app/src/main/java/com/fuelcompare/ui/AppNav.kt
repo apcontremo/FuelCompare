@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocalOffer
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -22,6 +23,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.fuelcompare.ui.screens.DiscountsScreen
 import com.fuelcompare.ui.screens.HomeScreen
+import com.fuelcompare.ui.screens.RouteScreen
 import com.fuelcompare.ui.screens.SettingsScreen
 import com.fuelcompare.ui.screens.VehicleDetailScreen
 import com.fuelcompare.ui.screens.VehiclesScreen
@@ -31,6 +33,7 @@ private data class Dest(val route: String, val label: String, val icon: ImageVec
 private val destinations = listOf(
     Dest("home", "Hoy", Icons.Default.Home),
     Dest("vehicles", "Vehículos", Icons.Default.DirectionsCar),
+    Dest("route", "Ruta", Icons.Default.Map),
     Dest("discounts", "Descuentos", Icons.Default.LocalOffer),
     Dest("settings", "Ajustes", Icons.Default.Settings)
 )
@@ -82,6 +85,7 @@ fun AppNav() {
                 )
             }
             composable("discounts") { DiscountsScreen(padding) }
+            composable("route") { RouteScreen(padding) }
             composable("settings") { SettingsScreen(padding) }
         }
     }

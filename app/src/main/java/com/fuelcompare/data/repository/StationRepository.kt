@@ -7,8 +7,8 @@ import com.fuelcompare.data.model.Station
 import com.fuelcompare.data.model.StationPrice
 import com.fuelcompare.data.remote.MinistryClient
 import com.fuelcompare.data.remote.OfficialStation
-import com.fuelcompare.data.remote.OsrmApi
 import com.fuelcompare.data.remote.RouteResult
+import com.fuelcompare.data.remote.ValhallaApi
 import com.fuelcompare.data.remote.toRouteResult
 import com.fuelcompare.domain.GeoBox
 import com.fuelcompare.domain.GeoUtils
@@ -44,7 +44,8 @@ interface StationRepository {
         originLon: Double,
         destinationLat: Double,
         destinationLon: Double,
-        corridorMeters: Int
+        corridorMeters: Int,
+        excludeTolls: Boolean = false
     ): RouteStationsResult
 
     suspend fun setFavorite(stationId: Long, favorite: Boolean)
@@ -61,7 +62,7 @@ data class RouteStationsResult(
 @Singleton
 class StationRepositoryImpl @Inject constructor(
     private val ministryClient: MinistryClient,
-    private val osrmApi: OsrmApi,
+    private val valhallaApi: ValhallaApi,
     private val stationDao: StationDao,
     private val stationPriceDao: StationPriceDao
 ) : StationRepository {
@@ -112,14 +113,34 @@ class StationRepositoryImpl @Inject constructor(
         originLon: Double,
         destinationLat: Double,
         destinationLon: Double,
-        corridorMeters: Int
+        corridorMeters: Int,
+        excludeTolls: Boolean
     ): RouteStationsResult = withContext(Dispatchers.IO) {
-        val coordinates = "$originLon,$originLat;$destinationLon,$destinationLat"
-        val route = osrmApi.route(coordinates).toRouteResult()
-            ?: return@withContext RouteStationsResult(
+        val request = com.fuelcompare.data.remote.ValhallaRequest(
+            locations = listOf(
+                com.fuelcompare.data.remote.ValhallaLocation(originLat, originLon),
+                com.fuelcompare.data.remote.ValhallaLocation(destinationLat, destinationLon)
+            ),
+            costing = "auto",
+            costing_options = if (excludeTolls) {
+                com.fuelcompare.data.remote.ValhallaCostingOptions(
+                    com.fuelcompare.data.remote.ValhallaAutoOptions(avoid_tolls = true)
+                )
+            } else null,
+            directions_options = mapOf("units" to "kilometers")
+        )
+
+        val route = try {
+            valhallaApi.route(request).toRouteResult()
+        } catch (e: Exception) {
+            return@withContext RouteStationsResult(
                 RouteResult(0.0, 0.0, emptyList()),
                 emptyList()
             )
+        } ?: return@withContext RouteStationsResult(
+            RouteResult(0.0, 0.0, emptyList()),
+            emptyList()
+        )
 
         val polyline = route.polyline
         val box = GeoBox.of(polyline, corridorMeters)

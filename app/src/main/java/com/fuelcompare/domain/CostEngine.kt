@@ -60,6 +60,22 @@ data class Detour(
     val cost: Double get() = liters * effectivePricePerLiter
 }
 
+/** Tipos de combustible compatibles: un vehículo diseñado para un grado inferior
+ *  puede usar un grado superior (ej. Gasolina 95 → Gasolina 98, Diésel A → Diésel Premium). */
+fun compatibleFuelTypes(fuelType: com.fuelcompare.data.model.FuelType): List<com.fuelcompare.data.model.FuelType> {
+    return when (fuelType) {
+        com.fuelcompare.data.model.FuelType.GASOLINE_95 -> listOf(
+            com.fuelcompare.data.model.FuelType.GASOLINE_95,
+            com.fuelcompare.data.model.FuelType.GASOLINE_98
+        )
+        com.fuelcompare.data.model.FuelType.DIESEL_A -> listOf(
+            com.fuelcompare.data.model.FuelType.DIESEL_A,
+            com.fuelcompare.data.model.FuelType.DIESEL_B
+        )
+        else -> listOf(fuelType)
+    }
+}
+
 object CostEngine {
 
     /** coste_km = (precio_efectivo / 100) * consumo */
