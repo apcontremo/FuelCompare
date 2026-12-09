@@ -1,5 +1,6 @@
 package com.fuelcompare.ui.screens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -43,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.fuelcompare.data.model.Station
 import com.fuelcompare.utils.AppLogger
@@ -502,6 +504,14 @@ fun RouteScreen(
                     style = MaterialTheme.typography.bodyMedium
                 )
             } else {
+                // FC-009: calcular umbrales de color verde/ámbar/rojo según
+                // el mejor coste/km de cada estación mostrada.
+                val stationCosts = displayStations.map { swp ->
+                    swp.options.minOfOrNull { it.costPerKm ?: Double.MAX_VALUE }
+                }.filterNotNull().sorted()
+                val greenThreshold = stationCosts.getOrElse(2) { Double.MAX_VALUE }
+                val yellowThreshold = stationCosts.getOrElse(stationCosts.size / 2) { Double.MAX_VALUE }
+
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -509,9 +519,16 @@ fun RouteScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(displayStations, key = { it.station.id }) { swp ->
+                        val bestCost = swp.options.minOfOrNull { it.costPerKm ?: Double.MAX_VALUE } ?: Double.MAX_VALUE
+                        val boxColor = when {
+                            bestCost <= greenThreshold -> Color(0xFF4CAF50) // verde
+                            bestCost <= yellowThreshold -> Color(0xFFFF9800) // ámbar
+                            else -> Color(0xFFF44336) // rojo
+                        }
                         StationRouteCard(
                             row = swp,
-                            context = context
+                            context = context,
+                            boxColor = boxColor
                         )
                     }
                 }
@@ -521,11 +538,19 @@ fun RouteScreen(
 }
 
 @Composable
+// FC-009: resaltar la caja de cada estación según su mejor coste/km (verde/ámbar/rojo).
 private fun StationRouteCard(
     row: RouteStationRow,
-    context: android.content.Context
+    context: android.content.Context,
+    boxColor: Color
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = boxColor.copy(alpha = 0.08f)
+        ),
+        border = BorderStroke(2.dp, boxColor)
+    ) {
         Column(Modifier.padding(12.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
