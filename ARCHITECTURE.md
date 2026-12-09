@@ -93,7 +93,7 @@ permite añadir Spritmonitor/EPA más adelante sin tocar dominio ni UI
 - [ ] Pantalla de gasolineras dedicada (FC-003, pendiente de decidir)
 - [ ] Ajustes persistentes (radio, km/mes, corredor) (FC-002)
 - [ ] Integración real de Spritmonitor/EPA o ampliación del catálogo (FC-007)
-- [ ] Home: distancia real del desvío con router (FC-006)
+- [x] Home: distancia real del desvío con router (FC-006)
 - [ ] Ruta: coste de ida y vuelta del desvío (FC-011)
 - [ ] Resaltar cajas de gasolineras en Hoy (FC-009)
 - [ ] Ubicación en segundo plano / refresco periódico
@@ -103,8 +103,9 @@ permite añadir Spritmonitor/EPA más adelante sin tocar dominio ni UI
 - Mapa: OSMDroid ya está integrado en Hoy y Ruta; valorar MapLibre si se necesita más.
 - `fallbackToDestructiveMigration` es aceptable en desarrollo; sustituir por
   migraciones reales antes de publicar.
-- El coste del desvío en Hoy usa distancia en línea recta × 2. `Detour`,
-  `CostOption.detourCost` y `OsrmApi` están modelados pero sin usar; falta el
-  `extraDistanceKm` real con router (FC-006).
+- El coste del desvío en Hoy usa distancia real por carretera (Valhalla) para
+  el cálculo del coste total con desplazamiento (FC-006). `Detour`,
+  `CostOption.detourCost` y `OsrmApi` siguen disponibles pero `routeDistanceMeters`
+  en `StationRepository` es la implementación activa.
 - `AppSettingsDao` existe pero ninguna pantalla lo usa: radio, corredor y km/mes
   no se persisten (FC-002).

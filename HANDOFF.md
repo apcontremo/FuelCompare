@@ -56,6 +56,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 14. **Robustez del Geoportal:** `busquedaEstacionesMapa` valida el objeto completo (si falta `idProvincia` responde error). `MinistryClient` ya envía el filtro completo; se añadieron reintentos (3 intentos) ante fallos de red transitorios. Un corte de DNS del móvil puede seguir mostrando error hasta reintentar.
 15. **Buscador por nombre con precios (08/12/2026, FC-012):** los resultados del buscador de "Hoy" muestran todos los combustibles con precio de cada estación y su €/km (si hay un vehículo con consumo para ese combustible). Además de la BD local se consulta el Ministerio para refrescar precios. No aplica coste de desplazamiento porque no hay distancia de referencia.
 16. **Resaltar cajas en Hoy (09/12/2026, FC-009):** cada tarjeta de gasolinera en Hoy tiene un borde y un fondo suave verde/ámbar/rojo según su mejor coste/km relativo a las demás estaciones del radio (top 3 = verde, mediana = límite ámbar, por encima = rojo). Se usa el coste total con desplazamiento si el modo está activado.
+17. **Distancia real del desvío en Hoy (09/12/2026, FC-006):** el coste de desplazamiento ("Incluir desplazamiento") usa ahora la distancia real por carretera desde la ubicación del usuario hasta cada estación, calculada con Valhalla, en lugar de la distancia en línea recta × 2. El ranking sigue siendo por coste/km; el coste del desvío es información adicional.
 
 ### 🎫 Tickets
 
@@ -73,12 +74,13 @@ Tickets cerrados:
 |---|---|---|
 | FC-004 | Descuentos en UI | `DiscountsScreen.kt`, `DiscountsViewModel.kt`, `AppNav.kt` |
 | FC-005 | Pantalla de Ruta | `RouteScreen.kt`, `RouteViewModel.kt`, `StationRepository.kt` |
+| FC-006 | Home: distancia real del desvío | `StationRepository.kt` (routeDistanceMeters), `HomeViewModel.kt` |
 | FC-008 | Mapas en Hoy y Ruta | `HomeScreen.kt`, `RouteScreen.kt` |
+| FC-009 | Resaltar cajas de gasolineras en Hoy | `HomeScreen.kt` (NearbyStationCard) |
 | FC-010 | Coche favorito | `VehiclesScreen.kt`, `HomeViewModel.kt`, `FuelDatabase.kt` |
 | FC-012 | Buscador por nombre con precio y €/km | `HomeScreen.kt`, `HomeViewModel.kt` |
 | FC-014 | Logger persistente para fallos de recuperación | `FuelCompareApp.kt`, `AppLogger.kt`, `MinistryClient.kt`, `HomeViewModel.kt` |
 | FC-015 | Ruta: origen desde ubicación actual | `RouteScreen.kt`, `RouteViewModel.kt` |
-| FC-009 | Resaltar cajas de gasolineras en Hoy | `HomeScreen.kt` (NearbyStationCard) |
 
 ---
 
@@ -111,10 +113,9 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
 1. **FC-002 · Ajustes persistentes:** usar `AppSettingsDao` para radio de Hoy, corredor de Ruta y `km/mes`; hacer editable `SettingsScreen`.
-2. **FC-006 · Home: distancia real del desvío:** sustituir la distancia en línea recta (×2) por ruta real con OSRM/Valhalla. Mantener el ranking por €/km; el coste es información adicional.
+2. **FC-007 · Consumos de referencia:** ampliar el catálogo local IDAE (12 modelos) o conectar Spritmonitor/EPA.
 3. **FC-011 · Ruta: coste del desvío:** añadir el coste de ida y vuelta por estación y la distancia real por carretera (waypoint).
 4. **FC-003 · Pantalla de gasolineras dedicada:** decidir si se descarta (Hoy ya cubre lista, búsqueda, favoritas y mapa) o se recupera.
-5. **FC-007 · Consumos de referencia:** ampliar el catálogo local IDAE (12 modelos) o conectar Spritmonitor/EPA.
 
 ---
 

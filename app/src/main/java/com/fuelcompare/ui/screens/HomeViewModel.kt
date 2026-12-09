@@ -25,6 +25,8 @@ import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -120,6 +122,12 @@ class HomeViewModel @Inject constructor(
     /** true cuando el usuario elige un modo a mano; deja de aplicarse el favorito. */
     private var selectionChosenByUser = false
 
+    /** Última ubicación del usuario usada para buscar estaciones cercanas. */
+    private var userLocation: Pair<Double, Double>? = null
+
+    /** Distancia real por carretera (metros) desde la ubicación del usuario a cada estación. */
+    private val realDistances = mutableMapOf<Long, Double>()
+
     init { refresh() }
 
     /**
@@ -214,6 +222,24 @@ class HomeViewModel @Inject constructor(
                 val results = withContext(Dispatchers.IO) {
                     stationRepository.nearby(latitude, longitude, radiusKm * 1000)
                 }
+                // FC-006: distancia real por carretera desde la ubicación del usuario
+                // hasta cada estación (para el coste de desplazamiento).
+                userLocation = latitude to longitude
+                realDistances.clear()
+                realDistances.putAll(
+                    withContext(Dispatchers.IO) {
+                        coroutineScope {
+                            results.map { result ->
+                                async {
+                                    result.station.id to stationRepository.routeDistanceMeters(
+                                        latitude, longitude,
+                                        result.station.latitude, result.station.longitude
+                                    )
+                                }
+                            }.map { it.await() }.toMap()
+                        }
+                    }
+                )
                 _state.value = _state.value.copy(status = "Calculando coste por km…")
 
                 val snapshot = loadSnapshot()
@@ -465,7 +491,10 @@ class HomeViewModel @Inject constructor(
         val liters = _state.value.selectedLiters.toDouble()
 
         val withCost = options.map { opt ->
-            val distanceKm = (opt.distanceMeters ?: 0.0) / 1000.0
+            // FC-006: distancia real por carretera para el coste de desplazamiento.
+            // Si no se ha podido calcular (por fallo de red), se usa la línea recta.
+            val realDistanceMeters = realDistances[opt.stationId ?: -1L]
+            val distanceKm = (realDistanceMeters ?: opt.distanceMeters ?: 0.0) / 1000.0
             val detour = distanceKm * 2.0 * (opt.costPerKm ?: 0.0)
             opt.copy(
                 totalCostWithDetour = if (enabled) opt.effectivePricePerLiter * liters + detour else null,
@@ -487,7 +516,10 @@ class HomeViewModel @Inject constructor(
 
             val lines = indices.map { index ->
                 val opt = withCost[index]
-                val detour = (opt.distanceMeters!! / 1000.0) * 2.0 * opt.costPerKm!!
+                // FC-006: distancia real por carretera para el punto de equilibrio.
+                val realDistanceMeters = realDistances[opt.stationId ?: -1L]
+                val distanceKm = (realDistanceMeters ?: opt.distanceMeters ?: 0.0) / 1000.0
+                val detour = distanceKm * 2.0 * opt.costPerKm!!
                 CostLine(
                     id = index.toString(),
                     pricePerLiter = opt.effectivePricePerLiter,

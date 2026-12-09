@@ -50,6 +50,14 @@ interface StationRepository {
         excludeTolls: Boolean = false
     ): RouteStationsResult
 
+    /** Distancia real por carretera (metros) entre dos puntos, usando Valhalla. */
+    suspend fun routeDistanceMeters(
+        fromLat: Double,
+        fromLon: Double,
+        toLat: Double,
+        toLon: Double
+    ): Double
+
     suspend fun setFavorite(stationId: Long, favorite: Boolean)
 
     /** Precio manual para estaciones sin correspondencia oficial. */
@@ -169,6 +177,29 @@ class StationRepositoryImpl @Inject constructor(
         }.sortedBy { it.distanceMeters }
 
         RouteStationsResult(route, stations)
+    }
+
+    // FC-006: distancia real por carretera para el coste de desplazamiento en Home.
+    override suspend fun routeDistanceMeters(
+        fromLat: Double,
+        fromLon: Double,
+        toLat: Double,
+        toLon: Double
+    ): Double = withContext(Dispatchers.IO) {
+        val request = com.fuelcompare.data.remote.ValhallaRequest(
+            locations = listOf(
+                com.fuelcompare.data.remote.ValhallaLocation(fromLat, fromLon),
+                com.fuelcompare.data.remote.ValhallaLocation(toLat, toLon)
+            ),
+            costing = "auto",
+            directions_options = mapOf("units" to "kilometers")
+        )
+        val route = try {
+            valhallaApi.route(request).toRouteResult()
+        } catch (e: Exception) {
+            return@withContext 0.0
+        } ?: return@withContext 0.0
+        route.distanceMeters
     }
 
     override suspend fun setFavorite(stationId: Long, favorite: Boolean) =
