@@ -10,6 +10,8 @@ import com.google.gson.GsonBuilder
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.IOException
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -21,6 +23,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.Dispatcher
+import okhttp3.Dns
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -47,6 +50,11 @@ class MinistryClient @Inject constructor(
     baseClient: OkHttpClient
 ) {
     private val client = baseClient.newBuilder()
+        // FC-017: el backend IPv4 del Geoportal devuelve 503 mientras que el
+        // IPv6 responde bien. OkHttp usa el orden del sistema (IPv4 primero),
+        // así que priorizamos IPv6. FastFallback sigue usando IPv4 si la red
+        // no tiene IPv6.
+        .dns(Ipv6FirstDns)
         .readTimeout(90, TimeUnit.SECONDS)
         .callTimeout(120, TimeUnit.SECONDS)
         .dispatcher(
@@ -337,7 +345,16 @@ class MinistryClient @Inject constructor(
 
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
-                throw GeoportalQueryException("Geoportal HTTP ${response.code}")
+                // FC-017: un 5xx/429 es un fallo temporal del servidor y debe
+                // reintentarse, no dividir la caja (eso multiplicaba las
+                // peticiones y empeoraba la saturación). Solo los errores de
+                // validación (4xx) justifican dividir el área.
+                val message = "Geoportal HTTP ${response.code}"
+                Log.w(TAG, message)
+                if (response.code >= 500 || response.code == 429) {
+                    throw IOException(message)
+                }
+                throw GeoportalQueryException(message)
             }
             val raw = response.body?.string()
                 ?: throw GeoportalQueryException("Respuesta vacía del Geoportal")
@@ -427,4 +444,20 @@ class MinistryClient @Inject constructor(
         const val RETRY_DELAY_MS = 400L
         val JSON_MEDIA_TYPE = "application/json; charset=UTF-8".toMediaType()
     }
+}
+
+/**
+ * Resuelve primero las direcciones IPv6.
+ *
+ * El Geoportal de carburantes tenía su backend IPv4 devolviendo 503 mientras
+ * que el IPv6 respondía con normalidad. Android suele devolver IPv4 primero,
+ * así que la app fallaba aunque la red sí tenía IPv6. Ordenamos las
+ * direcciones para intentar IPv6 antes; si la red no tiene IPv6, OkHttp
+ * recurre a IPv4 (FastFallback).
+ */
+private object Ipv6FirstDns : Dns {
+    override fun lookup(hostname: String): List<InetAddress> =
+        Dns.SYSTEM.lookup(hostname).sortedBy { address ->
+            if (address is Inet6Address) 0 else 1
+        }
 }
