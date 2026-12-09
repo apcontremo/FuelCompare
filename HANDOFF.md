@@ -55,7 +55,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 13. **Sugerencias de Ruta con respaldo (08/12/2026):** el Photon público puede estar caído (timeouts). `RouteViewModel.suggestPlaces` consulta en paralelo Photon (900 ms de preferencia) y CartoCiudad, el geocodificador oficial español; si ambos fallan, usa Nominatim. `geocodePlace` (origen/destino/parada intermedia) sigue el mismo orden. Los candidatos de CartoCiudad se reordenan para que los nombres que empiezan por la consulta salgan primero (los municipios venían al final). Nuevos `CartoCiudadApi.kt` y `NominatimApi.kt`, providers en `AppModule` y tests en `PlaceMappingTest`.
 14. **Robustez del Geoportal:** `busquedaEstacionesMapa` valida el objeto completo (si falta `idProvincia` responde error). `MinistryClient` ya envía el filtro completo; se añadieron reintentos (3 intentos) ante fallos de red transitorios. Un corte de DNS del móvil puede seguir mostrando error hasta reintentar.
 15. **Buscador por nombre con precios (08/12/2026, FC-012):** los resultados del buscador de "Hoy" muestran todos los combustibles con precio de cada estación y su €/km (si hay un vehículo con consumo para ese combustible). Además de la BD local se consulta el Ministerio para refrescar precios. No aplica coste de desplazamiento porque no hay distancia de referencia.
-16. **Resaltar cajas en Hoy (09/12/2026, FC-009):** cada tarjeta de gasolinera en Hoy tiene un borde y un fondo suave verde/ámbar/rojo según su mejor coste/km relativo a las demás estaciones del radio (top 3 = verde, mediana = límite ámbar, por encima = rojo). Se usa el coste total con desplazamiento si el modo está activado.
+16. **Resaltar cajas en Hoy y Ruta (09/12/2026, FC-009):** cada tarjeta de gasolinera en Hoy y en Ruta tiene un borde y un fondo suave verde/ámbar/rojo según su mejor coste/km relativo a las demás estaciones mostradas (top 3 = verde, mediana = límite ámbar, por encima = rojo). Se usa el coste total con desplazamiento si el modo está activado.
 17. **Distancia real del desvío en Hoy (09/12/2026, FC-006):** el coste de desplazamiento ("Incluir desplazamiento") usa ahora la distancia real por carretera desde la ubicación del usuario hasta cada estación, calculada con Valhalla, en lugar de la distancia en línea recta × 2. El ranking sigue siendo por coste/km; el coste del desvío es información adicional.
 
 ### 🎫 Tickets
@@ -76,7 +76,7 @@ Tickets cerrados:
 | FC-005 | Pantalla de Ruta | `RouteScreen.kt`, `RouteViewModel.kt`, `StationRepository.kt` |
 | FC-006 | Home: distancia real del desvío | `StationRepository.kt` (routeDistanceMeters), `HomeViewModel.kt` |
 | FC-008 | Mapas en Hoy y Ruta | `HomeScreen.kt`, `RouteScreen.kt` |
-| FC-009 | Resaltar cajas de gasolineras en Hoy | `HomeScreen.kt` (NearbyStationCard) |
+| FC-009 | Resaltar cajas de gasolineras en Hoy y Ruta | `HomeScreen.kt` (NearbyStationCard), `RouteScreen.kt` (StationRouteCard) |
 | FC-010 | Coche favorito | `VehiclesScreen.kt`, `HomeViewModel.kt`, `FuelDatabase.kt` |
 | FC-012 | Buscador por nombre con precio y €/km | `HomeScreen.kt`, `HomeViewModel.kt` |
 | FC-014 | Logger persistente para fallos de recuperación | `FuelCompareApp.kt`, `AppLogger.kt`, `MinistryClient.kt`, `HomeViewModel.kt` |
