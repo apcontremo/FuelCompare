@@ -722,7 +722,7 @@ fun HomeScreen(
                     row = row,
                     totalCostMode = state.totalCostMode,
                     selectedLiters = state.selectedLiters,
-                    allStations = state.nearby,
+                    allStations = topNearby,
                     onToggleFavorite = { viewModel.toggleFavorite(row.station) }
                 )
             }
