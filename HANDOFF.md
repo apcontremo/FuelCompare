@@ -1,4 +1,4 @@
-# FuelCompare — HANDOFF (última actualización: 08/12/2026)
+# FuelCompare — HANDOFF (última actualización: 09/12/2026)
 
 > Para el siguiente LLM. Lea este documento antes de tocar código. Tokens limitados:
 > prioriza bases sólidas, compila y prueba antes de seguir.
@@ -28,7 +28,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 |---|---|---|
 | **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (activo por defecto, litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos), radio 5/10/20 km, filtro de favoritas, vista de mapa, buscador por nombre con precios/€/km, filtro de las N más baratas y resaltado de cajas verde/ámbar/rojo según rentabilidad (FC-009). |
 | **Vehículos** | ✅ | Lista, alta, **edición**, **borrado** y **coche favorito** (estrella). El favorito se preselecciona al entrar en "Hoy"; el usuario puede cambiar a otro coche o a "Mis coches". Navegación a detalle. |
-| **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L` y consumo estimado. Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). |
+| **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L · Y km desde el origen` y consumo estimado. Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). Con paradas, los metros "desde el origen" de cada estación se calculan sobre la ruta completa unida (FC-016). |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
 | **Ajustes** | ⚠️ | Informativa y estática: muestra fuentes, pero no permite editar radio, corredor ni km/mes (FC-002). |
 | **Gasolineras** | ✅ | Integrada en "Hoy": lista cercana, búsqueda, favoritas y mapa. No hay pantalla dedicada (FC-003 pendiente de decidir). |
@@ -57,10 +57,12 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 15. **Buscador por nombre con precios (08/12/2026, FC-012):** los resultados del buscador de "Hoy" muestran todos los combustibles con precio de cada estación y su €/km (si hay un vehículo con consumo para ese combustible). Además de la BD local se consulta el Ministerio para refrescar precios. No aplica coste de desplazamiento porque no hay distancia de referencia.
 16. **Resaltar cajas en Hoy y Ruta (09/12/2026, FC-009):** cada tarjeta de gasolinera en Hoy y en Ruta tiene un borde y un fondo suave verde/ámbar/rojo según su mejor coste/km relativo a las demás estaciones mostradas (top 3 = verde, mediana = límite ámbar, por encima = rojo). Se usa el coste total con desplazamiento si el modo está activado.
 17. **Distancia real del desvío en Hoy (09/12/2026, FC-006):** el coste de desplazamiento ("Incluir desplazamiento") usa ahora la distancia real por carretera desde la ubicación del usuario hasta cada estación, calculada con Valhalla, en lugar de la distancia en línea recta × 2. El ranking sigue siendo por coste/km; el coste del desvío es información adicional.
+18. **Ruta con paradas: distancias desde el origen (09/12/2026, FC-016):** `RouteViewModel.mergeRouteLegs` une los tramos (origen → parada y parada → destino) y recalcula la distancia "desde el origen" de cada estación sobre la polilínea completa; una estación presente en ambos tramos se conserva una sola vez (la más cercana a la ruta). `RouteScreen` pide una ubicación fresca (`getCurrentLocation`) como origen cuando el origen es "Mi ubicación" y solo usa `lastLocation` como respaldo; no sobreescribe un origen escrito a mano.
+19. **Cliente del Geoportal prioriza IPv6 (09/12/2026, FC-017):** el backend IPv4 del Geoportal devolvía 503 mientras que el IPv6 respondía con normalidad. `MinistryClient` usa `Ipv6FirstDns` para intentar IPv6 primero (OkHttp recurre a IPv4 si la red no tiene IPv6). Además, un 5xx/429 se trata como fallo transitorio (reintento) y ya no divide la caja (eso multiplicaba las peticiones y empeoraba la saturación).
 
 ### 🎫 Tickets
 
-Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-016**.
+Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-018**.
 
 Al cerrar un ticket:
 1. Se borra de `todo.md`.
@@ -81,6 +83,8 @@ Tickets cerrados:
 | FC-012 | Buscador por nombre con precio y €/km | `HomeScreen.kt`, `HomeViewModel.kt` |
 | FC-014 | Logger persistente para fallos de recuperación | `FuelCompareApp.kt`, `AppLogger.kt`, `MinistryClient.kt`, `HomeViewModel.kt` |
 | FC-015 | Ruta: origen desde ubicación actual | `RouteScreen.kt`, `RouteViewModel.kt` |
+| FC-016 | Ruta: distancias de estaciones con paradas desde el origen | `RouteViewModel.kt` (`mergeRouteLegs`), `RouteScreen.kt`, `RouteLegsMergeTest.kt` |
+| FC-017 | Cliente del Geoportal prioriza IPv6 | `MinistryClient.kt` (`Ipv6FirstDns`, manejo de 5xx/429) |
 
 ---
 
@@ -135,7 +139,7 @@ app/src/main/java/com/fuelcompare/domain/
   BreakEven.kt                 (envolvente precio × litros + desvío; punto de equilibrio)
 app/src/main/java/com/fuelcompare/data/remote/
   MinistryApi.kt               (OfficialStation + parseSpanishDouble; sin API antigua)
-  MinistryClient.kt            (Geoportal REST + catálogo CSV cacheado + reintentos)
+  MinistryClient.kt            (Geoportal REST + catálogo CSV cacheado + reintentos; DNS IPv6 primero FC-017)
   MinistryParsing.kt           (DTOs del Geoportal, parser CSV, PRODUCT_FUELS)
   OverpassApi.kt               ValhallaApi.kt        (router activo)
   OsrmApi.kt                   (existe pero sin uso en el flujo actual)
@@ -151,6 +155,7 @@ app/src/test/java/com/fuelcompare/
   domain/CoreEngineTest.kt     GeoAndParsingTest.kt    BreakEvenTest.kt
   data/remote/PlaceMappingTest.kt (mapeo CartoCiudad/Nominatim)
   ui/screens/RouteSortingTest.kt  (orden por €/km y cercanía)
+  ui/screens/RouteLegsMergeTest.kt (mergeRouteLegs: distancias desde el origen)
 prompt.md                      (especificación completa, actualizada)
 HANDOFF.md                     (este archivo)
 todo.md                        (features futuras y pendientes con tickets FC-NNN)
@@ -178,7 +183,8 @@ README.md                      (resumen rápido)
 14. `AppSettingsDao` existe pero no se usa en ajustes reales.
 15. JDK 17 requerida (evitar JDK 27 / temurin-27).
 16. El punto de equilibrio usa la distancia en línea recta que ya calcula `StationRepository.nearby` (no ruta real por carretera); el coste del desvío usa el coste/km del combustible de cada opción.
-17. En Hoy, el coste del desplazamiento usa distancia en línea recta × 2 (ida/vuelta), no ruta real por carretera (FC-006).
+17. En Hoy, el coste del desplazamiento usa la distancia real por carretera hasta cada estación (FC-006); el punto de equilibrio sigue usando la distancia en línea recta.
+18. El Geoportal puede devolver 503 desde la red (p. ej. en cierta WiFi del laboratorio; el endpoint IPv6 responde con 200). La app lo detecta como fallo transitorio; en ese caso muestra "Error de red: No se pudieron descargar los precios del Geoportal" y sigue funcionando con lo que haya cacheado o local (las distancias de ruta no dependen de precios).
 
 ---
 

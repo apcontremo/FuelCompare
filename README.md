@@ -30,7 +30,9 @@ APK: `app/build/outputs/apk/debug/app-debug.apk`
 - **Hoy**: recomendación (vehículo + combustible + gasolinera + €/km),
   alternativas, radio, favoritas y mapa.
 - **Ruta**: origen/destino/parada intermedia, corredor configurable, ruta
-  Valhalla y gasolineras del corredor con litros y €/km, lista/mapa.
+  Valhalla y gasolineras del corredor con litros y €/km, lista/mapa y
+  distancia desde el origen de cada estación (con paradas, sobre la ruta
+  completa).
 - **Vehículos**: alta, listado, favorito y detalle con combustibles y repostajes.
 - **Descuentos**: alta, activación y borrado de descuentos por marca/estación.
 - **Ajustes**: fuentes y estado de integraciones (informativa por ahora).

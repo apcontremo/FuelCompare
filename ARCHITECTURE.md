@@ -50,7 +50,7 @@ Varios descuentos aplicables: se suman porcentajes y lineales (documentado en
 
 | Fuente | Uso | Endpoint |
 |---|---|---|
-| Ministerio / Geoportal | precios oficiales | `geoportalgasolineras.es/geoportal/...` (REST + CSV, TTL 6 h) |
+| Ministerio / Geoportal | precios oficiales | `geoportalgasolineras.es/geoportal/...` (REST + CSV, TTL 6 h; el cliente intenta IPv6 antes que IPv4) |
 | Overpass | gasolineras OSM `amenity=fuel` | `overpass-api.de/api/interpreter` |
 | Valhalla | geometría de rutas | router público de Valhalla |
 | Photon / CartoCiudad / Nominatim | geocodificación con respaldo | APIs públicas |
@@ -64,7 +64,10 @@ Varios descuentos aplicables: se suman porcentajes y lineales (documentado en
 
 ### Flujo ruta
 1. Valhalla devuelve la ruta origen/destino (con parada intermedia opcional).
-2. Se calcula la distancia de cada estación oficial a la polilínea.
+2. Se unen los tramos (origen → parada, parada → destino) en una sola
+   polilínea y se calcula la distancia de cada estación oficial a lo
+   largo de esa polilínea completa, de modo que los metros "desde el
+   origen" son correctos también para las etapas posteriores (FC-016).
 3. Se quedan las que están dentro del corredor configurable (2 km por defecto).
 4. Se ordenan por €/km y, a igualdad, por cercanía a la ruta.
 
@@ -95,7 +98,9 @@ permite añadir Spritmonitor/EPA más adelante sin tocar dominio ni UI
 - [ ] Integración real de Spritmonitor/EPA o ampliación del catálogo (FC-007)
 - [x] Home: distancia real del desvío con router (FC-006)
 - [ ] Ruta: coste de ida y vuelta del desvío (FC-011)
-- [ ] Resaltar cajas de gasolineras en Hoy (FC-009)
+- [x] Resaltar cajas de gasolineras en Hoy y Ruta (FC-009)
+- [x] Ruta: distancias "desde el origen" en rutas con paradas (FC-016)
+- [x] Cliente del Geoportal prioriza IPv6 (FC-017)
 - [ ] Ubicación en segundo plano / refresco periódico
 
 ## Decisiones pendientes
