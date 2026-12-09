@@ -1265,6 +1265,7 @@ private fun Metric(label: String, value: String, highlight: Boolean = false) {
 }
 
 @Composable
+// FC-009: resaltar la caja de cada estación según su mejor coste/km (verde/ámbar/rojo).
 private fun NearbyStationCard(
     row: HomeStationRow,
     totalCostMode: Boolean = false,

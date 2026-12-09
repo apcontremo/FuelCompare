@@ -24,7 +24,6 @@ Los tickets no se reutilizan. El siguiente ticket libre es **FC-016**.
 | FC-003 | Pantalla de gasolineras dedicada | UI | Decidir si se descarta: Hoy ya integra lista cercana, búsqueda, favoritas y mapa. |
 | FC-006 | Home: distancia real del desvío | dominio / datos | Sustituir la distancia en línea recta (×2) por ruta real con OSRM/Valhalla. Mantener el ranking por €/km; el coste del desvío es información adicional. |
 | FC-007 | Consumos de referencia | datos | Hoy usa un catálogo local IDAE de 12 modelos (`assets/coches_idae.json`). Decidir entre ampliarlo o integrar Spritmonitor/EPA; `Embedded`, `Epa` y `Composite` existen pero están sin conectar. |
-| FC-009 | Resaltar cajas de gasolineras en Hoy | UI | Borde o fondo verde, ámbar o rojo según rentabilidad. Ya existen medallas y el €/km en verde; falta el resaltado de la caja. |
 | FC-011 | Ruta: coste del desvío | UI / dominio | Parcial: los litros ya incluyen el desvío de ida. Falta mostrar el coste de ida y vuelta y calcular la distancia real por carretera (waypoint OSRM/Valhalla). |
 | FC-013 | Caché de búsquedas cercanas y rutas | datos / rendimiento | Reutilizar el resultado si la ubicación o la ruta es la misma y no ha pasado 1 h ni se ha cruzado la medianoche (00:00), en lugar de repetir consultas al Ministerio/Valhalla. Invalidar al cambiar ubicación/ruta, al pasar la hora o al cambiar el día. |
 
