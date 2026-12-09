@@ -6,6 +6,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -1271,7 +1273,39 @@ private fun NearbyStationCard(
     onToggleFavorite: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    Card(modifier = Modifier.fillMaxWidth()) {
+
+    // FC-009: resaltar la caja según el mejor coste/km de la estación
+    // (o coste total con desplazamiento si el modo está activado).
+    val sortedOptions = row.options.sortedBy { it.costPerKm ?: Double.MAX_VALUE }
+    val stationBestCost = sortedOptions.firstOrNull()?.let { opt ->
+        if (totalCostMode) opt.totalCostWithDetour else opt.costPerKm
+    }
+
+    val boxColor = if (stationBestCost != null && allStations.isNotEmpty()) {
+        val allCosts = allStations.map { r ->
+            r.options.minByOrNull { o -> o.costPerKm ?: Double.MAX_VALUE }?.let { o ->
+                if (totalCostMode) o.totalCostWithDetour else o.costPerKm
+            }
+        }.filterNotNull().sorted()
+        val greenIdx = (2).coerceAtMost(allCosts.size - 1) // top 3 → verde
+        val yellowIdx = allCosts.size / 2 // mediana → límite ámbar
+        val greenThreshold = allCosts[greenIdx]
+        val yellowThreshold = allCosts[yellowIdx]
+        when {
+            stationBestCost <= greenThreshold -> Color(0xFF4CAF50) // verde
+            stationBestCost <= yellowThreshold -> Color(0xFFFF9800) // ámbar
+            else -> Color(0xFFF44336) // rojo
+        }
+    } else null
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = if (boxColor != null) boxColor.copy(alpha = 0.08f)
+            else MaterialTheme.colorScheme.surface
+        ),
+        border = if (boxColor != null) BorderStroke(2.dp, boxColor) else null
+    ) {
         Column(Modifier.padding(12.dp)) {
             Row(
                 Modifier.fillMaxWidth(),
@@ -1328,7 +1362,6 @@ private fun NearbyStationCard(
             } else {
                 // El criterio principal es siempre el coste por km; el total con
                 // desplazamiento se muestra solo como información adicional.
-                val sortedOptions = row.options.sortedBy { it.costPerKm ?: Double.MAX_VALUE }
                 sortedOptions.forEachIndexed { index, option ->
                     val isMedal = index < 3
                     val medalColor = when (index) {
