@@ -16,9 +16,11 @@ import com.fuelcompare.data.remote.sortedForSuggestions
 import com.fuelcompare.data.remote.toPlaceResult
 import com.fuelcompare.data.remote.toPlaceResults
 import com.fuelcompare.data.repository.RouteStationsResult
+import com.fuelcompare.data.repository.StationWithDistance
 import com.fuelcompare.data.remote.toRouteResult
 import com.fuelcompare.data.repository.FuelRepository
 import com.fuelcompare.data.repository.StationRepository
+import com.fuelcompare.domain.GeoUtils
 import com.fuelcompare.domain.PricingEngine
 import com.fuelcompare.ui.labelEs
 import com.fuelcompare.utils.AppLogger
@@ -68,6 +70,47 @@ internal fun List<RouteStationRow>.sortedForRoute(): List<RouteStationRow> =
         compareBy<RouteStationRow> { it.cheapestCostPerKm.roundedCostPerKm() }
             .thenBy { it.distanceMeters }
     )
+
+/**
+ * Une dos tramos de ruta (origen → parada y parada → destino) en un único
+ * resultado.
+ *
+ * Los metros "desde el origen" deben medirse sobre la polilínea
+ * completa. Si se usan los de cada tramo por separado, las estaciones del
+ * segundo tramo se muestran como si estuvieran a esa distancia de la parada,
+ * no del origen (p. ej. 21 km en vez de 58 km). Por eso se recalculan aquí.
+ * Si una estación aparece en ambos tramos se conserva una sola vez, la que
+ * está más cerca de la ruta.
+ */
+// FC-016: un solo resultado para todas las etapas; los metros "desde el
+// origen" se recalculan sobre la polilínea completa.
+internal fun mergeRouteLegs(
+    first: RouteStationsResult,
+    second: RouteStationsResult
+): RouteStationsResult {
+    val mergedPolyline = first.route.polyline + second.route.polyline.drop(1)
+    val merged = LinkedHashMap<Long, StationWithDistance>()
+    for (stationWithDistance in first.stations + second.stations) {
+        val along = GeoUtils.distanceAlongPolylineMeters(
+            stationWithDistance.station.latitude,
+            stationWithDistance.station.longitude,
+            mergedPolyline
+        ) ?: stationWithDistance.alongRouteMeters
+        val candidate = stationWithDistance.copy(alongRouteMeters = along)
+        val existing = merged[stationWithDistance.station.id]
+        if (existing == null || candidate.distanceMeters < existing.distanceMeters) {
+            merged[stationWithDistance.station.id] = candidate
+        }
+    }
+    return RouteStationsResult(
+        RouteResult(
+            distanceMeters = first.route.distanceMeters + second.route.distanceMeters,
+            durationSeconds = first.route.durationSeconds + second.route.durationSeconds,
+            polyline = mergedPolyline
+        ),
+        merged.values.toList()
+    )
+}
 
 data class RouteUiState(
     val loading: Boolean = false,
@@ -378,15 +421,8 @@ class RouteViewModel @Inject constructor(
                 corridorMeters,
                 false
             )
-            val mergedPolyline = first.route.polyline + second.route.polyline.drop(1)
-            RouteStationsResult(
-                RouteResult(
-                    distanceMeters = first.route.distanceMeters + second.route.distanceMeters,
-                    durationSeconds = first.route.durationSeconds + second.route.durationSeconds,
-                    polyline = mergedPolyline
-                ),
-                (first.stations + second.stations).distinctBy { it.station.id }
-            )
+            // FC-016: recalcula los metros desde el origen sobre la ruta completa.
+            mergeRouteLegs(first, second)
         } else {
             stationRepository.stationsAlongRoute(
                 originLat, originLon,

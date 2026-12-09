@@ -83,30 +83,36 @@ fun RouteScreen(
     // Permiso y obtención de ubicación actual (FC-015)
     var locationPermissionGranted by remember { mutableStateOf(false) }
 
-    val getCurrentLocationAsOrigin = {
+    val getCurrentLocationAsOrigin: (Boolean) -> Unit = { forceUpdate ->
         val fusedClient = LocationServices.getFusedLocationProviderClient(context)
-        fusedClient.lastLocation.addOnSuccessListener { location ->
-            if (location != null) {
+        fun applyLocation(location: android.location.Location) {
+            // No pisar un origen que el usuario haya escrito a mano, salvo que
+            // pulse explícitamente «Mi ubicación».
+            if (forceUpdate || origin.isBlank() || origin == "Mi ubicación") {
                 originLat = location.latitude
                 originLon = location.longitude
                 origin = "Mi ubicación"
-            } else {
-                fusedClient.getCurrentLocation(
-                    Priority.PRIORITY_HIGH_ACCURACY,
-                    null
-                ).addOnSuccessListener { loc ->
-                    if (loc != null) {
-                        originLat = loc.latitude
-                        originLon = loc.longitude
-                        origin = "Mi ubicación"
+            }
+        }
+        // FC-016: lastLocation puede ser una posición de hace horas o días.
+        // Para «origen = ubicación actual» pedimos primero una posición fresca
+        // y solo usamos la última conocida si no hay forma de obtenerla.
+        fusedClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+            .addOnSuccessListener { location ->
+                if (location != null) {
+                    applyLocation(location)
+                } else {
+                    fusedClient.lastLocation.addOnSuccessListener { last ->
+                        if (last != null) applyLocation(last)
                     }
-                }.addOnFailureListener { e ->
-                    AppLogger.warning("RouteScreen", "No se pudo obtener ubicación actual", e)
                 }
             }
-        }.addOnFailureListener { e ->
-            AppLogger.warning("RouteScreen", "Error obteniendo última ubicación", e)
-        }
+            .addOnFailureListener { e ->
+                AppLogger.warning("RouteScreen", "No se pudo obtener ubicación actual", e)
+                fusedClient.lastLocation.addOnSuccessListener { last ->
+                    if (last != null) applyLocation(last)
+                }
+            }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -114,7 +120,7 @@ fun RouteScreen(
     ) { granted ->
         locationPermissionGranted = granted
         if (granted) {
-            getCurrentLocationAsOrigin()
+            getCurrentLocationAsOrigin(true)
         }
     }
 
@@ -125,7 +131,7 @@ fun RouteScreen(
             ) == PackageManager.PERMISSION_GRANTED
         ) {
             locationPermissionGranted = true
-            getCurrentLocationAsOrigin()
+            getCurrentLocationAsOrigin(true)
         } else {
             permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
         }
