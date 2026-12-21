@@ -30,7 +30,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 | **Vehículos** | ✅ | Lista, alta, **edición**, **borrado** y **coche favorito** (estrella). Alta/edición con **Nombre opcional** (si se deja vacío se deriva de Marca + Modelo), Marca/Modelo obligatorios y Año opcional; **Buscar referencia** con resultados que muestran la revisión y su año (p. ej. `Volkswagen Passat B8 2.0 TDI 190 CV (2017)`) y rellenan marca/modelo/año. El favorito se preselecciona al entrar en "Hoy"; el usuario puede cambiar a otro coche o a "Mis coches". Navegación a detalle. |
 | **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L · Y km desde el origen` y consumo estimado. Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). Con paradas, los metros "desde el origen" de cada estación se calculan sobre la ruta completa unida (FC-016). |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
-| **Ajustes** | ⚠️ | Informativa y estática: muestra fuentes, pero no permite editar radio, corredor ni km/mes (FC-002). |
+| **Info** | ✅ | Pantalla "Información y créditos", estática: radio de búsqueda, fuentes de precios, gasolineras, rutas, geocodificación, consumos de referencia y funcionamiento. Antes se llamaba "Ajustes" y no tenía nada editable (FC-023); FC-002 (ajustes reales) exigiría crear una pantalla propia o añadir controles. |
 | **Gasolineras** | ✅ | Integrada en "Hoy": lista cercana, búsqueda, favoritas y mapa. No hay pantalla dedicada (FC-003 pendiente de decidir). |
 | **Descuentos** | ✅ | `DiscountsScreen` + `DiscountsViewModel`: crear, activar/desactivar y borrar descuentos de marca/estación; se aplican al coste. Sin edición inline. |
 
@@ -63,10 +63,12 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 21. **Nombre opcional y edición de vehículo (21/12/2026, FC-019):** el formulario incluye "Nombre (opcional)"; si se deja vacío, el nombre se compone de Marca + Modelo (`derivedVehicleName`/`effectiveVehicleName` en `domain/VehicleName.kt`). Marca y Modelo son obligatorios; la vista previa muestra "Se guardará como «…»". En la lista/selector no se duplica la marca si ya está en el nombre y se muestra el año debajo. **Corregido:** pulsar Editar en la lista no abría el diálogo (solo asignaba `editingVehicle`); ahora `onEdit` carga los campos (incluido el año) y abre el diálogo, y la inicialización ya no se ejecuta al recomponer tras el selector de referencias (antes pisaba marca/modelo/año con los valores antiguos). Los vehículos con nombre derivado editan el nombre como campo vacío para seguir derivándolo; los alias propios se precargan.
 22. **Buscador de referencias útil (21/12/2026, FC-020):** la fuente activa pasa a ser `CompositeConsumptionReferenceSource` (catálogo local IDAE + base embebida, deduplicada por etiqueta+combustible). Antes solo se usaba el catálogo IDAE (12 modelos, sin Volkswagen). Añadidas al embebido las revisiones del Volkswagen Passat. La búsqueda admite palabras en cualquier orden y sin acentos (`matchesReferenceQuery`: "volkswagen passat", "passat 2.0", "c-elysee citroen") y también por año. La fuente EPA sigue sin conectarse (lenta/bloqueante y solo mercado EE.UU.).
 23. **Año de la referencia en el vehículo (21/12/2026, FC-021):** `ConsumptionReference` tiene `year`; las revisiones del Passat se separan por generación/año (B7 2.0 TDI 140 CV 2012; B8 2.0 TDI 150 CV 2016; B8 2.0 TDI 190 CV 2017; etc.). El selector muestra `etiqueta (año) · consumo` y al elegirla se rellena el campo Año del formulario, que se guarda con el vehículo y se muestra al editar y en la lista. Si la referencia no trae año (IDAE), se respeta el año escrito a mano. También aplicado en el buscador de referencias del detalle de vehículo.
+24. **Etiqueta "Ofertas" en la barra inferior (21/12/2026, FC-022):** en `AppNav.kt` la pestaña de descuentos mostraba "Descuentos" partido en dos líneas ("Descuent" / "os") porque no cabe en ~88 dp. Ahora la etiqueta es **"Ofertas"** (el título de la pantalla sigue siendo "Descuentos") y todas las etiquetas del `NavigationBar` llevan `maxLines = 1, softWrap = false`.
+25. **Pantalla "Ajustes" → "Info" (21/12/2026, FC-023):** no había nada que ajustar. La pestaña pasa a **"Info"** con `Icons.Default.Info` y ruta `info`; `SettingsScreen.kt` se sustituye por `InfoScreen.kt`, titulada "Información y créditos", con las fuentes de datos (Geoportal, OSM/Overpass, Valhalla, Photon/CartoCiudad/Nominatim, consumos IDAE + base embebida) y el radio de búsqueda como información.
 
 ### 🎫 Tickets
 
-Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-022**.
+Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-024**.
 
 Al cerrar un ticket:
 1. Se borra de `todo.md`.
@@ -93,6 +95,8 @@ Tickets cerrados:
 | FC-019 | Nombre opcional (derivado de marca+modelo) y edición de vehículo | `VehiclesScreen.kt`, `VehiclesViewModel.kt`, `domain/VehicleName.kt`, `HomeScreen.kt` |
 | FC-020 | Buscador de referencias: catálogo compuesto y Passat | `CompositeConsumptionReferenceSource.kt`, `EmbeddedConsumptionReferenceSource.kt`, `ReferenceSource.kt`, `AppModule.kt` |
 | FC-021 | Año de la referencia guardado y mostrado al editar | `ReferenceSource.kt`, `EmbeddedConsumptionReferenceSource.kt`, `VehiclesScreen.kt`, `VehicleDetailScreen.kt` |
+| FC-022 | Etiqueta "Ofertas" en la barra inferior | `AppNav.kt` |
+| FC-023 | "Ajustes" → "Info" (información y créditos) | `AppNav.kt`, `InfoScreen.kt` |
 
 ---
 
@@ -124,7 +128,7 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
-1. **FC-002 · Ajustes persistentes:** usar `AppSettingsDao` para radio de Hoy, corredor de Ruta y `km/mes`; hacer editable `SettingsScreen`.
+1. **FC-002 · Ajustes persistentes:** usar `AppSettingsDao` para radio de Hoy, corredor de Ruta y `km/mes`; no hay pantalla de Ajustes (la pestaña Info es informativa, FC-023), así que habría que crear una pantalla editable o añadir controles.
 2. **FC-007 · Consumos de referencia:** ampliar el catálogo local IDAE (12 modelos) o conectar Spritmonitor/EPA.
 3. **FC-011 · Ruta: coste del desvío:** añadir el coste de ida y vuelta por estación y la distancia real por carretera (waypoint).
 4. **FC-003 · Pantalla de gasolineras dedicada:** decidir si se descarta (Hoy ya cubre lista, búsqueda, favoritas y mapa) o se recupera.
@@ -140,7 +144,8 @@ app/src/main/java/com/fuelcompare/ui/screens/
   DiscountsScreen.kt           + DiscountsViewModel.kt  (alta/activación/borrado de descuentos)
   VehiclesScreen.kt            + VehiclesViewModel.kt   (alta/edición/borrado vehículos)
   VehicleDetailScreen.kt       + VehicleDetailViewModel.kt (combustibles, repostajes, búsqueda referencia)
-  SettingsScreen.kt            (informativa; FC-002 para hacerla editable)
+  InfoScreen.kt                (informativa y créditos; antes SettingsScreen, FC-023)
+  AppNav.kt                    (barra inferior: Hoy, Vehículos, Ruta, Ofertas, Info)
 app/src/main/java/com/fuelcompare/domain/
   PricingEngine.kt             CostEngine.kt        ConsumptionCalculator.kt
   RecommendationEngine.kt      GeoUtils.kt          (incluye GeoBox y distancia a polilínea)

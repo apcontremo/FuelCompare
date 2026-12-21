@@ -3,9 +3,9 @@ package com.fuelcompare.ui
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Map
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -23,8 +23,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.fuelcompare.ui.screens.DiscountsScreen
 import com.fuelcompare.ui.screens.HomeScreen
+import com.fuelcompare.ui.screens.InfoScreen
 import com.fuelcompare.ui.screens.RouteScreen
-import com.fuelcompare.ui.screens.SettingsScreen
 import com.fuelcompare.ui.screens.VehicleDetailScreen
 import com.fuelcompare.ui.screens.VehiclesScreen
 
@@ -34,8 +34,10 @@ private val destinations = listOf(
     Dest("home", "Hoy", Icons.Default.Home),
     Dest("vehicles", "Vehículos", Icons.Default.DirectionsCar),
     Dest("route", "Ruta", Icons.Default.Map),
-    Dest("discounts", "Descuentos", Icons.Default.LocalOffer),
-    Dest("settings", "Ajustes", Icons.Default.Settings)
+    // FC-022: "Descuentos" no cabe en el ancho de una pestaña y partía en dos líneas.
+    Dest("discounts", "Ofertas", Icons.Default.LocalOffer),
+    // FC-023: la antigua pantalla "Ajustes" era informativa; ahora es "Info".
+    Dest("info", "Info", Icons.Default.Info)
 )
 
 @Composable
@@ -58,7 +60,7 @@ fun AppNav() {
                             }
                         },
                         icon = { Icon(dest.icon, contentDescription = dest.label) },
-                        label = { Text(dest.label) }
+                        label = { Text(dest.label, maxLines = 1, softWrap = false) }
                     )
                 }
             }
@@ -86,7 +88,7 @@ fun AppNav() {
             }
             composable("discounts") { DiscountsScreen(padding) }
             composable("route") { RouteScreen(padding) }
-            composable("settings") { SettingsScreen(padding) }
+            composable("info") { InfoScreen(padding) }
         }
     }
 }

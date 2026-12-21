@@ -13,28 +13,32 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
+/**
+ * FC-023: pantalla informativa (antes "Ajustes"). No hay ajustes editables:
+ * muestra las fuentes de datos y créditos de la app.
+ */
 @Composable
-fun SettingsScreen(padding: PaddingValues) {
+fun InfoScreen(padding: PaddingValues) {
     Column(
         Modifier
             .fillMaxSize()
             .padding(padding)
             .padding(16.dp)
     ) {
-        Text("Ajustes", style = MaterialTheme.typography.headlineSmall)
+        Text("Información y créditos", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(16.dp))
-        SettingRow("Radio de búsqueda", "10 km (por defecto, no se guarda todavía)")
-        SettingRow("Fuente de precios", "Ministerio de Industria (Geoportal)")
-        SettingRow("Gasolineras", "OpenStreetMap / Overpass")
-        SettingRow("Rutas", "Valhalla")
-        SettingRow("Geocodificación", "Photon · CartoCiudad · Nominatim")
-        SettingRow("Consumos de referencia", "Catálogo local IDAE (12 modelos)")
-        SettingRow("Funcionamiento", "Sin backend propio, servicios gratuitos")
+        InfoRow("Radio de búsqueda", "10 km (por defecto, no se guarda todavía)")
+        InfoRow("Fuente de precios", "Ministerio de Industria (Geoportal)")
+        InfoRow("Gasolineras", "OpenStreetMap / Overpass")
+        InfoRow("Rutas", "Valhalla")
+        InfoRow("Geocodificación", "Photon · CartoCiudad · Nominatim")
+        InfoRow("Consumos de referencia", "Catálogo local IDAE + base embebida (Spritmonitor como referencia)")
+        InfoRow("Funcionamiento", "Sin backend propio, servicios gratuitos")
     }
 }
 
 @Composable
-private fun SettingRow(title: String, value: String) {
+private fun InfoRow(title: String, value: String) {
     Column(Modifier.padding(vertical = 8.dp)) {
         Text(title, style = MaterialTheme.typography.titleSmall)
         Text(value, style = MaterialTheme.typography.bodyMedium)
