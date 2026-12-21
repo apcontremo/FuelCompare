@@ -20,7 +20,6 @@ Los tickets no se reutilizan. El siguiente ticket libre es **FC-024**.
 
 | Ticket | Feature | Ámbito | Notas |
 |--------|---------|--------|-------|
-| FC-002 | Ajustes reales con `AppSettingsDao` | UI / datos | Persistir el radio de Hoy (ya hay chips 5/10/20 km), el corredor de Ruta (2/5/10/20 km) y `km/mes` (sin uso). No hay pantalla de Ajustes (la pestaña Info es informativa, FC-023): crear una pantalla editable o añadir controles. |
 | FC-003 | Pantalla de gasolineras dedicada | UI | Decidir si se descarta: Hoy ya integra lista cercana, búsqueda, favoritas y mapa. |
 | FC-007 | Consumos de referencia | datos | Activo `CompositeConsumptionReferenceSource` (catálogo local IDAE de 12 modelos + base embebida de 59 con revisiones del Passat y año). Falta decidir si se amplía el catálogo o se integra Spritmonitor/EPA; `EpaConsumptionReferenceSource` existe pero sigue sin conectar (lenta/bloqueante, solo EE.UU.). |
 | FC-011 | Ruta: coste del desvío | UI / dominio | Parcial: los litros ya incluyen el desvío de ida. Falta mostrar el coste de ida y vuelta y calcular la distancia real por carretera (waypoint OSRM/Valhalla). |

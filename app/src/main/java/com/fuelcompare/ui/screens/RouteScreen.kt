@@ -137,8 +137,7 @@ fun RouteScreen(
         }
     }
 
-    // En ruta interesa desviarse lo mínimo: 2 km por defecto.
-    var corridorMeters by remember { mutableStateOf(2000) }
+    // FC-002: el corredor elegido se guarda en app_settings y se recupera al entrar.
     var selectedVehicleId by remember { mutableStateOf<Long?>(null) }
     var vehicleChosenByUser by remember { mutableStateOf(false) }
 
@@ -363,10 +362,11 @@ fun RouteScreen(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                val corridorMeters = state.corridorMeters
                 listOf(2000, 5000, 10000, 20000).forEach { meters ->
                     FilterChip(
                         selected = corridorMeters == meters,
-                        onClick = { corridorMeters = meters },
+                        onClick = { viewModel.setCorridorMeters(meters) },
                         label = { Text("${meters / 1000} km") }
                     )
                 }
@@ -383,7 +383,7 @@ fun RouteScreen(
                             originLat = originLat!!,
                             originLon = originLon!!,
                             destinationText = destination,
-                            corridorMeters = corridorMeters,
+                            corridorMeters = state.corridorMeters,
                             selectedVehicleId = selectedVehicleId,
                             waypointText = waypoint.takeIf { it.isNotBlank() }
                         )
@@ -391,7 +391,7 @@ fun RouteScreen(
                         viewModel.calculateRouteByText(
                             originText = origin,
                             destinationText = destination,
-                            corridorMeters = corridorMeters,
+                            corridorMeters = state.corridorMeters,
                             selectedVehicleId = selectedVehicleId,
                             waypointText = waypoint.takeIf { it.isNotBlank() }
                         )

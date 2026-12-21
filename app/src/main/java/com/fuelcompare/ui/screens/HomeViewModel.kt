@@ -10,6 +10,7 @@ import com.fuelcompare.data.model.Station
 import com.fuelcompare.data.model.StationPrice
 import com.fuelcompare.data.model.Vehicle
 import com.fuelcompare.data.repository.FuelRepository
+import com.fuelcompare.data.repository.SettingsRepository
 import com.fuelcompare.data.repository.StationRepository
 import com.fuelcompare.domain.BreakEven
 import com.fuelcompare.domain.CostLine
@@ -94,6 +95,8 @@ data class HomeUiState(
     val totalCostMode: Boolean = true,
     /** Litros seleccionados para calcular el coste total con desplazamiento. */
     val selectedLiters: Int = 10,
+    /** FC-002: último radio de búsqueda elegido (persistido en app_settings). */
+    val radiusKm: Int = SettingsRepository.DEFAULT_RADIUS_KM,
     val message: String? = null,
     val error: String? = null
 )
@@ -102,7 +105,8 @@ data class HomeUiState(
 // FC-010: preselección del coche favorito al entrar en Hoy.
 class HomeViewModel @Inject constructor(
     private val fuelRepository: FuelRepository,
-    private val stationRepository: StationRepository
+    private val stationRepository: StationRepository,
+    private val settingsRepository: SettingsRepository
 ) : ViewModel() {
     companion object {
         private const val TAG = "HomeViewModel"
@@ -128,7 +132,15 @@ class HomeViewModel @Inject constructor(
     /** Distancia real por carretera (metros) desde la ubicación del usuario a cada estación. */
     private val realDistances = mutableMapOf<Long, Double>()
 
-    init { refresh() }
+    init {
+        // FC-002: recuperar el último radio de búsqueda guardado.
+        viewModelScope.launch {
+            settingsRepository.observeRadiusKm().collect { km ->
+                _state.value = _state.value.copy(radiusKm = km)
+            }
+        }
+        refresh()
+    }
 
     /**
      * Al entrar en la app se usa el vehículo favorito (si existe). En cuanto el
@@ -177,6 +189,15 @@ class HomeViewModel @Inject constructor(
         _state.value = _state.value.copy(selectedLiters = liters)
         viewModelScope.launch {
             recomputeFromSnapshot()
+        }
+    }
+
+    /** FC-002: cambia el radio de búsqueda y lo recuerda para la próxima vez. */
+    fun setRadiusKm(radiusKm: Int) {
+        if (_state.value.radiusKm == radiusKm) return
+        _state.value = _state.value.copy(radiusKm = radiusKm)
+        viewModelScope.launch {
+            settingsRepository.setRadiusKm(radiusKm)
         }
     }
 
@@ -277,6 +298,7 @@ class HomeViewModel @Inject constructor(
                     vehicleSelection = selection,
                     totalCostMode = _state.value.totalCostMode,
                     selectedLiters = _state.value.selectedLiters,
+                    radiusKm = _state.value.radiusKm,
                     vehicles = snapshot.vehicles,
                     fuels = snapshot.fuels,
                     stationCount = rows.size,
@@ -327,6 +349,7 @@ class HomeViewModel @Inject constructor(
             vehicleSelection = selection,
             totalCostMode = _state.value.totalCostMode,
             selectedLiters = _state.value.selectedLiters,
+            radiusKm = _state.value.radiusKm,
             vehicles = snapshot.vehicles,
             fuels = snapshot.fuels,
             stationCount = rows.size,

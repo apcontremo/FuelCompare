@@ -46,7 +46,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -92,7 +91,7 @@ fun HomeScreen(
     val fusedClient = remember(context) {
         LocationServices.getFusedLocationProviderClient(context)
     }
-    var radiusKm by rememberSaveable { mutableIntStateOf(10) }
+    val radiusKm = state.radiusKm
     var locationError by remember { mutableStateOf<String?>(null) }
     var selectedVehicleId by remember { mutableStateOf<Long?>(null) }
     var showVehiclePicker by remember { mutableStateOf(false) }
@@ -115,14 +114,17 @@ fun HomeScreen(
             != PackageManager.PERMISSION_GRANTED
         ) return
         locationError = null
+        // FC-002: leer el radio del ViewModel para usar el chip recién pulsado aunque
+        // la composición aún no se haya actualizado.
+        val currentRadiusKm = viewModel.state.value.radiusKm
         fusedClient.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
             .addOnSuccessListener { location ->
                 if (location != null) {
-                    viewModel.searchNearby(location.latitude, location.longitude, radiusKm)
+                    viewModel.searchNearby(location.latitude, location.longitude, currentRadiusKm)
                 } else {
                     fusedClient.lastLocation.addOnSuccessListener { last ->
                         if (last != null) {
-                            viewModel.searchNearby(last.latitude, last.longitude, radiusKm)
+                            viewModel.searchNearby(last.latitude, last.longitude, currentRadiusKm)
                         } else {
                             locationError = "No se ha podido obtener tu ubicación. Activa el GPS."
                         }
@@ -358,7 +360,7 @@ fun HomeScreen(
                         selected = radiusKm == km,
                         enabled = !state.loading,
                         onClick = {
-                            radiusKm = km
+                            viewModel.setRadiusKm(km)
                             searchWithPermission()
                         },
                         label = { Text("$km km") }

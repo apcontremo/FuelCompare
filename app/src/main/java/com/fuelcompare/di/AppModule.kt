@@ -22,6 +22,8 @@ import com.fuelcompare.data.repository.FuelRepository
 import com.fuelcompare.data.repository.FuelRepositoryImpl
 import com.fuelcompare.data.repository.StationRepository
 import com.fuelcompare.data.repository.StationRepositoryImpl
+import com.fuelcompare.data.repository.SettingsRepository
+import com.fuelcompare.data.repository.SettingsRepositoryImpl
 import dagger.Binds
 import dagger.Module
 import dagger.Provides
@@ -134,4 +136,9 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindStationRepository(impl: StationRepositoryImpl): StationRepository
+
+    // FC-002: persistencia del radio de Hoy y el corredor de Ruta.
+    @Binds
+    @Singleton
+    abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
 }

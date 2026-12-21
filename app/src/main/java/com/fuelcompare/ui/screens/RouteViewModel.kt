@@ -19,6 +19,7 @@ import com.fuelcompare.data.repository.RouteStationsResult
 import com.fuelcompare.data.repository.StationWithDistance
 import com.fuelcompare.data.remote.toRouteResult
 import com.fuelcompare.data.repository.FuelRepository
+import com.fuelcompare.data.repository.SettingsRepository
 import com.fuelcompare.data.repository.StationRepository
 import com.fuelcompare.domain.GeoUtils
 import com.fuelcompare.domain.PricingEngine
@@ -123,6 +124,8 @@ data class RouteUiState(
     val routeDuration: Double = 0.0,
     val routePolyline: List<Pair<Double, Double>> = emptyList(),
     val stations: List<RouteStationRow> = emptyList(),
+    /** FC-002: último corredor de búsqueda elegido (persistido en app_settings). */
+    val corridorMeters: Int = SettingsRepository.DEFAULT_CORRIDOR_METERS,
     val error: String? = null
 )
 
@@ -132,6 +135,7 @@ data class RouteUiState(
 class RouteViewModel @Inject constructor(
     private val fuelRepository: FuelRepository,
     private val stationRepository: StationRepository,
+    private val settingsRepository: SettingsRepository,
     private val photonApi: PhotonApi,
     private val cartoCiudadApi: CartoCiudadApi,
     private val nominatimApi: NominatimApi
@@ -148,6 +152,21 @@ class RouteViewModel @Inject constructor(
         viewModelScope.launch {
             val vehicles = withContext(Dispatchers.IO) { fuelRepository.allVehicles() }
             _state.value = _state.value.copy(vehicles = vehicles)
+        }
+        // FC-002: recuperar el último corredor de búsqueda guardado.
+        viewModelScope.launch {
+            settingsRepository.observeCorridorMeters().collect { meters ->
+                _state.value = _state.value.copy(corridorMeters = meters)
+            }
+        }
+    }
+
+    /** FC-002: cambia el corredor de búsqueda y lo recuerda para la próxima ruta. */
+    fun setCorridorMeters(meters: Int) {
+        if (_state.value.corridorMeters == meters) return
+        _state.value = _state.value.copy(corridorMeters = meters)
+        viewModelScope.launch {
+            settingsRepository.setCorridorMeters(meters)
         }
     }
 

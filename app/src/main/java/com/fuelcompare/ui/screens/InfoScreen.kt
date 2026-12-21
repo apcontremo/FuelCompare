@@ -27,7 +27,7 @@ fun InfoScreen(padding: PaddingValues) {
     ) {
         Text("Información y créditos", style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(16.dp))
-        InfoRow("Radio de búsqueda", "10 km (por defecto, no se guarda todavía)")
+        InfoRow("Radio de búsqueda", "Se recuerda el último elegido en Hoy (10 km por defecto)")
         InfoRow("Fuente de precios", "Ministerio de Industria (Geoportal)")
         InfoRow("Gasolineras", "OpenStreetMap / Overpass")
         InfoRow("Rutas", "Valhalla")

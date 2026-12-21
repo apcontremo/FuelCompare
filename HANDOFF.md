@@ -26,11 +26,11 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 | Pantalla | Estado | Qué hace |
 |---|---|---|
-| **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (activo por defecto, litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos), radio 5/10/20 km, filtro de favoritas, vista de mapa, buscador por nombre con precios/€/km, filtro de las N más baratas y resaltado de cajas verde/ámbar/rojo según rentabilidad (FC-009). |
+| **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (activo por defecto, litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos), radio 5/10/20 km (se recuerda el último elegido, FC-002), filtro de favoritas, vista de mapa, buscador por nombre con precios/€/km, filtro de las N más baratas y resaltado de cajas verde/ámbar/rojo según rentabilidad (FC-009). |
 | **Vehículos** | ✅ | Lista, alta, **edición**, **borrado** y **coche favorito** (estrella). Alta/edición con **Nombre opcional** (si se deja vacío se deriva de Marca + Modelo), Marca/Modelo obligatorios y Año opcional; **Buscar referencia** con resultados que muestran la revisión y su año (p. ej. `Volkswagen Passat B8 2.0 TDI 190 CV (2017)`) y rellenan marca/modelo/año. El favorito se preselecciona al entrar en "Hoy"; el usuario puede cambiar a otro coche o a "Mis coches". Navegación a detalle. |
-| **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L · Y km desde el origen` y consumo estimado. Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). Con paradas, los metros "desde el origen" de cada estación se calculan sobre la ruta completa unida (FC-016). |
+| **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto; se recuerda el último elegido, FC-002), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L · Y km desde el origen` y consumo estimado. Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). Con paradas, los metros "desde el origen" de cada estación se calculan sobre la ruta completa unida (FC-016). |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
-| **Info** | ✅ | Pantalla "Información y créditos", estática: radio de búsqueda, fuentes de precios, gasolineras, rutas, geocodificación, consumos de referencia y funcionamiento. Antes se llamaba "Ajustes" y no tenía nada editable (FC-023); FC-002 (ajustes reales) exigiría crear una pantalla propia o añadir controles. |
+| **Info** | ✅ | Pantalla "Información y créditos", estática: radio de búsqueda, fuentes de precios, gasolineras, rutas, geocodificación, consumos de referencia y funcionamiento. Antes se llamaba "Ajustes" y no tenía nada editable (FC-023). FC-002 se resolvió sin pantalla de ajustes: radio y corredor se recuerdan automáticamente (`km/mes` sigue sin uso). |
 | **Gasolineras** | ✅ | Integrada en "Hoy": lista cercana, búsqueda, favoritas y mapa. No hay pantalla dedicada (FC-003 pendiente de decidir). |
 | **Descuentos** | ✅ | `DiscountsScreen` + `DiscountsViewModel`: crear, activar/desactivar y borrar descuentos de marca/estación; se aplican al coste. Sin edición inline. |
 
@@ -65,6 +65,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 23. **Año de la referencia en el vehículo (21/12/2026, FC-021):** `ConsumptionReference` tiene `year`; las revisiones del Passat se separan por generación/año (B7 2.0 TDI 140 CV 2012; B8 2.0 TDI 150 CV 2016; B8 2.0 TDI 190 CV 2017; etc.). El selector muestra `etiqueta (año) · consumo` y al elegirla se rellena el campo Año del formulario, que se guarda con el vehículo y se muestra al editar y en la lista. Si la referencia no trae año (IDAE), se respeta el año escrito a mano. También aplicado en el buscador de referencias del detalle de vehículo.
 24. **Etiqueta "Ofertas" en la barra inferior (21/12/2026, FC-022):** en `AppNav.kt` la pestaña de descuentos mostraba "Descuentos" partido en dos líneas ("Descuent" / "os") porque no cabe en ~88 dp. Ahora la etiqueta es **"Ofertas"** (el título de la pantalla sigue siendo "Descuentos") y todas las etiquetas del `NavigationBar` llevan `maxLines = 1, softWrap = false`.
 25. **Pantalla "Ajustes" → "Info" (21/12/2026, FC-023):** no había nada que ajustar. La pestaña pasa a **"Info"** con `Icons.Default.Info` y ruta `info`; `SettingsScreen.kt` se sustituye por `InfoScreen.kt`, titulada "Información y créditos", con las fuentes de datos (Geoportal, OSM/Overpass, Valhalla, Photon/CartoCiudad/Nominatim, consumos IDAE + base embebida) y el radio de búsqueda como información.
+26. **Radio de Hoy y corredor de Ruta persistentes (21/12/2026, FC-002):** sin pantalla de ajustes ni `km/mes`. `SettingsRepository` (`SettingsRepositoryImpl` + `AppSettingsDao`) guarda en `app_settings` el último radio elegido en Hoy (`home_radius_km`: 5/10/20, por defecto 10) y el último corredor de Ruta (`route_corridor_meters`: 2/5/10/20 km, por defecto 2000); valores ausentes/corruptos/fuera de chips caen al valor por defecto y los no permitidos no se escriben. El estado vive en `HomeUiState.radiusKm` y `RouteUiState.corridorMeters`; al pulsar un chip se actualiza, se persiste y se usa en la búsqueda/ruta. Verificado en dispositivo: 20 km en Hoy y 5 km en Ruta sobreviven a cerrar y reabrir la app. La fila de radio de Info ya no dice "no se guarda todavía".
 
 ### 🎫 Tickets
 
@@ -80,6 +81,7 @@ Tickets cerrados:
 
 | Ticket | Feature | Dónde está |
 |---|---|---|
+| FC-002 | Ajustes persistentes: radio de Hoy y corredor de Ruta | `SettingsRepository.kt`, `AppSettingsDao` (`Daos.kt`), `AppModule.kt`, `HomeViewModel.kt`, `HomeScreen.kt`, `RouteViewModel.kt`, `RouteScreen.kt`, `InfoScreen.kt` |
 | FC-004 | Descuentos en UI | `DiscountsScreen.kt`, `DiscountsViewModel.kt`, `AppNav.kt` |
 | FC-005 | Pantalla de Ruta | `RouteScreen.kt`, `RouteViewModel.kt`, `StationRepository.kt` |
 | FC-006 | Home: distancia real del desvío | `StationRepository.kt` (routeDistanceMeters), `HomeViewModel.kt` |
@@ -128,10 +130,9 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
-1. **FC-002 · Ajustes persistentes:** usar `AppSettingsDao` para radio de Hoy, corredor de Ruta y `km/mes`; no hay pantalla de Ajustes (la pestaña Info es informativa, FC-023), así que habría que crear una pantalla editable o añadir controles.
-2. **FC-007 · Consumos de referencia:** ampliar el catálogo local IDAE (12 modelos) o conectar Spritmonitor/EPA.
-3. **FC-011 · Ruta: coste del desvío:** añadir el coste de ida y vuelta por estación y la distancia real por carretera (waypoint).
-4. **FC-003 · Pantalla de gasolineras dedicada:** decidir si se descarta (Hoy ya cubre lista, búsqueda, favoritas y mapa) o se recupera.
+1. **FC-007 · Consumos de referencia:** ampliar el catálogo local IDAE (12 modelos) o conectar Spritmonitor/EPA.
+2. **FC-011 · Ruta: coste del desvío:** añadir el coste de ida y vuelta por estación y la distancia real por carretera (waypoint).
+3. **FC-003 · Pantalla de gasolineras dedicada:** decidir si se descarta (Hoy ya cubre lista, búsqueda, favoritas y mapa) o se recupera.
 
 ---
 
@@ -162,11 +163,13 @@ app/src/main/java/com/fuelcompare/data/remote/
   PhotonApi.kt                 CartoCiudadApi.kt   NominatimApi.kt (geocodificación con respaldo)
 app/src/main/java/com/fuelcompare/data/repository/
   FuelRepository.kt            StationRepository.kt (usa MinistryClient + GeoBox + Valhalla)
-app/src/main/java/com/fuelcompare/di/AppModule.kt   (Hilt; reference source = LocalSpanishCatalogSource)
+  SettingsRepository.kt        (FC-002: radio de Hoy y corredor de Ruta en app_settings)
+app/src/main/java/com/fuelcompare/di/AppModule.kt   (Hilt; SettingsRepository + reference source compuesto)
 app/src/main/assets/coches_idae.json                (catálogo local, 12 modelos)
 app/src/test/java/com/fuelcompare/
   domain/CoreEngineTest.kt     GeoAndParsingTest.kt    BreakEvenTest.kt
   data/remote/PlaceMappingTest.kt (mapeo CartoCiudad/Nominatim)
+  data/repository/SettingsRepositoryTest.kt (FC-002: persistencia de radio y corredor)
   ui/screens/RouteSortingTest.kt  (orden por €/km y cercanía)
   ui/screens/RouteLegsMergeTest.kt (mergeRouteLegs: distancias desde el origen)
   domain/VehicleReferenceTest.kt (nombre derivado/opcional, búsqueda de referencias y revisiones con año)
@@ -194,7 +197,7 @@ README.md                      (resumen rápido)
 11. `FuelType.OTHER`: sin precio en Ministerio; requiere precio manual.
 12. Sin refresco periódico ni WorkManager.
 13. Mapas integrados en Hoy y Ruta con OSMDroid; no hay ubicación en segundo plano.
-14. `AppSettingsDao` existe pero no se usa en ajustes reales.
+14. `AppSettingsDao` se usa solo para recordar el último radio de Hoy y el último corredor de Ruta (FC-002, `SettingsRepository`); `km/mes` sigue sin uso y no hay pantalla de ajustes.
 15. JDK 17 requerida (evitar JDK 27 / temurin-27).
 16. El punto de equilibrio usa la distancia en línea recta que ya calcula `StationRepository.nearby` (no ruta real por carretera); el coste del desvío usa el coste/km del combustible de cada opción.
 17. En Hoy, el coste del desplazamiento usa la distancia real por carretera hasta cada estación (FC-006); el punto de equilibrio sigue usando la distancia en línea recta.
