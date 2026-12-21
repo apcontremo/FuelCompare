@@ -800,22 +800,29 @@ private fun StationMapView(
             mapView.controller.setZoom(12.0)
             mapView.controller.setCenter(GeoPoint(centerLat, centerLon))
 
+            val holder = StationMapHolder(StationInfoWindow(mapView))
+            mapView.tag = holder
             for (row in filteredStations) {
-                addStationMarker(mapView, row, greenThreshold, yellowThreshold, totalCostMode)
+                addStationMarker(mapView, row, greenThreshold, yellowThreshold, totalCostMode, holder.infoWindow)
             }
 
             mapView
         },
         modifier = modifier.clipToBounds(),
         update = { mapView ->
+            val holder = mapView.tag as? StationMapHolder
+                ?: StationMapHolder(StationInfoWindow(mapView)).also { mapView.tag = it }
+            // Cerrar el rótulo abierto antes de reconstruir los overlays para que
+            // no quede un InfoWindow huérfano al cambiar de filtro.
+            holder.infoWindow.close()
             mapView.overlays.clear()
             for (row in filteredStations) {
-                addStationMarker(mapView, row, greenThreshold, yellowThreshold, totalCostMode)
+                addStationMarker(mapView, row, greenThreshold, yellowThreshold, totalCostMode, holder.infoWindow)
             }
             // Encuadrar todas las estaciones cuando cambia el conjunto, esperando
             // a que el mapa tenga tamaño (igual que en la pantalla Ruta).
-            if (mapView.tag != stationIds) {
-                mapView.tag = stationIds
+            if (holder.stationIds != stationIds) {
+                holder.stationIds = stationIds
                 mapView.post { fitStationsOnMap(mapView, filteredStations) }
             }
             mapView.invalidate()
@@ -836,6 +843,25 @@ private fun StationMapView(
         }
     }
 }
+
+/** FC-024: datos que muestra el rótulo compartido de una estación en el mapa de Hoy. */
+private data class StationInfoData(
+    val title: String,
+    val fuelType: String,
+    val vehicle: String,
+    val price: String,
+    val detail: String
+)
+
+/**
+ * FC-024: estado del mapa de Hoy. Todos los marcadores comparten un único
+ * [StationInfoWindow], igual que el InfoWindow por defecto de Ruta: al abrir
+ * el rótulo de otra estación se cierra el anterior en vez de quedar debajo.
+ */
+private class StationMapHolder(
+    val infoWindow: StationInfoWindow,
+    var stationIds: List<Long> = emptyList()
+)
 
 /** Encuadra el mapa para que todas las estaciones visibles quepan con margen. */
 private fun fitStationsOnMap(
@@ -871,7 +897,8 @@ private fun addStationMarker(
     row: HomeStationRow,
     greenThreshold: Double,
     yellowThreshold: Double,
-    totalCostMode: Boolean = false
+    totalCostMode: Boolean = false,
+    sharedInfoWindow: StationInfoWindow
 ) {
     val marker = Marker(mapView)
     marker.position = GeoPoint(row.station.latitude, row.station.longitude)
@@ -903,16 +930,31 @@ private fun addStationMarker(
         row.station.brand ?: "Gasolinera"
     }
 
-    // Usar InfoWindow personalizado con precio en línea propia
-    val infoWindow = StationInfoWindow(mapView)
-    infoWindow.setData(
+    // FC-024: los datos se cargan en el InfoWindow compartido al pulsar el marcador;
+    // así el rótulo anterior se cierra y no queda tapado por el nuevo.
+    marker.relatedObject = StationInfoData(
         title = row.station.name,
         fuelType = bestOption?.fuelTypeLabel ?: "",
         vehicle = bestOption?.vehicleName ?: "",
         price = priceText,
         detail = detailText
     )
-    marker.infoWindow = infoWindow
+    marker.infoWindow = sharedInfoWindow
+    marker.setOnMarkerClickListener { clicked, map ->
+        val data = clicked.relatedObject as? StationInfoData
+        if (data != null) {
+            sharedInfoWindow.setData(
+                title = data.title,
+                fuelType = data.fuelType,
+                vehicle = data.vehicle,
+                price = data.price,
+                detail = data.detail
+            )
+            clicked.showInfoWindow()
+            map.controller.animateTo(clicked.position)
+        }
+        true
+    }
 
     marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
 

@@ -26,7 +26,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 | Pantalla | Estado | Qué hace |
 |---|---|---|
-| **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (activo por defecto, litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos), radio 5/10/20 km (se recuerda el último elegido, FC-002), filtro de favoritas, vista de mapa, buscador por nombre con precios/€/km, filtro de las N más baratas y resaltado de cajas verde/ámbar/rojo según rentabilidad (FC-009). |
+| **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (activo por defecto, litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos), radio 5/10/20 km (se recuerda el último elegido, FC-002), filtro de favoritas, vista de mapa con rótulo único por estación (FC-024), buscador por nombre con precios/€/km, filtro de las N más baratas y resaltado de cajas verde/ámbar/rojo según rentabilidad (FC-009). |
 | **Vehículos** | ✅ | Lista, alta, **edición**, **borrado** y **coche favorito** (estrella). Alta/edición con **Nombre opcional** (si se deja vacío se deriva de Marca + Modelo), Marca/Modelo obligatorios y Año opcional; **Buscar referencia** con resultados que muestran la revisión y su año (p. ej. `Volkswagen Passat B8 2.0 TDI 190 CV (2017)`) y rellenan marca/modelo/año. El favorito se preselecciona al entrar en "Hoy"; el usuario puede cambiar a otro coche o a "Mis coches". Navegación a detalle. |
 | **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto; se recuerda el último elegido, FC-002), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L · Y km desde el origen` y consumo estimado. Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). Con paradas, los metros "desde el origen" de cada estación se calculan sobre la ruta completa unida (FC-016). |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
@@ -66,10 +66,11 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 24. **Etiqueta "Ofertas" en la barra inferior (21/12/2026, FC-022):** en `AppNav.kt` la pestaña de descuentos mostraba "Descuentos" partido en dos líneas ("Descuent" / "os") porque no cabe en ~88 dp. Ahora la etiqueta es **"Ofertas"** (el título de la pantalla sigue siendo "Descuentos") y todas las etiquetas del `NavigationBar` llevan `maxLines = 1, softWrap = false`.
 25. **Pantalla "Ajustes" → "Info" (21/12/2026, FC-023):** no había nada que ajustar. La pestaña pasa a **"Info"** con `Icons.Default.Info` y ruta `info`; `SettingsScreen.kt` se sustituye por `InfoScreen.kt`, titulada "Información y créditos", con las fuentes de datos (Geoportal, OSM/Overpass, Valhalla, Photon/CartoCiudad/Nominatim, consumos IDAE + base embebida) y el radio de búsqueda como información.
 26. **Radio de Hoy y corredor de Ruta persistentes (21/12/2026, FC-002):** sin pantalla de ajustes ni `km/mes`. `SettingsRepository` (`SettingsRepositoryImpl` + `AppSettingsDao`) guarda en `app_settings` el último radio elegido en Hoy (`home_radius_km`: 5/10/20, por defecto 10) y el último corredor de Ruta (`route_corridor_meters`: 2/5/10/20 km, por defecto 2000); valores ausentes/corruptos/fuera de chips caen al valor por defecto y los no permitidos no se escriben. El estado vive en `HomeUiState.radiusKm` y `RouteUiState.corridorMeters`; al pulsar un chip se actualiza, se persiste y se usa en la búsqueda/ruta. Verificado en dispositivo: 20 km en Hoy y 5 km en Ruta sobreviven a cerrar y reabrir la app. La fila de radio de Info ya no dice "no se guarda todavía".
+27. **Mapa de Hoy: un solo rótulo a la vez (21/12/2026, FC-024):** cada marcador creaba su propio `StationInfoWindow`, así que al abrir otra gasolinera el rótulo anterior seguía visible debajo y quedaba tapado por el nuevo. Todos los marcadores comparten ahora un único `StationInfoWindow` (`StationMapHolder`); el rótulo se rellena con los datos del marcador pulsado (`StationInfoData` en `relatedObject`), se cierra el anterior y también se cierra al reconstruir los overlays por cambio de filtro. Se mantiene el formato de rótulo de Hoy; Ruta no cambia.
 
 ### 🎫 Tickets
 
-Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-024**.
+Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-025**.
 
 Al cerrar un ticket:
 1. Se borra de `todo.md`.
@@ -99,6 +100,7 @@ Tickets cerrados:
 | FC-021 | Año de la referencia guardado y mostrado al editar | `ReferenceSource.kt`, `EmbeddedConsumptionReferenceSource.kt`, `VehiclesScreen.kt`, `VehicleDetailScreen.kt` |
 | FC-022 | Etiqueta "Ofertas" en la barra inferior | `AppNav.kt` |
 | FC-023 | "Ajustes" → "Info" (información y créditos) | `AppNav.kt`, `InfoScreen.kt` |
+| FC-024 | Mapa de Hoy: rótulo único compartido entre marcadores | `HomeScreen.kt` (`StationMapView`, `StationInfoWindow`, `StationMapHolder`) |
 
 ---
 
