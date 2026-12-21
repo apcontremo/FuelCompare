@@ -30,6 +30,15 @@ class EmbeddedConsumptionReferenceSource : ConsumptionReferenceSource {
         ConsumptionReference("Volkswagen Golf 1.5 TSI", FuelType.GASOLINE_95, 5.8, 4.9, 6.7, 220, "https://www.spritmonitor.de/"),
         ConsumptionReference("Volkswagen Golf 2.0 TDI", FuelType.DIESEL_A, 4.9, 4.1, 5.7, 190, "https://www.spritmonitor.de/"),
         ConsumptionReference("Volkswagen Polo 1.0 TSI", FuelType.GASOLINE_95, 5.1, 4.3, 5.9, 160, "https://www.spritmonitor.de/"),
+        // FC-020: Passat añadido para que la búsqueda "volkswagen passat" tenga resultados.
+        // FC-021: revisiones separadas por generación/año; el año se guarda al elegirla.
+        ConsumptionReference("Volkswagen Passat B8 1.6 TDI 120 CV", FuelType.DIESEL_A, 4.6, 3.9, 5.4, 120, "https://www.spritmonitor.de/", year = 2016),
+        ConsumptionReference("Volkswagen Passat B7 2.0 TDI 140 CV", FuelType.DIESEL_A, 5.2, 4.4, 6.1, 130, "https://www.spritmonitor.de/", year = 2012),
+        ConsumptionReference("Volkswagen Passat B8 2.0 TDI 150 CV", FuelType.DIESEL_A, 5.1, 4.3, 6.0, 180, "https://www.spritmonitor.de/", year = 2016),
+        ConsumptionReference("Volkswagen Passat B8 2.0 TDI 190 CV", FuelType.DIESEL_A, 5.6, 4.7, 6.5, 70, "https://www.spritmonitor.de/", year = 2017),
+        ConsumptionReference("Volkswagen Passat B8 1.4 TSI 150 CV", FuelType.GASOLINE_95, 6.5, 5.6, 7.4, 90, "https://www.spritmonitor.de/", year = 2016),
+        ConsumptionReference("Volkswagen Passat B8 1.5 TSI 150 CV", FuelType.GASOLINE_95, 6.2, 5.3, 7.1, 60, "https://www.spritmonitor.de/", year = 2020),
+        ConsumptionReference("Volkswagen Passat B8 2.0 TSI 220 CV", FuelType.GASOLINE_95, 7.9, 6.8, 9.0, 40, "https://www.spritmonitor.de/", year = 2017),
         // Toyota
         ConsumptionReference("Toyota Corolla 1.8 Hybrid", FuelType.GASOLINE_95, 4.8, 4.1, 5.5, 140, "https://www.spritmonitor.de/"),
         ConsumptionReference("Toyota Yaris 1.5 Hybrid", FuelType.GASOLINE_95, 4.4, 3.7, 5.1, 130, "https://www.spritmonitor.de/"),
@@ -92,19 +101,11 @@ class EmbeddedConsumptionReferenceSource : ConsumptionReferenceSource {
         ConsumptionReference("Lancia Ypsilon 1.2", FuelType.GASOLINE_95, 5.3, 4.5, 6.1, 15, "https://www.spritmonitor.de/"),
     )
 
+    // FC-020: búsqueda por palabras en cualquier orden ("volkswagen passat").
+    // FC-021: también busca por año ("passat 2016").
     override suspend fun search(query: String): List<ConsumptionReference> {
-        val q = normalize(query)
         return references.filter { ref ->
-            normalize(ref.vehicleLabel).contains(q)
+            ref.matchesReferenceQuery(query)
         }.take(20)
     }
-
-    private fun normalize(text: String): String =
-        text.lowercase()
-            .replace("á", "a").replace("à", "a").replace("ä", "a")
-            .replace("é", "e").replace("è", "e").replace("ë", "e").replace("ê", "e")
-            .replace("í", "i").replace("ì", "i").replace("ï", "i")
-            .replace("ó", "o").replace("ò", "o").replace("ö", "o")
-            .replace("ú", "u").replace("ù", "u").replace("ü", "u")
-            .replace("ñ", "n").replace("ç", "c")
 }

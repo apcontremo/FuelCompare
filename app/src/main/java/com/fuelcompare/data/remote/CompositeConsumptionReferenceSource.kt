@@ -1,26 +1,30 @@
 package com.fuelcompare.data.remote
 
-import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Fuente compuesta de consumos de referencia.
+ * FC-020: fuente compuesta de consumos de referencia (activa en la app).
  *
- * 1. Intenta la API pública de la EPA (EE.UU.) — gratuita, legal, sin clave.
- * 2. Si la EPA no tiene el vehículo (modelos europeos no vendidos en EE.UU.),
- *    hace fallback a la base embebida con modelos populares en España.
+ * Une el catálogo local IDAE (`coches_idae.json`) con la base embebida de
+ * modelos populares en España. Así una búsqueda como "volkswagen passat"
+ * encuentra resultados aunque no esté en el catálogo IDAE.
  *
- * La base embebida es limitada y se mantiene solo como fallback.
- * No se puede mantener una BD completa para todos los usuarios.
+ * Se consultan ambas fuentes y se eliminan duplicados (misma etiqueta y
+ * combustible); el catálogo IDAE tiene prioridad.
+ *
+ * La fuente EPA (`EpaConsumptionReferenceSource`) sigue sin conectarse: sus
+ * peticiones son lentas y bloqueantes y solo cubren el mercado de EE.UU.
  */
 @Singleton
-class CompositeConsumptionReferenceSource @Inject constructor(
-    private val epa: EpaConsumptionReferenceSource,
+class CompositeConsumptionReferenceSource(
+    private val local: LocalSpanishCatalogSource,
     private val embedded: EmbeddedConsumptionReferenceSource
 ) : ConsumptionReferenceSource {
+
     override suspend fun search(query: String): List<ConsumptionReference> {
-        val epaResults = epa.search(query)
-        if (epaResults.isNotEmpty()) return epaResults
-        return embedded.search(query)
+        if (query.isBlank()) return emptyList()
+        return (local.search(query) + embedded.search(query))
+            .distinctBy { it.vehicleLabel.lowercase() to it.fuelType }
+            .take(20)
     }
 }

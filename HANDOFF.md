@@ -1,4 +1,4 @@
-# FuelCompare — HANDOFF (última actualización: 09/12/2026)
+# FuelCompare — HANDOFF (última actualización: 21/12/2026)
 
 > Para el siguiente LLM. Lea este documento antes de tocar código. Tokens limitados:
 > prioriza bases sólidas, compila y prueba antes de seguir.
@@ -27,7 +27,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 | Pantalla | Estado | Qué hace |
 |---|---|---|
 | **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (activo por defecto, litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos), radio 5/10/20 km, filtro de favoritas, vista de mapa, buscador por nombre con precios/€/km, filtro de las N más baratas y resaltado de cajas verde/ámbar/rojo según rentabilidad (FC-009). |
-| **Vehículos** | ✅ | Lista, alta, **edición**, **borrado** y **coche favorito** (estrella). El favorito se preselecciona al entrar en "Hoy"; el usuario puede cambiar a otro coche o a "Mis coches". Navegación a detalle. |
+| **Vehículos** | ✅ | Lista, alta, **edición**, **borrado** y **coche favorito** (estrella). Alta/edición con **Nombre opcional** (si se deja vacío se deriva de Marca + Modelo), Marca/Modelo obligatorios y Año opcional; **Buscar referencia** con resultados que muestran la revisión y su año (p. ej. `Volkswagen Passat B8 2.0 TDI 190 CV (2017)`) y rellenan marca/modelo/año. El favorito se preselecciona al entrar en "Hoy"; el usuario puede cambiar a otro coche o a "Mis coches". Navegación a detalle. |
 | **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L · Y km desde el origen` y consumo estimado. Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). Con paradas, los metros "desde el origen" de cada estación se calculan sobre la ruta completa unida (FC-016). |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
 | **Ajustes** | ⚠️ | Informativa y estática: muestra fuentes, pero no permite editar radio, corredor ni km/mes (FC-002). |
@@ -59,10 +59,14 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 17. **Distancia real del desvío en Hoy (09/12/2026, FC-006):** el coste de desplazamiento ("Incluir desplazamiento") usa ahora la distancia real por carretera desde la ubicación del usuario hasta cada estación, calculada con Valhalla, en lugar de la distancia en línea recta × 2. El ranking sigue siendo por coste/km; el coste del desvío es información adicional.
 18. **Ruta con paradas: distancias desde el origen (09/12/2026, FC-016):** `RouteViewModel.mergeRouteLegs` une los tramos (origen → parada y parada → destino) y recalcula la distancia "desde el origen" de cada estación sobre la polilínea completa; una estación presente en ambos tramos se conserva una sola vez (la más cercana a la ruta). `RouteScreen` pide una ubicación fresca (`getCurrentLocation`) como origen cuando el origen es "Mi ubicación" y solo usa `lastLocation` como respaldo; no sobreescribe un origen escrito a mano.
 19. **Cliente del Geoportal prioriza IPv6 (09/12/2026, FC-017):** el backend IPv4 del Geoportal devolvía 503 mientras que el IPv6 respondía con normalidad. `MinistryClient` usa `Ipv6FirstDns` para intentar IPv6 primero (OkHttp recurre a IPv4 si la red no tiene IPv6). Además, un 5xx/429 se trata como fallo transitorio (reintento) y ya no divide la caja (eso multiplicaba las peticiones y empeoraba la saturación).
+20. **Formulario de vehículo alineado (21/12/2026, FC-018):** en `VehicleEditorDialog` el botón "Buscar referencia" estaba dentro de la fila de Marca/Modelo y las aplastaba. Ahora los campos ocupan el ancho del diálogo, Marca/Modelo comparten fila a partes iguales, "Buscar referencia" es un botón a ancho completo con icono, Año abre teclado numérico y el contenido tiene scroll vertical. El selector de referencias también tiene scroll y muestra hasta 20 resultados.
+21. **Nombre opcional y edición de vehículo (21/12/2026, FC-019):** el formulario incluye "Nombre (opcional)"; si se deja vacío, el nombre se compone de Marca + Modelo (`derivedVehicleName`/`effectiveVehicleName` en `domain/VehicleName.kt`). Marca y Modelo son obligatorios; la vista previa muestra "Se guardará como «…»". En la lista/selector no se duplica la marca si ya está en el nombre y se muestra el año debajo. **Corregido:** pulsar Editar en la lista no abría el diálogo (solo asignaba `editingVehicle`); ahora `onEdit` carga los campos (incluido el año) y abre el diálogo, y la inicialización ya no se ejecuta al recomponer tras el selector de referencias (antes pisaba marca/modelo/año con los valores antiguos). Los vehículos con nombre derivado editan el nombre como campo vacío para seguir derivándolo; los alias propios se precargan.
+22. **Buscador de referencias útil (21/12/2026, FC-020):** la fuente activa pasa a ser `CompositeConsumptionReferenceSource` (catálogo local IDAE + base embebida, deduplicada por etiqueta+combustible). Antes solo se usaba el catálogo IDAE (12 modelos, sin Volkswagen). Añadidas al embebido las revisiones del Volkswagen Passat. La búsqueda admite palabras en cualquier orden y sin acentos (`matchesReferenceQuery`: "volkswagen passat", "passat 2.0", "c-elysee citroen") y también por año. La fuente EPA sigue sin conectarse (lenta/bloqueante y solo mercado EE.UU.).
+23. **Año de la referencia en el vehículo (21/12/2026, FC-021):** `ConsumptionReference` tiene `year`; las revisiones del Passat se separan por generación/año (B7 2.0 TDI 140 CV 2012; B8 2.0 TDI 150 CV 2016; B8 2.0 TDI 190 CV 2017; etc.). El selector muestra `etiqueta (año) · consumo` y al elegirla se rellena el campo Año del formulario, que se guarda con el vehículo y se muestra al editar y en la lista. Si la referencia no trae año (IDAE), se respeta el año escrito a mano. También aplicado en el buscador de referencias del detalle de vehículo.
 
 ### 🎫 Tickets
 
-Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-018**.
+Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-022**.
 
 Al cerrar un ticket:
 1. Se borra de `todo.md`.
@@ -85,6 +89,10 @@ Tickets cerrados:
 | FC-015 | Ruta: origen desde ubicación actual | `RouteScreen.kt`, `RouteViewModel.kt` |
 | FC-016 | Ruta: distancias de estaciones con paradas desde el origen | `RouteViewModel.kt` (`mergeRouteLegs`), `RouteScreen.kt`, `RouteLegsMergeTest.kt` |
 | FC-017 | Cliente del Geoportal prioriza IPv6 | `MinistryClient.kt` (`Ipv6FirstDns`, manejo de 5xx/429) |
+| FC-018 | Formulario de vehículo alineado | `VehiclesScreen.kt` (`VehicleEditorDialog`, `ReferencePicker`) |
+| FC-019 | Nombre opcional (derivado de marca+modelo) y edición de vehículo | `VehiclesScreen.kt`, `VehiclesViewModel.kt`, `domain/VehicleName.kt`, `HomeScreen.kt` |
+| FC-020 | Buscador de referencias: catálogo compuesto y Passat | `CompositeConsumptionReferenceSource.kt`, `EmbeddedConsumptionReferenceSource.kt`, `ReferenceSource.kt`, `AppModule.kt` |
+| FC-021 | Año de la referencia guardado y mostrado al editar | `ReferenceSource.kt`, `EmbeddedConsumptionReferenceSource.kt`, `VehiclesScreen.kt`, `VehicleDetailScreen.kt` |
 
 ---
 
@@ -108,7 +116,7 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 ⚠️ **Dispositivo conectado obligatorio para `adb`:** los comandos de `adb install` y `adb shell am start` requieren que el móvil esté conectado por USB y depuración USB activada. Si el dispositivo no está conectado, emite un warning y no continúes con los comandos de `adb`; solo compila y prueba con `./gradlew :app:testDebugUnitTest`.
 
-**Nota:** El proyecto es un repositorio git en `main`. El árbol de trabajo debe quedar limpio: no se versionan `app/build/` ni `.gradle/`. `.opencode/skills/handoff-workflow/` es local y se deja sin trackear. El último commit publicado es `97c81ab`.
+**Nota:** El proyecto es un repositorio git en `main`. El árbol de trabajo debe quedar limpio: no incluir artefactos en commits nuevos (`app/build/` está versionado por error histórico; no añadir cambios suyos). `.opencode/skills/handoff-workflow/` es local y se deja sin trackear.
 
 ---
 
@@ -143,9 +151,9 @@ app/src/main/java/com/fuelcompare/data/remote/
   MinistryParsing.kt           (DTOs del Geoportal, parser CSV, PRODUCT_FUELS)
   OverpassApi.kt               ValhallaApi.kt        (router activo)
   OsrmApi.kt                   (existe pero sin uso en el flujo actual)
-  ReferenceSource.kt           LocalSpanishCatalogSource.kt (catálogo IDAE, activo)
-  EmbeddedConsumptionReferenceSource.kt / EpaConsumptionReferenceSource.kt /
-  CompositeConsumptionReferenceSource.kt (sin conectar, FC-007)
+  ReferenceSource.kt           CompositeConsumptionReferenceSource.kt (activo: IDAE + embebido)
+  LocalSpanishCatalogSource.kt (catálogo IDAE, activo)   EmbeddedConsumptionReferenceSource.kt (activo; incluye revisiones del Passat con año)
+  EpaConsumptionReferenceSource.kt (sin conectar, FC-007)
   PhotonApi.kt                 CartoCiudadApi.kt   NominatimApi.kt (geocodificación con respaldo)
 app/src/main/java/com/fuelcompare/data/repository/
   FuelRepository.kt            StationRepository.kt (usa MinistryClient + GeoBox + Valhalla)
@@ -156,6 +164,7 @@ app/src/test/java/com/fuelcompare/
   data/remote/PlaceMappingTest.kt (mapeo CartoCiudad/Nominatim)
   ui/screens/RouteSortingTest.kt  (orden por €/km y cercanía)
   ui/screens/RouteLegsMergeTest.kt (mergeRouteLegs: distancias desde el origen)
+  domain/VehicleReferenceTest.kt (nombre derivado/opcional, búsqueda de referencias y revisiones con año)
 prompt.md                      (especificación completa, actualizada)
 HANDOFF.md                     (este archivo)
 todo.md                        (features futuras y pendientes con tickets FC-NNN)
@@ -174,7 +183,7 @@ README.md                      (resumen rápido)
 5. Distancias no se persisten; `RecommendationEngine` recibe `distancesKm`.
 6. Precio manual sobre estación verificada: `savePrice` reemplaza oficial (`isManual = true`).
 7. Favoritas: se pueden marcar y filtrar en Hoy, pero no se priorizan en el ranking.
-8. Consumos de referencia: catálogo local IDAE de 12 modelos; Spritmonitor/EPA no están conectados (FC-007).
+8. Consumos de referencia: fuente activa `CompositeConsumptionReferenceSource` (catálogo local IDAE de 12 modelos + base embebida de 59 modelos, con revisiones del Passat y año). Busca por palabras en cualquier orden y por año. EPA/Spritmonitor siguen sin conectarse (FC-007); el catálogo IDAE no trae año.
 9. Errores de red: mensajes amigables básicos (timeout, sin conexión, IOException).
 10. Fechas repostaje: `dd/MM/yyyy`; inválida → hoy.
 11. `FuelType.OTHER`: sin precio en Ministerio; requiere precio manual.

@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.fuelcompare.data.remote.ConsumptionReference
+import com.fuelcompare.data.remote.displayLabel
 import com.fuelcompare.data.model.ConsumptionSource
 import com.fuelcompare.data.model.Fuel
 import com.fuelcompare.data.model.FuelType
@@ -397,7 +398,7 @@ private fun AddFuelDialog(
                                     }
                                 ) {
                                     Text(
-                                        "${ref.vehicleLabel} · $consumptionText",
+                                        "${ref.displayLabel()} · $consumptionText",
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }

@@ -10,21 +10,27 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,9 +46,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.fuelcompare.data.model.Vehicle
 import com.fuelcompare.data.remote.ConsumptionReference
+import com.fuelcompare.data.remote.displayLabel
+import com.fuelcompare.domain.derivedVehicleName
+import com.fuelcompare.domain.effectiveVehicleName
 
 @Composable
 private fun consumption(l100: Double): String =
@@ -62,7 +72,9 @@ private fun ReferencePicker(
         title = { Text("Seleccionar vehículo de referencia") },
         text = {
             Column(
-                Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
@@ -75,13 +87,13 @@ private fun ReferencePicker(
                         style = MaterialTheme.typography.bodySmall
                     )
                 } else {
-                    results.take(10).forEach { ref ->
+                    results.take(20).forEach { ref ->
                         val consumptionText = ref.averageL100?.let { consumption(it) } ?: "—"
                         TextButton(
                             onClick = { onSelect(ref) }
                         ) {
                             Text(
-                                "${ref.vehicleLabel} · $consumptionText",
+                                "${ref.displayLabel()} · $consumptionText",
                                 style = MaterialTheme.typography.bodySmall
                             )
                         }
@@ -96,6 +108,9 @@ private fun ReferencePicker(
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+// FC-018: el botón "Buscar referencia" ya no comparte fila con Marca/Modelo;
+// así los campos ocupan el ancho del diálogo y no se aplastan.
+// FC-019: "Nombre" es opcional; si se deja vacío, el nombre se deriva de Marca + Modelo.
 @Composable
 private fun VehicleEditorDialog(
     isEditing: Boolean,
@@ -111,51 +126,77 @@ private fun VehicleEditorDialog(
     onConfirm: (String, String, String, Int?) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val query = "$brand $model".trim()
+    val finalName = effectiveVehicleName(name, brand, model)
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (isEditing) "Editar vehículo" else "Añadir vehículo") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { onNameChange(it) },
-                    label = { Text("Nombre*") },
+                    label = { Text("Nombre (opcional)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
                 )
                 Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedTextField(
                         value = brand,
                         onValueChange = { onBrandChange(it) },
-                        label = { Text("Marca") },
+                        label = { Text("Marca*") },
+                        singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = model,
                         onValueChange = { onModelChange(it) },
-                        label = { Text("Modelo") },
+                        label = { Text("Modelo*") },
+                        singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
-                    Button(
-                        onClick = onSearchReference,
-                        enabled = brand.isNotBlank() && model.isNotBlank()
-                    ) {
-                        Text("Buscar referencia")
-                    }
                 }
                 OutlinedTextField(
                     value = year,
                     onValueChange = { input -> onYearChange(input.filter(Char::isDigit).take(4)) },
                     label = { Text("Año") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.fillMaxWidth()
                 )
+                if (finalName.isNotBlank()) {
+                    Text(
+                        "Se guardará como «$finalName»",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                OutlinedButton(
+                    onClick = onSearchReference,
+                    enabled = brand.isNotBlank() && model.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        Icons.Default.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text("Buscar referencia")
+                }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = name.isNotBlank(),
+                enabled = finalName.isNotBlank(),
                 onClick = { onConfirm(name, brand, model, year.toIntOrNull()) }
             ) { Text(if (isEditing) "Guardar" else "Añadir") }
         },
@@ -186,9 +227,10 @@ private fun VehicleRow(
                 Modifier.weight(1f).padding(end = 8.dp)
             ) {
                 Text(vehicle.name, style = MaterialTheme.typography.titleMedium)
+                // FC-019: el nombre ya incluye marca y modelo; evita repetirlos.
                 val subtitle = listOfNotNull(
-                    vehicle.brand.takeIf { it.isNotBlank() },
-                    vehicle.model.takeIf { it.isNotBlank() },
+                    vehicle.brand.takeIf { it.isNotBlank() && !vehicle.name.contains(it, ignoreCase = true) },
+                    vehicle.model.takeIf { it.isNotBlank() && !vehicle.name.contains(it, ignoreCase = true) },
                     vehicle.year?.toString()
                 ).joinToString(" ")
                 if (subtitle.isNotBlank()) {
@@ -274,7 +316,7 @@ fun VehiclesScreen(
     var deleteVehicle by remember { mutableStateOf<Vehicle?>(null) }
     var referenceQuery by remember { mutableStateOf("") }
 
-    // Campos del vehículo al crear/editar
+    // Campos del vehículo al crear/editar (FC-019: nombre opcional; si falta se deriva de marca+modelo)
     var vName by remember { mutableStateOf("") }
     var vBrand by remember { mutableStateOf("") }
     var vModel by remember { mutableStateOf("") }
@@ -298,7 +340,22 @@ fun VehiclesScreen(
                         VehicleRow(
                             vehicle = vehicle,
                             onOpen = { onOpenVehicle(vehicle.id) },
-                            onEdit = { editingVehicle = vehicle },
+                            // Antes solo se asignaba editingVehicle y el diálogo no se abría.
+                            // FC-021: los campos (incluido el año) se cargan aquí, al abrir;
+                            // si se cargaran al recomponer el diálogo, al volver del selector
+                            // de referencias se pisarían marca/modelo/año con los valores viejos.
+                            onEdit = {
+                                val derivedFromFields = derivedVehicleName(vehicle.brand.orEmpty(), vehicle.model.orEmpty())
+                                // Si el nombre guardado era solo marca+modelo, deja el campo vacío para que
+                                // siga derivándose al cambiar marca/modelo; si era un alias, se precarga.
+                                vName = vehicle.name.takeIf { it != derivedFromFields }.orEmpty()
+                                vBrand = vehicle.brand.orEmpty()
+                                vModel = vehicle.model.orEmpty()
+                                vYear = vehicle.year?.toString() ?: ""
+                                vReference = null
+                                editingVehicle = vehicle
+                                showVehicleDialog = true
+                            },
                             onDelete = { deleteVehicle = vehicle },
                             onToggleFavorite = { viewModel.toggleFavoriteVehicle(vehicle) },
                         )
@@ -324,10 +381,11 @@ fun VehiclesScreen(
             results = referenceResults,
             query = referenceQuery,
             onSelect = { ref ->
-                vName = ref.vehicleLabel
                 val spaceIdx = ref.vehicleLabel.indexOf(' ')
-                vBrand = if (spaceIdx > 0) ref.vehicleLabel.substring(0, spaceIdx) else ""
+                vBrand = if (spaceIdx > 0) ref.vehicleLabel.substring(0, spaceIdx) else ref.vehicleLabel
                 vModel = if (spaceIdx >= 0 && spaceIdx < ref.vehicleLabel.lastIndex) ref.vehicleLabel.substring(spaceIdx + 1) else ""
+                // FC-021: guarda el año de la revisión elegida (si la referencia lo conoce).
+                ref.year?.let { vYear = it.toString() }
                 vReference = ref
                 showReferencePicker = false
                 showVehicleDialog = true
@@ -343,20 +401,6 @@ fun VehiclesScreen(
     if (showVehicleDialog) {
         val vehicleToEdit = editingVehicle
         val isEditing = vehicleToEdit != null
-
-        // Inicializar campos si se está editando
-        var init by remember { mutableStateOf(false) }
-        if (!init && vehicleToEdit != null) {
-            vName = vehicleToEdit.name
-            vBrand = vehicleToEdit.brand ?: ""
-            vModel = vehicleToEdit.model ?: ""
-            vYear = vehicleToEdit.year?.toString() ?: ""
-            init = true
-        }
-        // Si se crea nuevo, reiniciar init para permitir rellenar desde referencia
-        if (vehicleToEdit == null) {
-            init = false
-        }
 
         val query = "$vBrand $vModel".trim()
 
@@ -377,22 +421,26 @@ fun VehiclesScreen(
                 viewModel.searchReference(query)
             },
             onConfirm = { name, brand, model, year ->
+                val finalName = effectiveVehicleName(name, brand, model)
                 if (isEditing) {
                     viewModel.updateVehicle(
-                        vehicleToEdit!!.copy(name = name.trim(), brand = brand.trim(), model = model.trim(), year = year)
+                        vehicleToEdit!!.copy(
+                            name = finalName,
+                            brand = brand.trim(),
+                            model = model.trim(),
+                            year = year
+                        )
                     )
                 } else {
                     viewModel.addVehicle(name, brand, model, year, vReference)
                 }
                 showVehicleDialog = false
                 editingVehicle = null
-                init = false
                 vReference = null
             },
             onDismiss = {
                 showVehicleDialog = false
                 editingVehicle = null
-                init = false
                 vReference = null
             }
         )

@@ -951,8 +951,18 @@ private fun VehiclePicker(
                     Icon(Icons.Default.Check, contentDescription = null)
                 }
                 Spacer(Modifier.width(4.dp))
+                // FC-019: el nombre ya suele incluir la marca; muestra marca/año solo si aportan.
+                val vehicleLabel = buildString {
+                    append(vehicle.name)
+                    if (vehicle.brand.isNotBlank() && !vehicle.name.contains(vehicle.brand, ignoreCase = true)) {
+                        append(" · ${vehicle.brand}")
+                    }
+                    vehicle.year?.let { y ->
+                        if (!vehicle.name.contains(y.toString())) append(" · $y")
+                    }
+                }
                 Text(
-                    "${vehicle.name}" + (vehicle.brand?.let { " · $it" } ?: ""),
+                    vehicleLabel,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 if (vehicle.isFavorite) {

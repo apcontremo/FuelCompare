@@ -43,12 +43,12 @@ class LocalSpanishCatalogSource @Inject constructor(
         }
     }
 
+    // FC-020: admite varias palabras en cualquier orden ("volkswagen passat").
     override suspend fun search(query: String): List<ConsumptionReference> {
-        val q = normalize(query)
         return entries
             .filter { entry ->
-                val label = "${entry.marca} ${entry.modelo} ${entry.version}".lowercase()
-                normalize(label).contains(q)
+                val label = "${entry.marca.orEmpty()} ${entry.modelo.orEmpty()} ${entry.version.orEmpty()}"
+                matchesReferenceQuery(label, query)
             }
             .map { entry ->
                 ConsumptionReference(
@@ -76,15 +76,6 @@ class LocalSpanishCatalogSource @Inject constructor(
             else -> FuelType.OTHER
         }
     }
-
-    private fun normalize(text: String): String =
-        text.lowercase()
-            .replace("á", "a").replace("à", "a").replace("ä", "a")
-            .replace("é", "e").replace("è", "e").replace("ë", "e").replace("ê", "e")
-            .replace("í", "i").replace("ì", "i").replace("ï", "i")
-            .replace("ó", "o").replace("ò", "o").replace("ö", "o")
-            .replace("ú", "u").replace("ù", "u").replace("ü", "u")
-            .replace("ñ", "n").replace("ç", "c")
 
     // DTOs para Gson
     data class IdaeCatalog(

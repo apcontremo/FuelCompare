@@ -14,7 +14,7 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-018**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-022**.
 
 ## Pendientes (por prioridad)
 
@@ -22,7 +22,7 @@ Los tickets no se reutilizan. El siguiente ticket libre es **FC-018**.
 |--------|---------|--------|-------|
 | FC-002 | Ajustes reales con `AppSettingsDao` | UI / datos | Persistir el radio de Hoy (ya hay chips 5/10/20 km), el corredor de Ruta (2/5/10/20 km) y `km/mes` (sin uso). Hacer editable `SettingsScreen`. |
 | FC-003 | Pantalla de gasolineras dedicada | UI | Decidir si se descarta: Hoy ya integra lista cercana, búsqueda, favoritas y mapa. |
-| FC-007 | Consumos de referencia | datos | Hoy usa un catálogo local IDAE de 12 modelos (`assets/coches_idae.json`). Decidir entre ampliarlo o integrar Spritmonitor/EPA; `Embedded`, `Epa` y `Composite` existen pero están sin conectar. |
+| FC-007 | Consumos de referencia | datos | Activo `CompositeConsumptionReferenceSource` (catálogo local IDAE de 12 modelos + base embebida de 59 con revisiones del Passat y año). Falta decidir si se amplía el catálogo o se integra Spritmonitor/EPA; `EpaConsumptionReferenceSource` existe pero sigue sin conectar (lenta/bloqueante, solo EE.UU.). |
 | FC-011 | Ruta: coste del desvío | UI / dominio | Parcial: los litros ya incluyen el desvío de ida. Falta mostrar el coste de ida y vuelta y calcular la distancia real por carretera (waypoint OSRM/Valhalla). |
 | FC-013 | Caché de búsquedas cercanas y rutas | datos / rendimiento | Reutilizar el resultado si la ubicación o la ruta es la misma y no ha pasado 1 h ni se ha cruzado la medianoche (00:00), en lugar de repetir consultas al Ministerio/Valhalla. Invalidar al cambiar ubicación/ruta, al pasar la hora o al cambiar el día. |
 

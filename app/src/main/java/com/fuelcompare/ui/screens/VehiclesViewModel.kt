@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fuelcompare.data.model.ConsumptionSource
 import com.fuelcompare.data.remote.ConsumptionReference
+import com.fuelcompare.domain.effectiveVehicleName
 import com.fuelcompare.data.model.Fuel
 import com.fuelcompare.data.model.Vehicle
 import com.fuelcompare.data.repository.FuelRepository
@@ -30,12 +31,16 @@ class VehiclesViewModel @Inject constructor(
     private val _referenceResults = MutableStateFlow<List<ConsumptionReference>>(emptyList())
     val referenceResults: StateFlow<List<ConsumptionReference>> = _referenceResults.asStateFlow()
 
-    /** Crea un vehículo y, si se proporciona una referencia, también su combustible inicial. */
+    /**
+     * Crea un vehículo y, si se proporciona una referencia, también su combustible.
+     * FC-019: si el nombre viene vacío se deriva de marca+modelo.
+     */
     fun addVehicle(name: String, brand: String, model: String, year: Int?, reference: ConsumptionReference? = null) {
-        if (name.isBlank()) return
+        val finalName = effectiveVehicleName(name, brand, model)
+        if (finalName.isBlank()) return
         viewModelScope.launch {
             val vehicleId = repository.addVehicle(
-                Vehicle(name = name.trim(), brand = brand.trim(), model = model.trim(), year = year)
+                Vehicle(name = finalName, brand = brand.trim(), model = model.trim(), year = year)
             )
             if (reference != null) {
                 repository.addFuel(

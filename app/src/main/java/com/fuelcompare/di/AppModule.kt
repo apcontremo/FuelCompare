@@ -12,7 +12,6 @@ import com.fuelcompare.data.local.VehicleDao
 import com.fuelcompare.data.remote.CompositeConsumptionReferenceSource
 import com.fuelcompare.data.remote.ConsumptionReferenceSource
 import com.fuelcompare.data.remote.EmbeddedConsumptionReferenceSource
-import com.fuelcompare.data.remote.EpaConsumptionReferenceSource
 import com.fuelcompare.data.remote.LocalSpanishCatalogSource
 import com.fuelcompare.data.remote.OverpassApi
 import com.fuelcompare.data.remote.CartoCiudadApi
@@ -114,12 +113,15 @@ object AppModule {
         client
     ).create(NominatimApi::class.java)
 
+    // FC-020: catálogo local IDAE + base embebida (incluye Volkswagen Passat).
     @Provides
     @Singleton
     fun provideReferenceSource(
         @ApplicationContext context: Context
-    ): ConsumptionReferenceSource =
-        LocalSpanishCatalogSource(context)
+    ): ConsumptionReferenceSource = CompositeConsumptionReferenceSource(
+        local = LocalSpanishCatalogSource(context),
+        embedded = EmbeddedConsumptionReferenceSource()
+    )
 }
 
 @Module
