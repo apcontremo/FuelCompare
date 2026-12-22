@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.fuelcompare.data.model.Station
+import com.fuelcompare.ui.pricePerLiter
 import com.fuelcompare.utils.AppLogger
 import android.content.Context
 import android.content.pm.PackageManager
@@ -61,6 +62,7 @@ import kotlinx.coroutines.launch
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
+import java.util.Locale
 
 // FC-005: pantalla de ruta origen/destino con gasolineras en el corredor.
 // FC-008: vista de mapa de la ruta y sus estaciones.
@@ -644,21 +646,21 @@ private fun StationRouteCard(
                         Column(horizontalAlignment = Alignment.End) {
                             if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
                                 Text(
-                                    "${format(option.pricePerLiter, 2)} €/L",
+                                    pricePerLiter(option.pricePerLiter),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
                                     )
                                 )
                                 Text(
-                                    "${format(option.effectivePricePerLiter, 2)} €/L",
+                                    pricePerLiter(option.effectivePricePerLiter),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 )
                             } else {
                                 Text(
-                                    "${format(option.pricePerLiter, 2)} €/L",
+                                    pricePerLiter(option.pricePerLiter),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -806,13 +808,13 @@ private fun addStationMarker(
     marker.position = org.osmdroid.util.GeoPoint(row.station.latitude, row.station.longitude)
     val bestOption = row.options.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }
     val priceText = if (bestOption != null) {
-        "${bestOption.fuelTypeLabel} ${format(bestOption.pricePerLiter, 2)} €/L"
+        "${bestOption.fuelTypeLabel} ${pricePerLiter(bestOption.pricePerLiter)}"
     } else {
         row.station.brand ?: "Gasolinera"
     }
     marker.title = "${row.station.name} — $priceText"
     marker.snippet = if (bestOption != null) {
-        "${bestOption.fuelName} · ${format(bestOption.pricePerLiter, 3)} €/L · ${format(bestOption.costPerKm ?: 0.0, 4)} €/km"
+        "${bestOption.fuelName} · ${pricePerLiter(bestOption.pricePerLiter)} · ${format(bestOption.costPerKm ?: 0.0, 4)} €/km"
     } else {
         row.station.brand ?: "Gasolinera"
     }
@@ -848,7 +850,7 @@ private fun fitRouteOnMap(
 }
 
 private fun format(value: Double, decimals: Int): String =
-    String.format("%.${decimals}f", value)
+    String.format(Locale.US, "%.${decimals}f", value)
 
 private fun formatDistance(meters: Double): String {
     if (meters < 1000.0) return "${meters.toInt()} m"

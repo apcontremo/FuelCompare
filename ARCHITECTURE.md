@@ -13,8 +13,9 @@ domain/        Lógica pura y testeable (sin Android)
 data/
   ├─ model/     entidades Room
   ├─ local/     DAOs + FuelDatabase
+  ├─ cache/     SearchCache (FC-013: cajas Ministerio, rutas y distancias en disco, TTL 1 h/medianoche)
   ├─ remote/    Ministerio/Geoportal, Overpass (OSM), Valhalla (rutas), geocodificadores (Photon/CartoCiudad/Nominatim), ReferenceSource (catálogo IDAE local)
-  └─ repository/ FuelRepository, StationRepository
+  └─ repository/ FuelRepository, StationRepository (con SearchCache)
 di/            módulos Hilt
 ```
 
@@ -93,7 +94,7 @@ permite añadir Spritmonitor/EPA más adelante sin tocar dominio ni UI
 - [x] Mapas en Hoy y Ruta (OSMDroid)
 - [x] Catálogo local IDAE (12 modelos) como fuente de referencia
 - [x] Tests JUnit del núcleo (+ GeoBox, parsing decimales, ordenación de ruta)
-- [ ] Pantalla de gasolineras dedicada (FC-003, pendiente de decidir)
+- [x] Gasolineras integradas en "Hoy" como pantalla de gasolineras (FC-003 descartada como pantalla dedicada; el buscador por nombre también consulta estaciones fuera del radio)
 - [ ] Ajustes persistentes (radio, km/mes, corredor) (FC-002)
 - [ ] Integración real de Spritmonitor/EPA o ampliación del catálogo (FC-007)
 - [x] Home: distancia real del desvío con router (FC-006)
@@ -101,6 +102,7 @@ permite añadir Spritmonitor/EPA más adelante sin tocar dominio ni UI
 - [x] Resaltar cajas de gasolineras en Hoy y Ruta (FC-009)
 - [x] Ruta: distancias "desde el origen" en rutas con paradas (FC-016)
 - [x] Cliente del Geoportal prioriza IPv6 (FC-017)
+- [x] Caché de búsquedas cercanas y rutas con TTL 1 h y corte a medianoche (FC-013)
 - [ ] Ubicación en segundo plano / refresco periódico
 
 ## Decisiones pendientes

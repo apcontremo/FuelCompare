@@ -36,11 +36,13 @@
         android:textSize="16sp"
         android:textStyle="bold" />
 
+    <!-- FC-025: solo coste por km, destacado respecto al resto de detalle -->
     <TextView
         android:id="@+id/station_detail"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:textColor="#666666"
-        android:textSize="12sp" />
+        android:textColor="#1976D2"
+        android:textSize="14sp"
+        android:textStyle="bold" />
 
 </LinearLayout>

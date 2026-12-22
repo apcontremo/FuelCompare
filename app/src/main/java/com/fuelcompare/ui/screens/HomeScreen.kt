@@ -70,6 +70,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import com.fuelcompare.ui.labelEs
+import com.fuelcompare.ui.pricePerLiter
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import org.osmdroid.config.Configuration
@@ -460,10 +461,10 @@ fun HomeScreen(
                                         result.options.forEach { option ->
                                             val priceText =
                                                 if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
-                                                    "${format(option.pricePerLiter, 2)} → " +
-                                                        "${format(option.effectivePricePerLiter, 2)} €/L"
+                                                    "${pricePerLiter(option.pricePerLiter)} → " +
+                                                        pricePerLiter(option.effectivePricePerLiter)
                                                 } else {
-                                                    "${format(option.pricePerLiter, 3)} €/L"
+                                                    pricePerLiter(option.pricePerLiter)
                                                 }
                                             val costText = option.costPerKm
                                                 ?.let { " · ${format(it, 4)} €/km" }
@@ -918,14 +919,15 @@ private fun addStationMarker(
     }
 
     val priceText = if (bestOption != null) {
-        "${bestOption.fuelTypeLabel} ${format(bestOption.pricePerLiter, 2)} €/L"
+        "${bestOption.fuelTypeLabel} ${pricePerLiter(bestOption.pricePerLiter)}"
     } else {
         row.station.brand ?: "Gasolinera"
     }
 
     marker.title = row.station.name
+    // FC-025: el precio ya va en la línea destacada; aquí solo el coste por km.
     val detailText = if (bestOption != null) {
-        "${bestOption.fuelName} · ${format(bestOption.pricePerLiter, 3)} €/L · ${format(bestOption.costPerKm ?: 0.0, 4)} €/km${if (bestOption.isBest) " (mejor)" else ""}"
+        "${format(bestOption.costPerKm ?: 0.0, 4)} €/km"
     } else {
         row.station.brand ?: "Gasolinera"
     }
@@ -1239,7 +1241,7 @@ private fun RecommendationCard(
                             )
                             if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
                                 Text(
-                                    "${format(option.pricePerLiter, 2)} €/L",
+                                    pricePerLiter(option.pricePerLiter),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
@@ -1248,7 +1250,7 @@ private fun RecommendationCard(
                                 Text(
                                     buildAnnotatedString {
                                         withStyle(priceSpan) {
-                                            append("${format(option.effectivePricePerLiter, 2)} €/L ")
+                                            append("${pricePerLiter(option.effectivePricePerLiter)} ")
                                         }
                                         withStyle(costSpan) { append(optionCostLabel) }
                                     },
@@ -1258,7 +1260,7 @@ private fun RecommendationCard(
                                 Text(
                                     buildAnnotatedString {
                                         withStyle(priceSpan) {
-                                            append("${format(option.pricePerLiter, 2)} €/L ")
+                                            append("${pricePerLiter(option.pricePerLiter)} ")
                                         }
                                         withStyle(costSpan) { append(optionCostLabel) }
                                     },
@@ -1477,7 +1479,7 @@ private fun NearbyStationCard(
                             }
                             if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
                                 Text(
-                                    "${format(option.pricePerLiter, 2)} €/L",
+                                    pricePerLiter(option.pricePerLiter),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
@@ -1491,7 +1493,7 @@ private fun NearbyStationCard(
                                                 else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         ) {
-                                            append("${format(option.effectivePricePerLiter, 2)} €/L ")
+                                            append("${pricePerLiter(option.effectivePricePerLiter)} ")
                                         }
                                         withStyle(costSpan) { append(costLabel) }
                                     },
@@ -1501,7 +1503,7 @@ private fun NearbyStationCard(
                                 Text(
                                     buildAnnotatedString {
                                         withStyle(SpanStyle(color = lineColor)) {
-                                            append("${format(option.pricePerLiter, 2)} €/L ")
+                                            append("${pricePerLiter(option.pricePerLiter)} ")
                                         }
                                         withStyle(costSpan) { append(costLabel) }
                                     },

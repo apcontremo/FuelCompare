@@ -1,4 +1,4 @@
-# FuelCompare — HANDOFF (última actualización: 21/12/2026)
+# FuelCompare — HANDOFF (última actualización: 22/12/2026)
 
 > Para el siguiente LLM. Lea este documento antes de tocar código. Tokens limitados:
 > prioriza bases sólidas, compila y prueba antes de seguir.
@@ -31,7 +31,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 | **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto; se recuerda el último elegido, FC-002), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L · Y km desde el origen` y consumo estimado. Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). Con paradas, los metros "desde el origen" de cada estación se calculan sobre la ruta completa unida (FC-016). |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
 | **Info** | ✅ | Pantalla "Información y créditos", estática: radio de búsqueda, fuentes de precios, gasolineras, rutas, geocodificación, consumos de referencia y funcionamiento. Antes se llamaba "Ajustes" y no tenía nada editable (FC-023). FC-002 se resolvió sin pantalla de ajustes: radio y corredor se recuerdan automáticamente (`km/mes` sigue sin uso). |
-| **Gasolineras** | ✅ | Integrada en "Hoy": lista cercana, búsqueda, favoritas y mapa. No hay pantalla dedicada (FC-003 pendiente de decidir). |
+| **Gasolineras** | ✅ | Integrada en "Hoy", que actúa como pantalla de gasolineras: lista cercana, búsqueda por nombre, favoritas y mapa. FC-003 descartada: el buscador por nombre consulta la base local y el Ministerio sin limitarse al radio de búsqueda, para consultar precios de una estación concreta. |
 | **Descuentos** | ✅ | `DiscountsScreen` + `DiscountsViewModel`: crear, activar/desactivar y borrar descuentos de marca/estación; se aplican al coste. Sin edición inline. |
 
 ### ✅ Correcciones clave de esta sesión
@@ -67,6 +67,8 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 25. **Pantalla "Ajustes" → "Info" (21/12/2026, FC-023):** no había nada que ajustar. La pestaña pasa a **"Info"** con `Icons.Default.Info` y ruta `info`; `SettingsScreen.kt` se sustituye por `InfoScreen.kt`, titulada "Información y créditos", con las fuentes de datos (Geoportal, OSM/Overpass, Valhalla, Photon/CartoCiudad/Nominatim, consumos IDAE + base embebida) y el radio de búsqueda como información.
 26. **Radio de Hoy y corredor de Ruta persistentes (21/12/2026, FC-002):** sin pantalla de ajustes ni `km/mes`. `SettingsRepository` (`SettingsRepositoryImpl` + `AppSettingsDao`) guarda en `app_settings` el último radio elegido en Hoy (`home_radius_km`: 5/10/20, por defecto 10) y el último corredor de Ruta (`route_corridor_meters`: 2/5/10/20 km, por defecto 2000); valores ausentes/corruptos/fuera de chips caen al valor por defecto y los no permitidos no se escriben. El estado vive en `HomeUiState.radiusKm` y `RouteUiState.corridorMeters`; al pulsar un chip se actualiza, se persiste y se usa en la búsqueda/ruta. Verificado en dispositivo: 20 km en Hoy y 5 km en Ruta sobreviven a cerrar y reabrir la app. La fila de radio de Info ya no dice "no se guarda todavía".
 27. **Mapa de Hoy: un solo rótulo a la vez (21/12/2026, FC-024):** cada marcador creaba su propio `StationInfoWindow`, así que al abrir otra gasolinera el rótulo anterior seguía visible debajo y quedaba tapado por el nuevo. Todos los marcadores comparten ahora un único `StationInfoWindow` (`StationMapHolder`); el rótulo se rellena con los datos del marcador pulsado (`StationInfoData` en `relatedObject`), se cierra el anterior y también se cierra al reconstruir los overlays por cambio de filtro. Se mantiene el formato de rótulo de Hoy; Ruta no cambia.
+28. **FC-003 descartada (22/12/2026):** no habrá pantalla dedicada de gasolineras. "Hoy" es esa pantalla: lista cercana con radio, favoritas, mapa y buscador por nombre. `HomeViewModel.searchStationsByName` busca en todas las estaciones locales y en el Ministerio (`StationRepository.searchByName`) sin aplicar el radio de acción, así que permite consultar precios de una estación concreta fuera del radio. Decisión reflejada en `todo.md` y `ARCHITECTURE.md`; sin cambios de código.
+29. **Caché de búsquedas cercanas y rutas (22/12/2026, FC-013):** `SearchCache` (`data/cache/SearchCache.kt`) guarda en disco (`cacheDir/fc_search_cache/`) las cajas de estaciones del Ministerio, las rutas de Valhalla y las distancias por carretera. Las claves (`CacheKeys`) normalizan coordenadas a 4 decimales (~11 m) e incluyen radio/caja, puntos de ruta y opciones (peajes); `CachePolicy` invalida a la hora o al cruzar la medianoche (00:00 local). `StationRepositoryImpl` reutiliza las entradas frescas en `stationsInBox`, `stationsAlongRoute` y `routeDistanceMeters`, sin cachear fallos; los precios efectivos, descuentos, vehículos y favoritas se siguen calculando desde Room. Verificado en dispositivo: segunda búsqueda tras force-stop cargó 30 gasolineras en ~4 s sin llamadas a Ministerio/Valhalla; segunda ruta en ~3 s sin llamadas; cambiar el corredor a 10 km reutilizó la ruta (0 Valhalla) y pidió solo la nueva caja del Ministerio.
 
 ### 🎫 Tickets
 
@@ -134,7 +136,6 @@ La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se impl
 
 1. **FC-007 · Consumos de referencia:** ampliar el catálogo local IDAE (12 modelos) o conectar Spritmonitor/EPA.
 2. **FC-011 · Ruta: coste del desvío:** añadir el coste de ida y vuelta por estación y la distancia real por carretera (waypoint).
-3. **FC-003 · Pantalla de gasolineras dedicada:** decidir si se descarta (Hoy ya cubre lista, búsqueda, favoritas y mapa) o se recupera.
 
 ---
 
@@ -163,8 +164,10 @@ app/src/main/java/com/fuelcompare/data/remote/
   LocalSpanishCatalogSource.kt (catálogo IDAE, activo)   EmbeddedConsumptionReferenceSource.kt (activo; incluye revisiones del Passat con año)
   EpaConsumptionReferenceSource.kt (sin conectar, FC-007)
   PhotonApi.kt                 CartoCiudadApi.kt   NominatimApi.kt (geocodificación con respaldo)
+app/src/main/java/com/fuelcompare/data/cache/
+  SearchCache.kt               (FC-013: caché en disco de cajas Ministerio, rutas y distancias Valhalla; TTL 1 h y corte a medianoche)
 app/src/main/java/com/fuelcompare/data/repository/
-  FuelRepository.kt            StationRepository.kt (usa MinistryClient + GeoBox + Valhalla)
+  FuelRepository.kt            StationRepository.kt (usa MinistryClient + GeoBox + Valhalla + SearchCache)
   SettingsRepository.kt        (FC-002: radio de Hoy y corredor de Ruta en app_settings)
 app/src/main/java/com/fuelcompare/di/AppModule.kt   (Hilt; SettingsRepository + reference source compuesto)
 app/src/main/assets/coches_idae.json                (catálogo local, 12 modelos)
@@ -172,6 +175,7 @@ app/src/test/java/com/fuelcompare/
   domain/CoreEngineTest.kt     GeoAndParsingTest.kt    BreakEvenTest.kt
   data/remote/PlaceMappingTest.kt (mapeo CartoCiudad/Nominatim)
   data/repository/SettingsRepositoryTest.kt (FC-002: persistencia de radio y corredor)
+  data/cache/CachePolicyTest.kt (FC-013: caducidad 1 h/medianoche e invalidación de claves)
   ui/screens/RouteSortingTest.kt  (orden por €/km y cercanía)
   ui/screens/RouteLegsMergeTest.kt (mergeRouteLegs: distancias desde el origen)
   domain/VehicleReferenceTest.kt (nombre derivado/opcional, búsqueda de referencias y revisiones con año)

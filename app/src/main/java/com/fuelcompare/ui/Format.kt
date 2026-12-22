@@ -31,6 +31,11 @@ fun DiscountScope.labelEs(): String = when (this) {
 fun money(value: Double, decimals: Int = 3): String =
     String.format(Locale.US, "%.${decimals}f", value) + " €"
 
+// FC-025: los precios por litro se muestran con 3 decimales para no redondear
+// 1.299 €/L a 1.30 €/L y evitar confusiones.
+fun pricePerLiter(value: Double): String =
+    String.format(Locale.US, "%.3f €/L", value)
+
 fun liters(value: Double): String = String.format(Locale.US, "%.2f", value) + " L"
 
 fun consumption(value: Double): String = String.format(Locale.US, "%.1f", value) + " L/100 km"

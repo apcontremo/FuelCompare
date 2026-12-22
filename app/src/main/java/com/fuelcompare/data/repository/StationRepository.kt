@@ -1,5 +1,7 @@
 package com.fuelcompare.data.repository
 
+import com.fuelcompare.data.cache.CacheKeys
+import com.fuelcompare.data.cache.SearchCache
 import com.fuelcompare.data.local.StationDao
 import com.fuelcompare.data.local.StationPriceDao
 import com.fuelcompare.data.model.FuelType
@@ -74,7 +76,8 @@ class StationRepositoryImpl @Inject constructor(
     private val ministryClient: MinistryClient,
     private val valhallaApi: ValhallaApi,
     private val stationDao: StationDao,
-    private val stationPriceDao: StationPriceDao
+    private val stationPriceDao: StationPriceDao,
+    private val searchCache: SearchCache
 ) : StationRepository {
 
     override fun observeFavorites(): Flow<List<Station>> = stationDao.observeFavorites()
@@ -86,7 +89,7 @@ class StationRepositoryImpl @Inject constructor(
         longitude: Double,
         radiusMeters: Int
     ): List<StationWithDistance> = withContext(Dispatchers.IO) {
-        val officials = ministryClient.stationsInBox(GeoBox.around(latitude, longitude, radiusMeters))
+        val officials = stationsInBoxCached(GeoBox.around(latitude, longitude, radiusMeters))
             .filter {
                 GeoUtils.distanceMeters(latitude, longitude, it.latitude, it.longitude) <= radiusMeters
             }
@@ -141,7 +144,7 @@ class StationRepositoryImpl @Inject constructor(
         )
 
         val route = try {
-            valhallaApi.route(request).toRouteResult()
+            routeCached(request)
         } catch (e: Exception) {
             return@withContext RouteStationsResult(
                 RouteResult(0.0, 0.0, emptyList()),
@@ -156,7 +159,7 @@ class StationRepositoryImpl @Inject constructor(
         val box = GeoBox.of(polyline, corridorMeters)
             ?: return@withContext RouteStationsResult(route, emptyList())
 
-        val distances = ministryClient.stationsInBox(box)
+        val distances = stationsInBoxCached(box)
             .mapNotNull { official ->
                 val distance = GeoUtils.distanceToPolylineMeters(
                     official.latitude, official.longitude, polyline
@@ -180,12 +183,16 @@ class StationRepositoryImpl @Inject constructor(
     }
 
     // FC-006: distancia real por carretera para el coste de desplazamiento en Home.
+    // FC-013: se reutiliza por origen/destino si sigue fresca (1 h y mismo día).
     override suspend fun routeDistanceMeters(
         fromLat: Double,
         fromLon: Double,
         toLat: Double,
         toLon: Double
     ): Double = withContext(Dispatchers.IO) {
+        val cacheKey = CacheKeys.routeDistance(fromLat, fromLon, toLat, toLon)
+        searchCache.getRouteDistance(cacheKey)?.let { return@withContext it }
+
         val request = com.fuelcompare.data.remote.ValhallaRequest(
             locations = listOf(
                 com.fuelcompare.data.remote.ValhallaLocation(fromLat, fromLon),
@@ -199,7 +206,33 @@ class StationRepositoryImpl @Inject constructor(
         } catch (e: Exception) {
             return@withContext 0.0
         } ?: return@withContext 0.0
-        route.distanceMeters
+        val distance = route.distanceMeters
+        if (distance > 0.0) {
+            searchCache.putRouteDistance(cacheKey, distance)
+        }
+        return@withContext distance
+    }
+
+    /** FC-013: caja del Ministerio cacheada por coordenadas/radio. */
+    private suspend fun stationsInBoxCached(box: GeoBox): List<OfficialStation> {
+        val key = CacheKeys.stationsInBox(box)
+        searchCache.getStationsInBox(key)?.let { return it }
+        val stations = ministryClient.stationsInBox(box)
+        searchCache.putStationsInBox(key, stations)
+        return stations
+    }
+
+    /** FC-013: ruta de Valhalla cacheada por origen, destino y opciones. */
+    private suspend fun routeCached(
+        request: com.fuelcompare.data.remote.ValhallaRequest
+    ): RouteResult? {
+        val key = CacheKeys.route(request)
+        searchCache.getRoute(key)?.let { return it }
+        val route = valhallaApi.route(request).toRouteResult()
+        if (route != null) {
+            searchCache.putRoute(key, route)
+        }
+        return route
     }
 
     override suspend fun setFavorite(stationId: Long, favorite: Boolean) =
