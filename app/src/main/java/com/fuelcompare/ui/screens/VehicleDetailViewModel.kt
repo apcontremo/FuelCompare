@@ -14,7 +14,9 @@ import com.fuelcompare.data.remote.ConsumptionReferenceSource
 import com.fuelcompare.ui.labelEs
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -45,6 +47,14 @@ class VehicleDetailViewModel @Inject constructor(
 
     private val _referenceResults = MutableStateFlow<List<ConsumptionReference>>(emptyList())
     val referenceResults: StateFlow<List<ConsumptionReference>> = _referenceResults.asStateFlow()
+
+    private val _referenceLoading = MutableStateFlow(false)
+    val referenceLoading: StateFlow<Boolean> = _referenceLoading.asStateFlow()
+
+    private val _referenceError = MutableStateFlow<String?>(null)
+    val referenceError: StateFlow<String?> = _referenceError.asStateFlow()
+
+    private var referenceSearchJob: Job? = null
 
     private val vehicleFlow = repository.observeVehicle(vehicleId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
@@ -85,7 +95,10 @@ class VehicleDetailViewModel @Inject constructor(
         type: FuelType,
         referenceConsumption: Double?,
         manualConsumption: Double?,
-        tankCapacity: Double?
+        tankCapacity: Double?,
+        referenceMin: Double? = null,
+        referenceMax: Double? = null,
+        referenceUsers: Int? = null
     ) {
         viewModelScope.launch {
             repository.addFuel(
@@ -100,7 +113,10 @@ class VehicleDetailViewModel @Inject constructor(
                     } else {
                         ConsumptionSource.REFERENCE
                     },
-                    tankCapacityLiters = tankCapacity
+                    tankCapacityLiters = tankCapacity,
+                    referenceMin = referenceMin,
+                    referenceMax = referenceMax,
+                    referenceUsers = referenceUsers
                 )
             )
         }
@@ -150,17 +166,28 @@ class VehicleDetailViewModel @Inject constructor(
         viewModelScope.launch { repository.deleteFuel(fuel) }
     }
 
-    /** Busca consumos de referencia por marca y modelo (p. ej. "Citroën C-Elysée"). */
+    /** Busca consumos de referencia online por marca y modelo (p. ej. "Peugeot 208"). */
     fun searchReference(query: String) {
+        referenceSearchJob?.cancel()
         if (query.isBlank()) {
             _referenceResults.value = emptyList()
+            _referenceError.value = null
+            _referenceLoading.value = false
             return
         }
-        viewModelScope.launch {
+        _referenceLoading.value = true
+        _referenceError.value = null
+        _referenceResults.value = emptyList()
+        referenceSearchJob = viewModelScope.launch {
             try {
                 _referenceResults.value = referenceSource.search(query)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _referenceResults.value = emptyList()
+                _referenceError.value = "No se pudo consultar la base de datos online (IDAE). Comprueba la conexión."
+            } finally {
+                _referenceLoading.value = false
             }
         }
     }

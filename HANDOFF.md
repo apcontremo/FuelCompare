@@ -37,7 +37,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 ### ✅ Correcciones clave de esta sesión
 
 1. **GLP visible en gasolineras:** `MinistryApi.kt` — `@SerializedName` corregido: `"Precio Gases licuados del petróleo"` y `"Precio Gas Natural Comprimido"` (antes eran `"Precio GLP"` y `"Precio GNC"` que nunca coincidían).
-2. **Fuente de referencia:** `ConsumptionReferenceSource` está conectado a `LocalSpanishCatalogSource` (`assets/coches_idae.json`, **12 modelos**). `EmbeddedConsumptionReferenceSource` (~45), `EpaConsumptionReferenceSource` y `CompositeConsumptionReferenceSource` existen pero **no están conectados** (FC-007).
+2. **Fuente de referencia:** `ConsumptionReferenceSource` está conectado a `IdaeOnlineReferenceSource`, que busca online en la base de datos pública WLTP del IDAE (`coches.idae.es`) sin catálogo local de modelos. La referencia elegida (consumo medio/min/máx y combustible) se guarda en Room dentro del vehículo/combustible (FC-007).
 3. **Búsqueda de referencia en detalle vehículo:** `VehicleDetailViewModel.searchReference(query)` + UI en `AddFuelDialog` (botón "Buscar referencia" que rellena consumo automático).
 4. **Editar y borrar vehículos:** `VehiclesViewModel.updateVehicle`/`deleteVehicle` + `VehiclesScreen` con botones Editar/Eliminar por fila y diálogos de confirmación.
 5. **Nueva pantalla "Hoy" con selector de coche:** `HomeViewModel` reescrito con `VehicleSelection` (AllVehicles / Single / AllPrices), `HomeFuelOption`, `HomeStationRow`. Marca el mejor coste/km por estación en verde.
@@ -61,14 +61,15 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 19. **Cliente del Geoportal prioriza IPv6 (09/12/2026, FC-017):** el backend IPv4 del Geoportal devolvía 503 mientras que el IPv6 respondía con normalidad. `MinistryClient` usa `Ipv6FirstDns` para intentar IPv6 primero (OkHttp recurre a IPv4 si la red no tiene IPv6). Además, un 5xx/429 se trata como fallo transitorio (reintento) y ya no divide la caja (eso multiplicaba las peticiones y empeoraba la saturación).
 20. **Formulario de vehículo alineado (21/12/2026, FC-018):** en `VehicleEditorDialog` el botón "Buscar referencia" estaba dentro de la fila de Marca/Modelo y las aplastaba. Ahora los campos ocupan el ancho del diálogo, Marca/Modelo comparten fila a partes iguales, "Buscar referencia" es un botón a ancho completo con icono, Año abre teclado numérico y el contenido tiene scroll vertical. El selector de referencias también tiene scroll y muestra hasta 20 resultados.
 21. **Nombre opcional y edición de vehículo (21/12/2026, FC-019):** el formulario incluye "Nombre (opcional)"; si se deja vacío, el nombre se compone de Marca + Modelo (`derivedVehicleName`/`effectiveVehicleName` en `domain/VehicleName.kt`). Marca y Modelo son obligatorios; la vista previa muestra "Se guardará como «…»". En la lista/selector no se duplica la marca si ya está en el nombre y se muestra el año debajo. **Corregido:** pulsar Editar en la lista no abría el diálogo (solo asignaba `editingVehicle`); ahora `onEdit` carga los campos (incluido el año) y abre el diálogo, y la inicialización ya no se ejecuta al recomponer tras el selector de referencias (antes pisaba marca/modelo/año con los valores antiguos). Los vehículos con nombre derivado editan el nombre como campo vacío para seguir derivándolo; los alias propios se precargan.
-22. **Buscador de referencias útil (21/12/2026, FC-020):** la fuente activa pasa a ser `CompositeConsumptionReferenceSource` (catálogo local IDAE + base embebida, deduplicada por etiqueta+combustible). Antes solo se usaba el catálogo IDAE (12 modelos, sin Volkswagen). Añadidas al embebido las revisiones del Volkswagen Passat. La búsqueda admite palabras en cualquier orden y sin acentos (`matchesReferenceQuery`: "volkswagen passat", "passat 2.0", "c-elysee citroen") y también por año. La fuente EPA sigue sin conectarse (lenta/bloqueante y solo mercado EE.UU.).
+22. **Buscador de referencias útil (21/12/2026, FC-020; sustituido por FC-007):** la fuente activa pasó a ser `CompositeConsumptionReferenceSource` (catálogo local IDAE + base embebida, deduplicada por etiqueta+combustible). Antes solo se usaba el catálogo IDAE (12 modelos, sin Volkswagen). Añadidas al embebido las revisiones del Volkswagen Passat. La búsqueda admite palabras en cualquier orden y sin acentos (`matchesReferenceQuery`: "volkswagen passat", "passat 2.0", "c-elysee citroen") y también por año. La fuente EPA sigue sin conectarse (lenta/bloqueante y solo mercado EE.UU.). **Desde FC-007 ya no hay catálogo local ni base embebida: todo se consulta online en `coches.idae.es`.**
 23. **Año de la referencia en el vehículo (21/12/2026, FC-021):** `ConsumptionReference` tiene `year`; las revisiones del Passat se separan por generación/año (B7 2.0 TDI 140 CV 2012; B8 2.0 TDI 150 CV 2016; B8 2.0 TDI 190 CV 2017; etc.). El selector muestra `etiqueta (año) · consumo` y al elegirla se rellena el campo Año del formulario, que se guarda con el vehículo y se muestra al editar y en la lista. Si la referencia no trae año (IDAE), se respeta el año escrito a mano. También aplicado en el buscador de referencias del detalle de vehículo.
 24. **Etiqueta "Ofertas" en la barra inferior (21/12/2026, FC-022):** en `AppNav.kt` la pestaña de descuentos mostraba "Descuentos" partido en dos líneas ("Descuent" / "os") porque no cabe en ~88 dp. Ahora la etiqueta es **"Ofertas"** (el título de la pantalla sigue siendo "Descuentos") y todas las etiquetas del `NavigationBar` llevan `maxLines = 1, softWrap = false`.
-25. **Pantalla "Ajustes" → "Info" (21/12/2026, FC-023):** no había nada que ajustar. La pestaña pasa a **"Info"** con `Icons.Default.Info` y ruta `info`; `SettingsScreen.kt` se sustituye por `InfoScreen.kt`, titulada "Información y créditos", con las fuentes de datos (Geoportal, OSM/Overpass, Valhalla, Photon/CartoCiudad/Nominatim, consumos IDAE + base embebida) y el radio de búsqueda como información.
+25. **Pantalla "Ajustes" → "Info" (21/12/2026, FC-023):** no había nada que ajustar. La pestaña pasa a **"Info"** con `Icons.Default.Info` y ruta `info`; `SettingsScreen.kt` se sustituye por `InfoScreen.kt`, titulada "Información y créditos", con las fuentes de datos (Geoportal, OSM/Overpass, Valhalla, Photon/CartoCiudad/Nominatim, consumos online del IDAE) y el radio de búsqueda como información.
 26. **Radio de Hoy y corredor de Ruta persistentes (21/12/2026, FC-002):** sin pantalla de ajustes ni `km/mes`. `SettingsRepository` (`SettingsRepositoryImpl` + `AppSettingsDao`) guarda en `app_settings` el último radio elegido en Hoy (`home_radius_km`: 5/10/20, por defecto 10) y el último corredor de Ruta (`route_corridor_meters`: 2/5/10/20 km, por defecto 2000); valores ausentes/corruptos/fuera de chips caen al valor por defecto y los no permitidos no se escriben. El estado vive en `HomeUiState.radiusKm` y `RouteUiState.corridorMeters`; al pulsar un chip se actualiza, se persiste y se usa en la búsqueda/ruta. Verificado en dispositivo: 20 km en Hoy y 5 km en Ruta sobreviven a cerrar y reabrir la app. La fila de radio de Info ya no dice "no se guarda todavía".
 27. **Mapa de Hoy: un solo rótulo a la vez (21/12/2026, FC-024):** cada marcador creaba su propio `StationInfoWindow`, así que al abrir otra gasolinera el rótulo anterior seguía visible debajo y quedaba tapado por el nuevo. Todos los marcadores comparten ahora un único `StationInfoWindow` (`StationMapHolder`); el rótulo se rellena con los datos del marcador pulsado (`StationInfoData` en `relatedObject`), se cierra el anterior y también se cierra al reconstruir los overlays por cambio de filtro. Se mantiene el formato de rótulo de Hoy; Ruta no cambia.
 28. **FC-003 descartada (22/12/2026):** no habrá pantalla dedicada de gasolineras. "Hoy" es esa pantalla: lista cercana con radio, favoritas, mapa y buscador por nombre. `HomeViewModel.searchStationsByName` busca en todas las estaciones locales y en el Ministerio (`StationRepository.searchByName`) sin aplicar el radio de acción, así que permite consultar precios de una estación concreta fuera del radio. Decisión reflejada en `todo.md` y `ARCHITECTURE.md`; sin cambios de código.
 29. **Caché de búsquedas cercanas y rutas (22/12/2026, FC-013):** `SearchCache` (`data/cache/SearchCache.kt`) guarda en disco (`cacheDir/fc_search_cache/`) las cajas de estaciones del Ministerio, las rutas de Valhalla y las distancias por carretera. Las claves (`CacheKeys`) normalizan coordenadas a 4 decimales (~11 m) e incluyen radio/caja, puntos de ruta y opciones (peajes); `CachePolicy` invalida a la hora o al cruzar la medianoche (00:00 local). `StationRepositoryImpl` reutiliza las entradas frescas en `stationsInBox`, `stationsAlongRoute` y `routeDistanceMeters`, sin cachear fallos; los precios efectivos, descuentos, vehículos y favoritas se siguen calculando desde Room. Verificado en dispositivo: segunda búsqueda tras force-stop cargó 30 gasolineras en ~4 s sin llamadas a Ministerio/Valhalla; segunda ruta en ~3 s sin llamadas; cambiar el corredor a 10 km reutilizó la ruta (0 Valhalla) y pidió solo la nueva caja del Ministerio.
+30. **Consumos de referencia online en IDAE (22/12/2026, FC-007):** eliminados `LocalSpanishCatalogSource`, `EmbeddedConsumptionReferenceSource`, `CompositeConsumptionReferenceSource`, `EpaConsumptionReferenceSource` y `assets/coches_idae.json`: la app ya no lleva catálogo local de modelos. `IdaeOnlineReferenceSource` consulta `coches.idae.es` (formulario `base-datos/marca-y-modelo` + `/ajax`: token CSRF/cookies → marcas → modelos → listado WLTP → detalle de motorización y consumo medio), con caché en memoria de sesión/modelos/búsquedas (5 min) y reintento si caduca el CSRF. `IdaeParsing` separa el parseo puro y el emparejamiento de marca/modelo/versión (alias `vw`, `mercedes`, `benz`, `alfa`; tolera acentos y orden libre; "208" incluye también "Nuevo 208"). La UI de Vehículos y Detalle muestra carga, error de conexión y resultados online; al guardar el vehículo/combustible se persisten `referenceConsumption`, `referenceMin`, `referenceMax` y `referenceUsers` en Room (el consumo eléctrico en kWh/100 km no se guarda como L/100 km). Verificado en dispositivo: búsquedas "Peugeot 208" y "Citroen C-Elysee" devuelven resultados WLTP; el Peugeot 208 guarda 4.65 L/100 km (rango 4.2–5.1) en Room y se muestra en detalle; sin red aparece el mensaje de error sin crash. Tests nuevos en `IdaeParsingTest` y `VehicleReferenceTest`.
 
 ### 🎫 Tickets
 
@@ -88,6 +89,7 @@ Tickets cerrados:
 | FC-004 | Descuentos en UI | `DiscountsScreen.kt`, `DiscountsViewModel.kt`, `AppNav.kt` |
 | FC-005 | Pantalla de Ruta | `RouteScreen.kt`, `RouteViewModel.kt`, `StationRepository.kt` |
 | FC-006 | Home: distancia real del desvío | `StationRepository.kt` (routeDistanceMeters), `HomeViewModel.kt` |
+| FC-007 | Consumos de referencia online en IDAE (sin catálogo local) | `IdaeOnlineReferenceSource.kt`, `IdaeParsing.kt`, `ReferenceSource.kt`, `AppModule.kt`, `VehiclesScreen.kt`, `VehiclesViewModel.kt`, `VehicleDetailScreen.kt`, `VehicleDetailViewModel.kt`, `InfoScreen.kt` |
 | FC-008 | Mapas en Hoy y Ruta | `HomeScreen.kt`, `RouteScreen.kt` |
 | FC-009 | Resaltar cajas de gasolineras en Hoy y Ruta | `HomeScreen.kt` (NearbyStationCard), `RouteScreen.kt` (StationRouteCard) |
 | FC-010 | Coche favorito | `VehiclesScreen.kt`, `HomeViewModel.kt`, `FuelDatabase.kt` |
@@ -98,8 +100,8 @@ Tickets cerrados:
 | FC-017 | Cliente del Geoportal prioriza IPv6 | `MinistryClient.kt` (`Ipv6FirstDns`, manejo de 5xx/429) |
 | FC-018 | Formulario de vehículo alineado | `VehiclesScreen.kt` (`VehicleEditorDialog`, `ReferencePicker`) |
 | FC-019 | Nombre opcional (derivado de marca+modelo) y edición de vehículo | `VehiclesScreen.kt`, `VehiclesViewModel.kt`, `domain/VehicleName.kt`, `HomeScreen.kt` |
-| FC-020 | Buscador de referencias: catálogo compuesto y Passat | `CompositeConsumptionReferenceSource.kt`, `EmbeddedConsumptionReferenceSource.kt`, `ReferenceSource.kt`, `AppModule.kt` |
-| FC-021 | Año de la referencia guardado y mostrado al editar | `ReferenceSource.kt`, `EmbeddedConsumptionReferenceSource.kt`, `VehiclesScreen.kt`, `VehicleDetailScreen.kt` |
+| FC-020 | Buscador de referencias: búsqueda por palabras en cualquier orden | `ReferenceSource.kt`, `IdaeOnlineReferenceSource.kt` (sustituido por FC-007) |
+| FC-021 | Año de la referencia mostrado al editar | `ReferenceSource.kt`, `VehiclesScreen.kt`, `VehicleDetailScreen.kt` (sustituido por FC-007 para la fuente IDAE) |
 | FC-022 | Etiqueta "Ofertas" en la barra inferior | `AppNav.kt` |
 | FC-023 | "Ajustes" → "Info" (información y créditos) | `AppNav.kt`, `InfoScreen.kt` |
 | FC-024 | Mapa de Hoy: rótulo único compartido entre marcadores | `HomeScreen.kt` (`StationMapView`, `StationInfoWindow`, `StationMapHolder`) |
@@ -134,8 +136,7 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
-1. **FC-007 · Consumos de referencia:** ampliar el catálogo local IDAE (12 modelos) o conectar Spritmonitor/EPA.
-2. **FC-011 · Ruta: coste del desvío:** añadir el coste de ida y vuelta por estación y la distancia real por carretera (waypoint).
+1. **FC-011 · Ruta: coste del desvío:** añadir el coste de ida y vuelta por estación y la distancia real por carretera (waypoint).
 
 ---
 
@@ -160,25 +161,25 @@ app/src/main/java/com/fuelcompare/data/remote/
   MinistryParsing.kt           (DTOs del Geoportal, parser CSV, PRODUCT_FUELS)
   OverpassApi.kt               ValhallaApi.kt        (router activo)
   OsrmApi.kt                   (existe pero sin uso en el flujo actual)
-  ReferenceSource.kt           CompositeConsumptionReferenceSource.kt (activo: IDAE + embebido)
-  LocalSpanishCatalogSource.kt (catálogo IDAE, activo)   EmbeddedConsumptionReferenceSource.kt (activo; incluye revisiones del Passat con año)
-  EpaConsumptionReferenceSource.kt (sin conectar, FC-007)
+  ReferenceSource.kt           (modelo ConsumptionReference, normalización y búsqueda por tokens)
+  IdaeOnlineReferenceSource.kt (activo: búsqueda online WLTP en coches.idae.es, sesión/CSRF y cachés en memoria)
+  IdaeParsing.kt               (parseo puro de marcas/modelos/listado/detalle IDAE y mapeo de combustible)
   PhotonApi.kt                 CartoCiudadApi.kt   NominatimApi.kt (geocodificación con respaldo)
 app/src/main/java/com/fuelcompare/data/cache/
   SearchCache.kt               (FC-013: caché en disco de cajas Ministerio, rutas y distancias Valhalla; TTL 1 h y corte a medianoche)
 app/src/main/java/com/fuelcompare/data/repository/
   FuelRepository.kt            StationRepository.kt (usa MinistryClient + GeoBox + Valhalla + SearchCache)
   SettingsRepository.kt        (FC-002: radio de Hoy y corredor de Ruta en app_settings)
-app/src/main/java/com/fuelcompare/di/AppModule.kt   (Hilt; SettingsRepository + reference source compuesto)
-app/src/main/assets/coches_idae.json                (catálogo local, 12 modelos)
+app/src/main/java/com/fuelcompare/di/AppModule.kt   (Hilt; SettingsRepository + IdaeOnlineReferenceSource)
 app/src/test/java/com/fuelcompare/
+  data/remote/IdaeParsingTest.kt (FC-007: parseo y emparejamiento IDAE sin red)
   domain/CoreEngineTest.kt     GeoAndParsingTest.kt    BreakEvenTest.kt
   data/remote/PlaceMappingTest.kt (mapeo CartoCiudad/Nominatim)
   data/repository/SettingsRepositoryTest.kt (FC-002: persistencia de radio y corredor)
   data/cache/CachePolicyTest.kt (FC-013: caducidad 1 h/medianoche e invalidación de claves)
   ui/screens/RouteSortingTest.kt  (orden por €/km y cercanía)
   ui/screens/RouteLegsMergeTest.kt (mergeRouteLegs: distancias desde el origen)
-  domain/VehicleReferenceTest.kt (nombre derivado/opcional, búsqueda de referencias y revisiones con año)
+  domain/VehicleReferenceTest.kt (nombre derivado/opcional y búsqueda de referencias por tokens/año)
 prompt.md                      (especificación completa, actualizada)
 HANDOFF.md                     (este archivo)
 todo.md                        (features futuras y pendientes con tickets FC-NNN)
@@ -197,7 +198,7 @@ README.md                      (resumen rápido)
 5. Distancias no se persisten; `RecommendationEngine` recibe `distancesKm`.
 6. Precio manual sobre estación verificada: `savePrice` reemplaza oficial (`isManual = true`).
 7. Favoritas: se pueden marcar y filtrar en Hoy, pero no se priorizan en el ranking.
-8. Consumos de referencia: fuente activa `CompositeConsumptionReferenceSource` (catálogo local IDAE de 12 modelos + base embebida de 59 modelos, con revisiones del Passat y año). Busca por palabras en cualquier orden y por año. EPA/Spritmonitor siguen sin conectarse (FC-007); el catálogo IDAE no trae año.
+8. Consumos de referencia: fuente activa `IdaeOnlineReferenceSource` (búsqueda online WLTP en `coches.idae.es`; sin catálogo local de modelos). Requiere conexión y marca+modelo en la consulta; la referencia elegida se guarda en Room dentro del combustible del vehículo. Caché en memoria de 5 min para búsquedas y de sesión/modelos; errores de red muestran mensaje y no cachean fallos.
 9. Errores de red: mensajes amigables básicos (timeout, sin conexión, IOException).
 10. Fechas repostaje: `dd/MM/yyyy`; inválida → hoy.
 11. `FuelType.OTHER`: sin precio en Ministerio; requiere precio manual.

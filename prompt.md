@@ -10,7 +10,7 @@ El siguiente LLM debe leerlo antes de tocar código. Tokens limitados: prioriza 
 Desarrollar una aplicación móvil que ayude al usuario a decidir **qué vehículo y qué combustible le resulta más económico** utilizar en cada momento, basándose en:
 
 - Precios reales de carburantes (Ministerio de Industria).
-- Consumo real de cada vehículo (referencia Spritmonitor, manual, calculado desde repostajes).
+- Consumo real de cada vehículo (referencia online IDAE WLTP, manual, calculado desde repostajes).
 - Descuentos aplicables en cada marca de gasolinera.
 - Ubicación actual del usuario.
 - Gasolineras cercanas.
@@ -58,15 +58,15 @@ Para cada vehículo almacenar:
 - Motor (opcional)
 - Observaciones (opcional)
 
-### Búsqueda por texto libre y referencia Spritmonitor
+### Búsqueda por texto libre y referencia online IDAE
 
-La aplicación debe permitir buscar vehículos mediante texto libre (ej. "Citroen C Elysee 2018").
+La aplicación debe permitir buscar vehículos mediante texto libre (ej. "Peugeot 208", "Citroen C-Elysee").
 
 **Flujo esperado por el usuario:**
-1. El usuario introduce marca, modelo y año.
-2. La aplicación consulta la base de referencia (Spritmonitor o datos embebidos) y devuelve resultados que coincidan.
+1. El usuario introduce marca y modelo (y opcionalmente año).
+2. La aplicación consulta la base de datos pública online del IDAE (`coches.idae.es`, ciclo WLTP) y devuelve resultados que coincidan. No hay catálogo local de modelos.
 3. El usuario elige el vehículo correcto de entre los resultados.
-4. La aplicación guarda el vehículo como "coche propio".
+4. La aplicación guarda el vehículo como "coche propio" y persiste localmente la referencia elegida (consumo medio, rango, combustible).
 5. Para cada combustible encontrado, se ofrece el consumo de referencia como valor inicial (editable).
 
 ### Edición y borrado de vehículos
@@ -84,7 +84,7 @@ Cada vehículo puede tener uno o varios combustibles.
 Para cada combustible almacenar:
 
 - Tipo de combustible (enum FuelType: GASOLINE_95, GASOLINE_98, DIESEL_A, DIESEL_B, GLP, GNC, HYDROGEN, ELECTRIC, OTHER) — este es el nombre del combustible, no hace falta campo de nombre separado
-- Consumo de referencia (Spritmonitor o datos embebidos)
+- Consumo de referencia (búsqueda online en IDAE; se guarda localmente la referencia elegida)
 - Consumo manual (fijado por el usuario)
 - Consumo calculado a partir de repostajes
 - Consumo activo (fuente seleccionada: REFERENCE / MANUAL / CALCULATED)
@@ -118,23 +118,26 @@ Casos típicos: vehículos convertidos a GLP, vehículos convertidos a GNC, seri
 
 ---
 
-## 5. DATOS DE REFERENCIA (SPRITMONITOR / EMBEBIDOS)
+## 5. DATOS DE REFERENCIA (IDAE ONLINE)
 
-La aplicación debe consultar una fuente de consumos de referencia para obtener:
+La aplicación consulta online la base de datos pública WLTP del IDAE (`coches.idae.es`) para obtener:
 
 - Consumo medio (L/100 km)
 - Rango de consumos (mínimo/máximo)
-- Número de usuarios
-- Información disponible sobre combustible
+- Combustible/motorización
+- Número de usuarios (no disponible en IDAE; queda vacío)
+
+No hay catálogo local de modelos: solo se guarda en Room la referencia elegida para los vehículos que el usuario decide guardar.
 
 **IMPORTANTE:** Los datos obtenidos son únicamente una **referencia inicial**. Nunca deben considerarse obligatorios ni definitivos. Siempre editables y restaurables.
 
 ### Implementación actual
 
 - `ConsumptionReferenceSource` es la interfaz de abstracción.
-- `EmbeddedConsumptionReferenceSource` contiene ~45 modelos populares españoles con consumos medios aproximados (funciona sin backend).
+- `IdaeOnlineReferenceSource` consulta online la base de datos pública WLTP del IDAE (`coches.idae.es`); no hay catálogo local de modelos.
 - `NoopReferenceSource` existe como fallback vacío.
-- Se puede conectar una fuente real (API key, scraping controlado o CSV) implementando `ConsumptionReferenceSource` y cambiando el binding en `di/AppModule.kt` sin tocar dominio ni UI.
+- La referencia elegida se guarda en Room dentro del combustible del vehículo (`referenceConsumption`, `referenceMin`, `referenceMax`, `referenceUsers`).
+- Se puede conectar otra fuente implementando `ConsumptionReferenceSource` y cambiando el binding en `di/AppModule.kt` sin tocar dominio ni UI.
 
 ---
 
@@ -159,7 +162,7 @@ A partir de esos datos debe calcular:
 El usuario podrá elegir qué consumo utilizar:
 
 - Manual
-- Referencia (Spritmonitor/embebido)
+- Referencia (IDAE online)
 - Calculado automáticamente
 
 ---
@@ -404,7 +407,7 @@ Preparar la arquitectura para permitir en el futuro calcular si una gasolinera m
 - Radio de búsqueda (5/10/20 km).
 - Kilómetros mensuales estimados.
 - Corredor de ruta (metros).
-- Estado de integraciones (Ministerio, Overpass, OSRM, Spritmonitor).
+- Estado de integraciones (Ministerio, Overpass, OSRM, IDAE).
 - Información del proyecto.
 
 ---
@@ -414,7 +417,7 @@ Preparar la arquitectura para permitir en el futuro calcular si una gasolinera m
 - API oficial del Ministerio de Industria para precios.
 - OpenStreetMap (Overpass) para localización de gasolineras.
 - OSRM para cálculo de rutas.
-- Spritmonitor (o datos embebidos) para consumos de referencia.
+- Base de datos pública online del IDAE (`coches.idae.es`) para consumos de referencia WLTP; sin catálogo local de modelos.
 - Posibilidad de funcionamiento sin backend propio.
 - Todo el proyecto debe poder funcionar utilizando exclusivamente servicios gratuitos.
 - UI en español.
@@ -461,7 +464,7 @@ Preparar la arquitectura para permitir en el futuro calcular si una gasolinera m
 1. **Ajustes reales** con `AppSettingsDao`: radio, km/mes, corredor.
 2. **Ruta:** pantalla origen/destino usando `StationRepository.stationsAlongRoute` + selector de corredor y coste/km.
 3. **Home:** incorporar `Detour` (OSRM con waypoint) al ranking.
-4. **Spritmonitor real:** implementar `ConsumptionReferenceSource` (CSV/API/scraping controlado) y botón "buscar vehículo" en alta de vehículo.
+4. **Consumos de referencia:** integrada la búsqueda online IDAE (FC-007); mantener `ConsumptionReferenceSource` para añadir futuras fuentes si hiciera falta.
 5. **Mapas:** OSMDroid ya está como dependencia; valorar visualización en mapa.
 
 ---
@@ -511,8 +514,9 @@ app/src/main/java/com/fuelcompare/
     remote/MinistryClient.kt     descarga streaming + caché disco (nuevo)
     remote/OverpassApi.kt        OSM amenity=fuel
     remote/OsrmApi.kt            rutas
-    remote/ReferenceSource.kt    interfaz consumo referencia
-    remote/EmbeddedConsumptionReferenceSource.kt (datos embebidos ~45 modelos)
+    remote/ReferenceSource.kt    interfaz consumo referencia y emparejamiento por tokens
+    remote/IdaeOnlineReferenceSource.kt  búsqueda online WLTP en coches.idae.es
+    remote/IdaeParsing.kt        parseo puro IDAE (marcas, modelos, listado, detalle)
     repository/FuelRepository.kt
     repository/StationRepository.kt
   di/AppModule.kt                Hilt + repos + reference source
@@ -536,7 +540,7 @@ README.md                        resumen rápido
 5. Distancias no se persisten; `RecommendationEngine` recibe `distancesKm`.
 6. Precio manual sobre estación verificada: `savePrice` reemplaza el oficial (`isManual = true`).
 7. Favoritas no se filtran ni priorizan todavía en la lista.
-8. Spritmonitor: no hay API pública; fuente embebida como base funcional.
+8. Consumos IDAE online: requieren conexión y marca+modelo; no hay catálogo local. Solo se guarda la referencia elegida en Room; el consumo eléctrico (kWh/100 km) no se mezcla con L/100 km.
 9. Sin manejo de errores de red fino (ya hay mensajes amigables básicos).
 10. Fechas de repostaje por texto `dd/MM/yyyy`; si es inválida usa hoy.
 11. `FuelType.OTHER` no tiene precio en el Ministerio: requiere precio manual.

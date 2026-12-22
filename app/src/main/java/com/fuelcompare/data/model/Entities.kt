@@ -46,7 +46,7 @@ data class Fuel(
     val vehicleId: Long,
     val name: String,
     val type: FuelType = FuelType.OTHER,
-    /** Consumo obtenido de Spritmonitor u otra fuente de referencia (L/100 km). */
+    /** Consumo obtenido de la fuente de referencia online (IDAE WLTP) u otra (L/100 km). */
     val referenceConsumption: Double? = null,
     /** Consumo fijado manualmente por el usuario (L/100 km). */
     val manualConsumption: Double? = null,

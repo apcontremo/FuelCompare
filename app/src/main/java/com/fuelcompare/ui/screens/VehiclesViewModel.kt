@@ -12,6 +12,8 @@ import com.fuelcompare.data.remote.ConsumptionReferenceSource
 import com.fuelcompare.ui.labelEs
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,6 +32,14 @@ class VehiclesViewModel @Inject constructor(
 
     private val _referenceResults = MutableStateFlow<List<ConsumptionReference>>(emptyList())
     val referenceResults: StateFlow<List<ConsumptionReference>> = _referenceResults.asStateFlow()
+
+    private val _referenceLoading = MutableStateFlow(false)
+    val referenceLoading: StateFlow<Boolean> = _referenceLoading.asStateFlow()
+
+    private val _referenceError = MutableStateFlow<String?>(null)
+    val referenceError: StateFlow<String?> = _referenceError.asStateFlow()
+
+    private var referenceSearchJob: Job? = null
 
     /**
      * Crea un vehículo y, si se proporciona una referencia, también su combustible.
@@ -75,17 +85,28 @@ class VehiclesViewModel @Inject constructor(
         }
     }
 
-    /** Busca vehículos de referencia por marca/modelo/año. */
+    /** Busca vehículos de referencia online por marca/modelo/año. */
     fun searchReference(query: String) {
+        referenceSearchJob?.cancel()
         if (query.isBlank()) {
             _referenceResults.value = emptyList()
+            _referenceError.value = null
+            _referenceLoading.value = false
             return
         }
-        viewModelScope.launch {
+        _referenceLoading.value = true
+        _referenceError.value = null
+        _referenceResults.value = emptyList()
+        referenceSearchJob = viewModelScope.launch {
             try {
                 _referenceResults.value = referenceSource.search(query)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _referenceResults.value = emptyList()
+                _referenceError.value = "No se pudo consultar la base de datos online (IDAE). Comprueba la conexión."
+            } finally {
+                _referenceLoading.value = false
             }
         }
     }

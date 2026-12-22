@@ -67,6 +67,8 @@ fun VehicleDetailScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val referenceResults by viewModel.referenceResults.collectAsState()
+    val referenceLoading by viewModel.referenceLoading.collectAsState()
+    val referenceError by viewModel.referenceError.collectAsState()
     var showAddFuel by remember { mutableStateOf(false) }
     var refuelForFuel by remember { mutableStateOf<Fuel?>(null) }
     var manualForFuel by remember { mutableStateOf<Fuel?>(null) }
@@ -136,12 +138,23 @@ fun VehicleDetailScreen(
     if (showAddFuel) {
         AddFuelDialog(
             onDismiss = { showAddFuel = false },
-            onConfirm = { type, reference, manual, tank ->
-                viewModel.addFuel("", type, reference, manual, tank)
+            onConfirm = { type, reference, manual, tank, selectedReference ->
+                viewModel.addFuel(
+                    "",
+                    type,
+                    reference,
+                    manual,
+                    tank,
+                    referenceMin = selectedReference?.minL100,
+                    referenceMax = selectedReference?.maxL100,
+                    referenceUsers = selectedReference?.users
+                )
                 showAddFuel = false
             },
             vehicle = state.vehicle,
             referenceResults = referenceResults,
+            referenceLoading = referenceLoading,
+            referenceError = referenceError,
             onSearchReference = { query ->
                 viewModel.searchReference(query)
             }
@@ -306,13 +319,16 @@ private fun FuelCard(
 @Composable
 private fun AddFuelDialog(
     onDismiss: () -> Unit,
-    onConfirm: (FuelType, Double?, Double?, Double?) -> Unit,
+    onConfirm: (FuelType, Double?, Double?, Double?, ConsumptionReference?) -> Unit,
     vehicle: com.fuelcompare.data.model.Vehicle?,
     referenceResults: List<ConsumptionReference>,
+    referenceLoading: Boolean,
+    referenceError: String?,
     onSearchReference: (String) -> Unit
 ) {
     var type by remember { mutableStateOf(FuelType.GASOLINE_95) }
     var reference by remember { mutableStateOf("") }
+    var selectedReference by remember { mutableStateOf<ConsumptionReference?>(null) }
     var manual by remember { mutableStateOf("") }
     var tank by remember { mutableStateOf("") }
     var searchQuery by remember { mutableStateOf("") }
@@ -348,7 +364,10 @@ private fun AddFuelDialog(
                 ) {
                     OutlinedTextField(
                         value = reference,
-                        onValueChange = { reference = it },
+                        onValueChange = {
+                            reference = it
+                            selectedReference = null
+                        },
                         label = { Text("Consumo referencia L/100 km") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
@@ -379,34 +398,44 @@ private fun AddFuelDialog(
                     Text("Buscar")
                 }
                 if (showReferenceSearch && searchQuery.isNotBlank()) {
-                    if (referenceResults.isNotEmpty()) {
-                        Column(
-                            Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                "Resultados para '$searchQuery'",
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                            referenceResults.take(8).forEach { ref ->
-                                val consumptionText = ref.averageL100?.let { consumption(it) } ?: "—"
-                                TextButton(
-                                    onClick = {
-                                        reference = ref.averageL100?.toString() ?: ""
-                                        type = ref.fuelType
-                                        showReferenceSearch = false
+                    when {
+                        referenceLoading -> Text(
+                            "Buscando en la base de datos del IDAE…",
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        referenceError != null -> Text(
+                            referenceError,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        referenceResults.isNotEmpty() -> {
+                            Column(
+                                Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    "Resultados online para '$searchQuery'",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                referenceResults.take(8).forEach { ref ->
+                                    val consumptionText = ref.averageL100?.let { consumption(it) } ?: "—"
+                                    TextButton(
+                                        onClick = {
+                                            selectedReference = ref
+                                            reference = ref.averageL100?.toString() ?: ""
+                                            type = ref.fuelType
+                                            showReferenceSearch = false
+                                        }
+                                    ) {
+                                        Text(
+                                            "${ref.displayLabel()} · $consumptionText",
+                                            style = MaterialTheme.typography.bodySmall
+                                        )
                                     }
-                                ) {
-                                    Text(
-                                        "${ref.displayLabel()} · $consumptionText",
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
                                 }
                             }
                         }
-                    } else {
-                        Text(
-                            "No se encontraron resultados para '$searchQuery'",
+                        else -> Text(
+                            "No se encontraron resultados para '$searchQuery'. Prueba con marca y modelo (p. ej. Peugeot 208).",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -432,7 +461,8 @@ private fun AddFuelDialog(
                         type,
                         parseNullableDouble(reference),
                         parseNullableDouble(manual),
-                        parseNullableDouble(tank)
+                        parseNullableDouble(tank),
+                        selectedReference
                     )
                 }
             ) { Text("Guardar") }

@@ -63,6 +63,8 @@ private fun consumption(l100: Double): String =
 private fun ReferencePicker(
     results: List<ConsumptionReference>,
     query: String,
+    loading: Boolean,
+    error: String?,
     onSelect: (ConsumptionReference) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -78,16 +80,23 @@ private fun ReferencePicker(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    "Resultados para '$query'",
+                    "Resultados online para '$query'",
                     style = MaterialTheme.typography.labelSmall
                 )
-                if (results.isEmpty()) {
-                    Text(
-                        "No se encontraron resultados para '$query'",
+                when {
+                    loading -> Text(
+                        "Buscando en la base de datos del IDAE…",
                         style = MaterialTheme.typography.bodySmall
                     )
-                } else {
-                    results.take(20).forEach { ref ->
+                    error != null -> Text(
+                        error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    results.isEmpty() -> Text(
+                        "No se encontraron resultados para '$query'. Prueba con marca y modelo (p. ej. Peugeot 208).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    else -> results.take(20).forEach { ref ->
                         val consumptionText = ref.averageL100?.let { consumption(it) } ?: "—"
                         TextButton(
                             onClick = { onSelect(ref) }
@@ -309,6 +318,8 @@ fun VehiclesScreen(
 ) {
     val vehicles by viewModel.vehicles.collectAsState()
     val referenceResults by viewModel.referenceResults.collectAsState()
+    val referenceLoading by viewModel.referenceLoading.collectAsState()
+    val referenceError by viewModel.referenceError.collectAsState()
 
     var showVehicleDialog by remember { mutableStateOf(false) }
     var showReferencePicker by remember { mutableStateOf(false) }
@@ -380,10 +391,13 @@ fun VehiclesScreen(
         ReferencePicker(
             results = referenceResults,
             query = referenceQuery,
+            loading = referenceLoading,
+            error = referenceError,
             onSelect = { ref ->
-                val spaceIdx = ref.vehicleLabel.indexOf(' ')
-                vBrand = if (spaceIdx > 0) ref.vehicleLabel.substring(0, spaceIdx) else ref.vehicleLabel
-                vModel = if (spaceIdx >= 0 && spaceIdx < ref.vehicleLabel.lastIndex) ref.vehicleLabel.substring(spaceIdx + 1) else ""
+                val fallbackBrand = ref.vehicleLabel.substringBefore(' ', ref.vehicleLabel)
+                val fallbackModel = ref.vehicleLabel.substringAfter(' ', "")
+                vBrand = ref.brand ?: fallbackBrand
+                vModel = ref.model ?: fallbackModel
                 // FC-021: guarda el año de la revisión elegida (si la referencia lo conoce).
                 ref.year?.let { vYear = it.toString() }
                 vReference = ref

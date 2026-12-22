@@ -14,7 +14,7 @@ data/
   ├─ model/     entidades Room
   ├─ local/     DAOs + FuelDatabase
   ├─ cache/     SearchCache (FC-013: cajas Ministerio, rutas y distancias en disco, TTL 1 h/medianoche)
-  ├─ remote/    Ministerio/Geoportal, Overpass (OSM), Valhalla (rutas), geocodificadores (Photon/CartoCiudad/Nominatim), ReferenceSource (catálogo IDAE local)
+  ├─ remote/    Ministerio/Geoportal, Overpass (OSM), Valhalla (rutas), geocodificadores (Photon/CartoCiudad/Nominatim), ReferenceSource (búsqueda online IDAE)
   └─ repository/ FuelRepository, StationRepository (con SearchCache)
 di/            módulos Hilt
 ```
@@ -55,7 +55,7 @@ Varios descuentos aplicables: se suman porcentajes y lineales (documentado en
 | Overpass | gasolineras OSM `amenity=fuel` | `overpass-api.de/api/interpreter` |
 | Valhalla | geometría de rutas | router público de Valhalla |
 | Photon / CartoCiudad / Nominatim | geocodificación con respaldo | APIs públicas |
-| Catálogo IDAE | consumo de referencia | `assets/coches_idae.json` (12 modelos) |
+| IDAE (`coches.idae.es`) | consumo de referencia WLTP (búsqueda online) | formulario `/base-datos/marca-y-modelo` + `/ajax` (marcas, modelos, listado y detalle) |
 
 ### Flujo gasolineras cercanas
 1. Overpass devuelve nodos/ways `amenity=fuel` en el radio.
@@ -73,10 +73,17 @@ Varios descuentos aplicables: se suman porcentajes y lineales (documentado en
 4. Se ordenan por €/km y, a igualdad, por cercanía a la ruta.
 
 ### Consumos de referencia
-Actualmente se usa `LocalSpanishCatalogSource`, un catálogo local IDAE
-(`assets/coches_idae.json`, 12 modelos). La interfaz `ConsumptionReferenceSource`
-permite añadir Spritmonitor/EPA más adelante sin tocar dominio ni UI
-(`Embedded`, `Epa` y `Composite` existen pero no están conectados: FC-007).
+`IdaeOnlineReferenceSource` busca online en la base de datos pública WLTP del
+IDAE (`coches.idae.es`) cuando el usuario pulsa "Buscar referencia" (marca y
+modelo obligatorios). No hay catálogo local de modelos: la consulta obtiene
+token/cookies, marcas, modelos, listado WLTP y detalle de cada resultado
+(`IdaeParsing` contiene el parseo puro y el emparejamiento por tokens).
+La referencia elegida se persiste en Room dentro del combustible del vehículo
+(`referenceConsumption`, `referenceMin`, `referenceMax`, `referenceUsers`),
+nunca se guarda el consumo eléctrico en kWh/100 km como L/100 km. La interfaz
+`ConsumptionReferenceSource` permite sustituir la fuente sin tocar dominio ni UI,
+y hay cachés en memoria (búsquedas 5 min, sesión y modelos) para no repetir
+peticiones.
 
 ## Estado actual (esqueleto funcional)
 
@@ -92,11 +99,10 @@ permite añadir Spritmonitor/EPA más adelante sin tocar dominio ni UI
 - [x] Pantalla de ruta origen/destino + corredor (Valhalla)
 - [x] Gestión de descuentos en UI
 - [x] Mapas en Hoy y Ruta (OSMDroid)
-- [x] Catálogo local IDAE (12 modelos) como fuente de referencia
+- [x] Búsqueda online de consumos de referencia en IDAE (FC-007), sin catálogo local; la referencia elegida se guarda en Room con el vehículo
 - [x] Tests JUnit del núcleo (+ GeoBox, parsing decimales, ordenación de ruta)
 - [x] Gasolineras integradas en "Hoy" como pantalla de gasolineras (FC-003 descartada como pantalla dedicada; el buscador por nombre también consulta estaciones fuera del radio)
 - [ ] Ajustes persistentes (radio, km/mes, corredor) (FC-002)
-- [ ] Integración real de Spritmonitor/EPA o ampliación del catálogo (FC-007)
 - [x] Home: distancia real del desvío con router (FC-006)
 - [ ] Ruta: coste de ida y vuelta del desvío (FC-011)
 - [x] Resaltar cajas de gasolineras en Hoy y Ruta (FC-009)

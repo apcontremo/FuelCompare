@@ -32,7 +32,7 @@ fun InfoScreen(padding: PaddingValues) {
         InfoRow("Gasolineras", "OpenStreetMap / Overpass")
         InfoRow("Rutas", "Valhalla")
         InfoRow("Geocodificación", "Photon · CartoCiudad · Nominatim")
-        InfoRow("Consumos de referencia", "Catálogo local IDAE + base embebida (Spritmonitor como referencia)")
+        InfoRow("Consumos de referencia", "Búsqueda online en la base de datos IDAE (coches.idae.es); la referencia elegida se guarda en tu vehículo")
         InfoRow("Funcionamiento", "Sin backend propio, servicios gratuitos")
     }
 }
