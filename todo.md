@@ -14,7 +14,7 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-028**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-029**.
 
 ## Pendientes (por prioridad)
 
@@ -44,7 +44,17 @@ Alcance mínimo:
 - Tests unitarios del formato/serialización y de la deduplicación; verificar el
   flujo completo guardando el archivo en un PC y leyéndolo después.
 
+### FC-028 — Corrección de pantallas y formularios
+
+Revisar y corregir los problemas de UI detectados **caso por caso** (cada caso
+se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
+- Al añadir combustibles (diálogos/forms de combustible: alta, edición, valores
+  por defecto y validaciones).
+- Cuando aparece más de un coche (selección de vehículo en Hoy/Ruta: preselección,
+  filtros y cálculo por vehículo).
+
 ## Historial
 
-El último ticket cerrado es **FC-025** (rutas favoritas). Las funcionalidades
-implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-027** (fallback ante caída del Geoportal). Las
+funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí
+un historial.
