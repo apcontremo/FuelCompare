@@ -12,6 +12,7 @@ import com.fuelcompare.data.remote.NominatimApi
 import com.fuelcompare.data.remote.PhotonApi
 import com.fuelcompare.data.remote.PlaceResult
 import com.fuelcompare.data.remote.RouteResult
+import com.fuelcompare.data.remote.ValhallaLocation
 import com.fuelcompare.data.remote.sortedForSuggestions
 import com.fuelcompare.data.remote.toPlaceResult
 import com.fuelcompare.data.remote.toPlaceResults
@@ -23,6 +24,7 @@ import com.fuelcompare.data.repository.SettingsRepository
 import com.fuelcompare.data.repository.StationRepository
 import com.fuelcompare.domain.GeoUtils
 import com.fuelcompare.domain.PricingEngine
+import com.fuelcompare.domain.RouteDetour
 import com.fuelcompare.ui.labelEs
 import com.fuelcompare.utils.AppLogger
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -33,12 +35,16 @@ import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -47,7 +53,13 @@ data class RouteStationRow(
     val distanceMeters: Double,
     /** Metros de ruta hasta el punto más cercano a la estación (para estimar combustible). */
     val alongRouteMeters: Double? = null,
-    val options: List<HomeFuelOption>
+    val options: List<HomeFuelOption>,
+    /** FC-011: distancia extra real (metros, ida y vuelta) del desvío a la estación. */
+    val detourMeters: Double? = null,
+    /** FC-011: desvío en cálculo. */
+    val detourLoading: Boolean = false,
+    /** FC-011: no se pudo calcular el desvío (red/router). */
+    val detourFailed: Boolean = false
 )
 
 /** Coste/km más bajo de la estación; sin opciones válidas se va al final. */
@@ -147,6 +159,13 @@ class RouteViewModel @Inject constructor(
     private var originSearchJob: Job? = null
     private var destinationSearchJob: Job? = null
     private var waypointSearchJob: Job? = null
+
+    // FC-011: estado de los desvíos de la ruta calculada actualmente.
+    private var baseRouteLocations: List<ValhallaLocation> = emptyList()
+    private var baseRouteFirstLegMeters: Double? = null
+    private var detourGeneration: Int = 0
+    private val detourJobs = mutableListOf<Job>()
+    private val detourRequestedIds = mutableSetOf<Long>()
 
     init {
         viewModelScope.launch {
@@ -427,6 +446,7 @@ class RouteViewModel @Inject constructor(
         corridorMeters: Int,
         selectedVehicleId: Long?
     ) = withContext(Dispatchers.IO) {
+        var firstLegDistanceMeters: Double? = null
         val routeResult = if (waypoint != null) {
             val first = stationRepository.stationsAlongRoute(
                 originLat, originLon,
@@ -434,6 +454,7 @@ class RouteViewModel @Inject constructor(
                 corridorMeters,
                 false
             )
+            firstLegDistanceMeters = first.route.distanceMeters
             val second = stationRepository.stationsAlongRoute(
                 waypoint.latitude, waypoint.longitude,
                 destLat, destLon,
@@ -472,6 +493,16 @@ class RouteViewModel @Inject constructor(
             )
         }.sortedForRoute()
 
+        // FC-011: guarda la ruta base para calcular desvíos reales con waypoint.
+        val baseLocations = buildList {
+            add(ValhallaLocation(originLat, originLon))
+            if (waypoint != null) {
+                add(ValhallaLocation(waypoint.latitude, waypoint.longitude))
+            }
+            add(ValhallaLocation(destLat, destLon))
+        }
+        resetDetours(baseLocations, firstLegDistanceMeters)
+
         _state.value = _state.value.copy(
             loading = false,
             status = null,
@@ -481,6 +512,111 @@ class RouteViewModel @Inject constructor(
             stations = rows,
             error = null
         )
+    }
+
+    /**
+     * FC-011: calcula (de forma perezosa y acotada) la distancia real del
+     * desvío para las estaciones que se están mostrando. Los resultados se
+     * actualizan fila a fila en el estado; las peticiones usan como máximo
+     * [MAX_DETOUR_CONCURRENCY] llamadas simultáneas y el desvío de cada
+     * estación única se pide una sola vez por ruta.
+     */
+    fun ensureDetours(stationIds: List<Long>) {
+        val locations = baseRouteLocations
+        if (locations.size < 2) return
+        val remaining = (MAX_DETOUR_STATIONS - detourRequestedIds.size).coerceAtLeast(0)
+        if (remaining == 0) return
+
+        val rowsById = _state.value.stations.associateBy { it.station.id }
+        val pending = stationIds.asSequence()
+            .distinct()
+            .filter { id ->
+                val row = rowsById[id]
+                row != null &&
+                    row.detourMeters == null &&
+                    !row.detourLoading &&
+                    !row.detourFailed &&
+                    id !in detourRequestedIds
+            }
+            .take(remaining)
+            .toList()
+        if (pending.isEmpty()) return
+
+        detourRequestedIds.addAll(pending)
+        val pendingSet = pending.toSet()
+        _state.update { current ->
+            current.copy(
+                stations = current.stations.map { row ->
+                    if (row.station.id in pendingSet) {
+                        row.copy(detourLoading = true, detourFailed = false)
+                    } else row
+                }
+            )
+        }
+
+        val generation = detourGeneration
+        val firstLegMeters = baseRouteFirstLegMeters
+        val job = viewModelScope.launch {
+            val semaphore = Semaphore(MAX_DETOUR_CONCURRENCY)
+            coroutineScope {
+                pending.map { id ->
+                    async {
+                        semaphore.withPermit {
+                            if (generation != detourGeneration) return@withPermit
+                            val row = _state.value.stations.firstOrNull { it.station.id == id }
+                                ?: return@withPermit
+                            val insertIndex = RouteDetour.insertionIndex(
+                                baseLocationCount = locations.size,
+                                firstLegDistanceMeters = firstLegMeters,
+                                alongRouteMeters = row.alongRouteMeters
+                            )
+                            val extraMeters = runCatching {
+                                stationRepository.routeDetourMeters(
+                                    baseLocations = locations,
+                                    stationLat = row.station.latitude,
+                                    stationLon = row.station.longitude,
+                                    insertIndex = insertIndex
+                                )
+                            }.getOrNull()
+                            if (generation != detourGeneration) return@withPermit
+                            _state.update { current ->
+                                current.copy(
+                                    stations = current.stations.map { currentRow ->
+                                        if (currentRow.station.id != id) currentRow
+                                        else if (extraMeters != null) {
+                                            currentRow.copy(
+                                                detourMeters = extraMeters,
+                                                detourLoading = false,
+                                                detourFailed = false
+                                            )
+                                        } else {
+                                            currentRow.copy(
+                                                detourLoading = false,
+                                                detourFailed = true
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+        }
+        detourJobs += job
+    }
+
+    /** Invalida los desvíos de la ruta anterior (generación + cancelación). */
+    private fun resetDetours(
+        baseLocations: List<ValhallaLocation>,
+        firstLegDistanceMeters: Double?
+    ) {
+        detourGeneration += 1
+        detourJobs.forEach { it.cancel() }
+        detourJobs.clear()
+        detourRequestedIds.clear()
+        baseRouteLocations = baseLocations
+        baseRouteFirstLegMeters = firstLegDistanceMeters
     }
 
     private suspend fun loadSnapshot(): Snapshot = withContext(Dispatchers.Default) {
@@ -620,5 +756,10 @@ class RouteViewModel @Inject constructor(
         const val PHOTON_TIMEOUT_MS = 3_000L
         /** Margen para que Photon llegue antes que CartoCiudad si está sano. */
         const val PHOTON_PREFERENCE_MS = 900L
+
+        /** FC-011: máximo de estaciones a las que se calcula el desvío por ruta. */
+        const val MAX_DETOUR_STATIONS = 25
+        /** FC-011: peticiones simultáneas de waypoint a Valhalla. */
+        const val MAX_DETOUR_CONCURRENCY = 4
     }
 }

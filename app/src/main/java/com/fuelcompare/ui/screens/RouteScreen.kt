@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.fuelcompare.data.model.Station
+import com.fuelcompare.domain.RouteDetour
 import com.fuelcompare.ui.pricePerLiter
 import com.fuelcompare.utils.AppLogger
 import android.content.Context
@@ -166,6 +167,20 @@ fun RouteScreen(
     val hasResults = state.routeDistance > 0 ||
         state.stations.isNotEmpty() ||
         state.routePolyline.isNotEmpty()
+
+    val displayStations = if (mapStationLimit > 0) {
+        state.stations.take(mapStationLimit)
+    } else {
+        state.stations
+    }
+    val displayedStationIds = displayStations.map { it.station.id }
+
+    // FC-011: calcular el desvío real (waypoint) solo de las estaciones mostradas.
+    LaunchedEffect(state.routePolyline, displayedStationIds) {
+        if (displayedStationIds.isNotEmpty()) {
+            viewModel.ensureDetours(displayedStationIds)
+        }
+    }
 
     // Al calcular una ruta nueva, mostramos el mapa directamente con la polilínea.
     LaunchedEffect(state.routePolyline) {
@@ -452,12 +467,6 @@ fun RouteScreen(
                 )
             }
 
-            val displayStations = if (mapStationLimit > 0) {
-                state.stations.take(mapStationLimit)
-            } else {
-                state.stations
-            }
-
             Spacer(Modifier.height(8.dp))
 
             // Filtro de número de estaciones más baratas
@@ -580,6 +589,36 @@ private fun StationRouteCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     )
+                    // FC-011: desvío real por carretera (ida y vuelta) calculado
+                    // insertando la estación como waypoint en la ruta.
+                    when {
+                        row.detourLoading -> Text(
+                            "Calculando desvío…",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                        row.detourFailed -> Text(
+                            "Desvío no disponible",
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        )
+                        row.detourMeters != null -> {
+                            val extra = row.detourMeters
+                            val text = if (extra < 1.0) {
+                                "En ruta · sin desvío"
+                            } else {
+                                "Desvío ida y vuelta: ${formatDistance(extra)}"
+                            }
+                            Text(
+                                text,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                        }
+                    }
                 }
                 IconButton(
                     onClick = {
@@ -637,6 +676,23 @@ private fun StationRouteCard(
                                 )
                                 Text(
                                     "Consumo estimado ${format(consumption, 1)} L/100 km",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                )
+                            }
+                            // FC-011: coste de ida y vuelta del desvío para esta
+                            // opción de combustible (km extra × coste/km).
+                            val detourMeters = row.detourMeters
+                            val costPerKm = option.costPerKm
+                            if (detourMeters != null && costPerKm != null) {
+                                val detourCost = RouteDetour.costEuros(detourMeters, costPerKm)
+                                val detourLiters = if (consumption > 0.0) {
+                                    detourMeters / 1000.0 * consumption / 100.0
+                                } else 0.0
+                                Text(
+                                    "Desvío: ${format(detourCost, 2)} € · " +
+                                        "${format(detourLiters, 2)} L",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )

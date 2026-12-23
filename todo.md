@@ -18,8 +18,6 @@ Los tickets no se reutilizan. El siguiente ticket libre es **FC-025**.
 
 ## Pendientes (por prioridad)
 
-| Ticket | Feature | Ámbito | Notas |
-|--------|---------|--------|-------|
-| FC-011 | Ruta: coste del desvío | UI / dominio | Parcial: los litros ya incluyen el desvío de ida. Falta mostrar el coste de ida y vuelta y calcular la distancia real por carretera (waypoint OSRM/Valhalla). |
+No hay tickets pendientes. El último cerrado es **FC-011** (coste del desvío en Ruta).
 
 Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.

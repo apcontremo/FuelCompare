@@ -1,4 +1,4 @@
-# FuelCompare — HANDOFF (última actualización: 22/12/2026)
+# FuelCompare — HANDOFF (última actualización: 23/12/2026)
 
 > Para el siguiente LLM. Lea este documento antes de tocar código. Tokens limitados:
 > prioriza bases sólidas, compila y prueba antes de seguir.
@@ -28,7 +28,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 |---|---|---|
 | **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (activo por defecto, litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos), radio 5/10/20 km (se recuerda el último elegido, FC-002), filtro de favoritas, vista de mapa con rótulo único por estación (FC-024), buscador por nombre con precios/€/km, filtro de las N más baratas y resaltado de cajas verde/ámbar/rojo según rentabilidad (FC-009). |
 | **Vehículos** | ✅ | Lista, alta, **edición**, **borrado** y **coche favorito** (estrella). Alta/edición con **Nombre opcional** (si se deja vacío se deriva de Marca + Modelo), Marca/Modelo obligatorios y Año opcional; **Buscar referencia** con resultados que muestran la revisión y su año (p. ej. `Volkswagen Passat B8 2.0 TDI 190 CV (2017)`) y rellenan marca/modelo/año. El favorito se preselecciona al entrar en "Hoy"; el usuario puede cambiar a otro coche o a "Mis coches". Navegación a detalle. |
-| **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto; se recuerda el último elegido, FC-002), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L · Y km desde el origen` y consumo estimado. Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). Con paradas, los metros "desde el origen" de cada estación se calculan sobre la ruta completa unida (FC-016). |
+| **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto; se recuerda el último elegido, FC-002), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L · Y km desde el origen`, consumo estimado y **desvío real ida y vuelta** con su coste/litros por combustible (FC-011). Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). Con paradas, los metros "desde el origen" de cada estación se calculan sobre la ruta completa unida (FC-016). |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
 | **Info** | ✅ | Pantalla "Información y créditos", estática: radio de búsqueda, fuentes de precios, gasolineras, rutas, geocodificación, consumos de referencia y funcionamiento. Antes se llamaba "Ajustes" y no tenía nada editable (FC-023). FC-002 se resolvió sin pantalla de ajustes: radio y corredor se recuerdan automáticamente (`km/mes` sigue sin uso). |
 | **Gasolineras** | ✅ | Integrada en "Hoy", que actúa como pantalla de gasolineras: lista cercana, búsqueda por nombre, favoritas y mapa. FC-003 descartada: el buscador por nombre consulta la base local y el Ministerio sin limitarse al radio de búsqueda, para consultar precios de una estación concreta. |
@@ -70,6 +70,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 28. **FC-003 descartada (22/12/2026):** no habrá pantalla dedicada de gasolineras. "Hoy" es esa pantalla: lista cercana con radio, favoritas, mapa y buscador por nombre. `HomeViewModel.searchStationsByName` busca en todas las estaciones locales y en el Ministerio (`StationRepository.searchByName`) sin aplicar el radio de acción, así que permite consultar precios de una estación concreta fuera del radio. Decisión reflejada en `todo.md` y `ARCHITECTURE.md`; sin cambios de código.
 29. **Caché de búsquedas cercanas y rutas (22/12/2026, FC-013):** `SearchCache` (`data/cache/SearchCache.kt`) guarda en disco (`cacheDir/fc_search_cache/`) las cajas de estaciones del Ministerio, las rutas de Valhalla y las distancias por carretera. Las claves (`CacheKeys`) normalizan coordenadas a 4 decimales (~11 m) e incluyen radio/caja, puntos de ruta y opciones (peajes); `CachePolicy` invalida a la hora o al cruzar la medianoche (00:00 local). `StationRepositoryImpl` reutiliza las entradas frescas en `stationsInBox`, `stationsAlongRoute` y `routeDistanceMeters`, sin cachear fallos; los precios efectivos, descuentos, vehículos y favoritas se siguen calculando desde Room. Verificado en dispositivo: segunda búsqueda tras force-stop cargó 30 gasolineras en ~4 s sin llamadas a Ministerio/Valhalla; segunda ruta en ~3 s sin llamadas; cambiar el corredor a 10 km reutilizó la ruta (0 Valhalla) y pidió solo la nueva caja del Ministerio.
 30. **Consumos de referencia online en IDAE (22/12/2026, FC-007):** eliminados `LocalSpanishCatalogSource`, `EmbeddedConsumptionReferenceSource`, `CompositeConsumptionReferenceSource`, `EpaConsumptionReferenceSource` y `assets/coches_idae.json`: la app ya no lleva catálogo local de modelos. `IdaeOnlineReferenceSource` consulta `coches.idae.es` (formulario `base-datos/marca-y-modelo` + `/ajax`: token CSRF/cookies → marcas → modelos → listado WLTP → detalle de motorización y consumo medio), con caché en memoria de sesión/modelos/búsquedas (5 min) y reintento si caduca el CSRF. `IdaeParsing` separa el parseo puro y el emparejamiento de marca/modelo/versión (alias `vw`, `mercedes`, `benz`, `alfa`; tolera acentos y orden libre; "208" incluye también "Nuevo 208"). La UI de Vehículos y Detalle muestra carga, error de conexión y resultados online; al guardar el vehículo/combustible se persisten `referenceConsumption`, `referenceMin`, `referenceMax` y `referenceUsers` en Room (el consumo eléctrico en kWh/100 km no se guarda como L/100 km). Verificado en dispositivo: búsquedas "Peugeot 208" y "Citroen C-Elysee" devuelven resultados WLTP; el Peugeot 208 guarda 4.65 L/100 km (rango 4.2–5.1) en Room y se muestra en detalle; sin red aparece el mensaje de error sin crash. Tests nuevos en `IdaeParsingTest` y `VehicleReferenceTest`.
+31. **Ruta: coste del desvío (23/12/2026, FC-011):** `RouteDetour` (dominio puro, con `RouteDetourTest`) calcula la distancia extra entre la ruta base y la ruta con la estación insertada como waypoint, su coste (`km extra × coste/km`) y el índice de inserción según el tramo. `StationRepository.routeDetourMeters` pide a Valhalla la ruta base y la ruta con waypoint (reutilizando `routeCached`/`SearchCache`) y devuelve `via - base` en metros o `null` si falla. `RouteViewModel.ensureDetours` calcula los desvíos solo para las estaciones mostradas (máx. 25 por ruta, 4 peticiones concurrentes, cancelación por generación al cambiar de ruta) y actualiza cada fila con estados `detourLoading`/`detourFailed`/`detourMeters`; el orden por €/km no cambia. `StationRouteCard` muestra `Desvío ida y vuelta: X km` por estación y `Desvío: X € · Y L` por opción de combustible; mientras calcula muestra "Calculando desvío…" y si falla "Desvío no disponible". La ruta base directa ya estaba en caché de FC-013; con parada intermedia la inserción va antes o después de la parada según `alongRouteMeters`. Verificado con la API real de Valhalla (Madrid→Toledo: 73,155 km base vs 86,747 km con waypoint → 13,592 km extra) y tests nuevos en `RouteDetourTest`.
 
 ### 🎫 Tickets
 
@@ -93,6 +94,7 @@ Tickets cerrados:
 | FC-008 | Mapas en Hoy y Ruta | `HomeScreen.kt`, `RouteScreen.kt` |
 | FC-009 | Resaltar cajas de gasolineras en Hoy y Ruta | `HomeScreen.kt` (NearbyStationCard), `RouteScreen.kt` (StationRouteCard) |
 | FC-010 | Coche favorito | `VehiclesScreen.kt`, `HomeViewModel.kt`, `FuelDatabase.kt` |
+| FC-011 | Ruta: coste del desvío (waypoint Valhalla ida y vuelta) | `domain/RouteDetour.kt`, `StationRepository.kt` (`routeDetourMeters`), `RouteViewModel.kt` (`ensureDetours`), `RouteScreen.kt` (`StationRouteCard`), `RouteDetourTest.kt` |
 | FC-012 | Buscador por nombre con precio y €/km | `HomeScreen.kt`, `HomeViewModel.kt` |
 | FC-014 | Logger persistente para fallos de recuperación | `FuelCompareApp.kt`, `AppLogger.kt`, `MinistryClient.kt`, `HomeViewModel.kt` |
 | FC-015 | Ruta: origen desde ubicación actual | `RouteScreen.kt`, `RouteViewModel.kt` |
@@ -136,7 +138,7 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
-1. **FC-011 · Ruta: coste del desvío:** añadir el coste de ida y vuelta por estación y la distancia real por carretera (waypoint).
+1. **Sin tickets pendientes en `todo.md`.** Siguiente número libre de ticket: **FC-025**.
 
 ---
 
@@ -155,6 +157,7 @@ app/src/main/java/com/fuelcompare/domain/
   PricingEngine.kt             CostEngine.kt        ConsumptionCalculator.kt
   RecommendationEngine.kt      GeoUtils.kt          (incluye GeoBox y distancia a polilínea)
   BreakEven.kt                 (envolvente precio × litros + desvío; punto de equilibrio)
+  RouteDetour.kt               (FC-011: distancia extra, coste del desvío e inserción de waypoint)
 app/src/main/java/com/fuelcompare/data/remote/
   MinistryApi.kt               (OfficialStation + parseSpanishDouble; sin API antigua)
   MinistryClient.kt            (Geoportal REST + catálogo CSV cacheado + reintentos; DNS IPv6 primero FC-017)
@@ -179,6 +182,7 @@ app/src/test/java/com/fuelcompare/
   data/cache/CachePolicyTest.kt (FC-013: caducidad 1 h/medianoche e invalidación de claves)
   ui/screens/RouteSortingTest.kt  (orden por €/km y cercanía)
   ui/screens/RouteLegsMergeTest.kt (mergeRouteLegs: distancias desde el origen)
+  domain/RouteDetourTest.kt (FC-011: coste del desvío e inserción de waypoint)
   domain/VehicleReferenceTest.kt (nombre derivado/opcional y búsqueda de referencias por tokens/año)
 prompt.md                      (especificación completa, actualizada)
 HANDOFF.md                     (este archivo)
@@ -209,6 +213,7 @@ README.md                      (resumen rápido)
 16. El punto de equilibrio usa la distancia en línea recta que ya calcula `StationRepository.nearby` (no ruta real por carretera); el coste del desvío usa el coste/km del combustible de cada opción.
 17. En Hoy, el coste del desplazamiento usa la distancia real por carretera hasta cada estación (FC-006); el punto de equilibrio sigue usando la distancia en línea recta.
 18. El Geoportal puede devolver 503 desde la red (p. ej. en cierta WiFi del laboratorio; el endpoint IPv6 responde con 200). La app lo detecta como fallo transitorio; en ese caso muestra "Error de red: No se pudieron descargar los precios del Geoportal" y sigue funcionando con lo que haya cacheado o local (las distancias de ruta no dependen de precios).
+19. Desvío en Ruta (FC-011): el cálculo es perezoso para las estaciones mostradas y se limita a 25 estaciones por ruta (4 waypoints Valhalla simultáneos). Si el router falla o no hay red, la tarjeta muestra "Desvío no disponible" sin bloquear la lista; las rutas con waypoint se cachean por `SearchCache` (TTL 1 h/medianoche). No se reordena la lista con el coste del desvío (se mantiene el orden por €/km).
 
 ---
 

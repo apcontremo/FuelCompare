@@ -9,6 +9,7 @@ domain/        Lógica pura y testeable (sin Android)
   ├─ CostEngine             coste/km, 100 km, depósito, mensual, desvío
   ├─ ConsumptionCalculator  consumo real desde repostajes
   ├─ RecommendationEngine   cruce vehículo+combustible+estación+precio
+  ├─ RouteDetour            distancia extra y coste del desvío de una estación
   └─ GeoUtils               distancias y corredor de ruta
 data/
   ├─ model/     entidades Room
@@ -71,6 +72,14 @@ Varios descuentos aplicables: se suman porcentajes y lineales (documentado en
    origen" son correctos también para las etapas posteriores (FC-016).
 3. Se quedan las que están dentro del corredor configurable (2 km por defecto).
 4. Se ordenan por €/km y, a igualdad, por cercanía a la ruta.
+5. Para las estaciones mostradas se calcula el desvío real por carretera
+   (FC-011): se inserta la estación como waypoint en la ruta base (antes o
+   después de la parada intermedia según `alongRouteMeters`) y se compara la
+   distancia de Valhalla con la ruta base; la diferencia es el desvío de ida y
+   vuelta. En cada estación se muestra `Desvío ida y vuelta` y por opción de
+   combustible su coste (`km extra × €/km`) y litros. Los cálculos son
+   perezosos (solo estaciones mostradas), acotados (25 por ruta, 4 en paralelo)
+   y se cancelan al calcular otra ruta.
 
 ### Consumos de referencia
 `IdaeOnlineReferenceSource` busca online en la base de datos pública WLTP del
@@ -104,7 +113,7 @@ peticiones.
 - [x] Gasolineras integradas en "Hoy" como pantalla de gasolineras (FC-003 descartada como pantalla dedicada; el buscador por nombre también consulta estaciones fuera del radio)
 - [ ] Ajustes persistentes (radio, km/mes, corredor) (FC-002)
 - [x] Home: distancia real del desvío con router (FC-006)
-- [ ] Ruta: coste de ida y vuelta del desvío (FC-011)
+- [x] Ruta: coste de ida y vuelta del desvío con waypoint real (FC-011)
 - [x] Resaltar cajas de gasolineras en Hoy y Ruta (FC-009)
 - [x] Ruta: distancias "desde el origen" en rutas con paradas (FC-016)
 - [x] Cliente del Geoportal prioriza IPv6 (FC-017)

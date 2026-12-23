@@ -385,9 +385,13 @@ Proceso:
 
 Resultado: listado de estaciones útiles para repostar durante el trayecto.
 
-### Coste del desvío (futuro)
+### Coste del desvío
 
-Preparar la arquitectura para permitir en el futuro calcular si una gasolinera más barata compensa el desvío necesario para alcanzarla. Variables: distancia adicional, consumo durante el desvío, ahorro obtenido.
+Implementado en Ruta (FC-011) con `RouteDetour` y `StationRepository.routeDetourMeters`:
+se inserta la estación como waypoint en la ruta de Valhalla y la distancia
+adicional respecto a la ruta base (ida y vuelta) se multiplica por el coste/km
+de cada opción de combustible; la tarjeta muestra distancia extra, coste (€) y
+litros consumidos en el desvío, sin alterar el orden por €/km.
 
 ---
 

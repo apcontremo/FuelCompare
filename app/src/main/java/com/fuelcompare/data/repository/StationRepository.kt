@@ -11,9 +11,12 @@ import com.fuelcompare.data.remote.MinistryClient
 import com.fuelcompare.data.remote.OfficialStation
 import com.fuelcompare.data.remote.RouteResult
 import com.fuelcompare.data.remote.ValhallaApi
+import com.fuelcompare.data.remote.ValhallaLocation
+import com.fuelcompare.data.remote.ValhallaRequest
 import com.fuelcompare.data.remote.toRouteResult
 import com.fuelcompare.domain.GeoBox
 import com.fuelcompare.domain.GeoUtils
+import com.fuelcompare.domain.RouteDetour
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
@@ -59,6 +62,18 @@ interface StationRepository {
         toLat: Double,
         toLon: Double
     ): Double
+
+    /**
+     * FC-011: distancia extra real por carretera (metros, ida y vuelta) al
+     * insertar una estación como waypoint en la ruta base. Devuelve null si no
+     * se puede calcular la ruta.
+     */
+    suspend fun routeDetourMeters(
+        baseLocations: List<ValhallaLocation>,
+        stationLat: Double,
+        stationLon: Double,
+        insertIndex: Int
+    ): Double?
 
     suspend fun setFavorite(stationId: Long, favorite: Boolean)
 
@@ -193,10 +208,10 @@ class StationRepositoryImpl @Inject constructor(
         val cacheKey = CacheKeys.routeDistance(fromLat, fromLon, toLat, toLon)
         searchCache.getRouteDistance(cacheKey)?.let { return@withContext it }
 
-        val request = com.fuelcompare.data.remote.ValhallaRequest(
+        val request = ValhallaRequest(
             locations = listOf(
-                com.fuelcompare.data.remote.ValhallaLocation(fromLat, fromLon),
-                com.fuelcompare.data.remote.ValhallaLocation(toLat, toLon)
+                ValhallaLocation(fromLat, fromLon),
+                ValhallaLocation(toLat, toLon)
             ),
             costing = "auto",
             directions_options = mapOf("units" to "kilometers")
@@ -211,6 +226,38 @@ class StationRepositoryImpl @Inject constructor(
             searchCache.putRouteDistance(cacheKey, distance)
         }
         return@withContext distance
+    }
+
+    // FC-011: ruta base y ruta con la estación como waypoint. Ambas pasan por
+    // routeCached, así que la ruta base directa ya está en caché y cada
+    // waypoint se reutiliza entre peticiones durante la misma ruta.
+    override suspend fun routeDetourMeters(
+        baseLocations: List<ValhallaLocation>,
+        stationLat: Double,
+        stationLon: Double,
+        insertIndex: Int
+    ): Double? = withContext(Dispatchers.IO) {
+        if (baseLocations.size < 2) return@withContext null
+        val index = insertIndex.coerceIn(1, baseLocations.size - 1)
+        val baseRequest = ValhallaRequest(
+            locations = baseLocations,
+            costing = "auto",
+            directions_options = mapOf("units" to "kilometers")
+        )
+        val viaLocations = baseLocations.toMutableList().apply {
+            add(index, ValhallaLocation(stationLat, stationLon))
+        }
+        val viaRequest = baseRequest.copy(locations = viaLocations)
+        try {
+            val base = routeCached(baseRequest) ?: return@withContext null
+            val via = routeCached(viaRequest) ?: return@withContext null
+            if (base.distanceMeters <= 0.0 || via.distanceMeters <= 0.0) {
+                return@withContext null
+            }
+            RouteDetour.extraDistanceMeters(base.distanceMeters, via.distanceMeters)
+        } catch (e: Exception) {
+            null
+        }
     }
 
     /** FC-013: caja del Ministerio cacheada por coordenadas/radio. */
