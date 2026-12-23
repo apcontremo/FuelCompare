@@ -14,7 +14,7 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-029**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-030**.
 
 ## Pendientes (por prioridad)
 
@@ -52,6 +52,14 @@ se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
   por defecto y validaciones).
 - Cuando aparece más de un coche (selección de vehículo en Hoy/Ruta: preselección,
   filtros y cálculo por vehículo).
+
+### FC-029 — Ruta: selección de combustibles por vehículo
+
+En la vista de Ruta, si un vehículo tiene más de un combustible, debe poder
+elegirse cualquiera de ellos o ambos a la vez (multi-selección de combustibles
+del vehículo seleccionado), igual que en el buscador de "Hoy". Ejemplo: con un
+vehículo con glp y gasolina, puede mostrarse solo la opción de gasolina si la
+gasolinera barata solo ofrece ese combustible.
 
 ## Historial
 
