@@ -383,6 +383,11 @@ Proceso:
 5. Se obtienen los precios oficiales.
 6. Se calcula el coste por km para cada estación.
 
+Nota (implementado, FC-027): si el Geoportal no responde (p. ej. 503 en
+todas las peticiones), la identificación de estaciones usa el catálogo
+local (CSV en caché) y las estaciones de la caja se muestran sin precios;
+la UI avisa de que no hay precios de combustible.
+
 Resultado: listado de estaciones útiles para repostar durante el trayecto.
 
 ### Coste del desvío
@@ -392,6 +397,17 @@ se inserta la estación como waypoint en la ruta de Valhalla y la distancia
 adicional respecto a la ruta base (ida y vuelta) se multiplica por el coste/km
 de cada opción de combustible; la tarjeta muestra distancia extra, coste (€) y
 litros consumidos en el desvío, sin alterar el orden por €/km.
+
+### Rutas favoritas
+
+Implementado en Ruta (FC-025): tras calcular una ruta se puede guardar con
+origen, destino, parada opcional, coordenadas resueltas, corredor y vehículo en
+la tabla Room `favorite_routes`. La tarjeta "Rutas favoritas" permite
+recargarlas con un toque o eliminarlas; los duplicados se evitan normalizando
+los textos. La exportación de datos personales (vehículos con combustibles y
+repostajes, rutas favoritas y gasolineras favoritas) a un archivo portable para
+cambiar de móvil (transferible de ordenador a ordenador) está planificada como
+**FC-026** en `todo.md`.
 
 ---
 
@@ -470,6 +486,7 @@ litros consumidos en el desvío, sin alterar el orden por €/km.
 3. **Home:** incorporar `Detour` (OSRM con waypoint) al ranking.
 4. **Consumos de referencia:** integrada la búsqueda online IDAE (FC-007); mantener `ConsumptionReferenceSource` para añadir futuras fuentes si hiciera falta.
 5. **Mapas:** OSMDroid ya está como dependencia; valorar visualización en mapa.
+6. **Exportar/importar datos (FC-026, pendiente en `todo.md`):** archivo portable con vehículos (combustibles y repostajes), rutas favoritas y gasolineras favoritas (ampliable a descuentos/ajustes), transferible de ordenador a ordenador para cambiar de móvil.
 
 ---
 

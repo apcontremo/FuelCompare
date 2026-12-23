@@ -4,9 +4,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fuelcompare.data.model.Discount
 import com.fuelcompare.data.model.DiscountScope
+import com.fuelcompare.data.model.FavoriteRoute
 import com.fuelcompare.data.model.Fuel
 import com.fuelcompare.data.model.Station
 import com.fuelcompare.data.model.StationPrice
+import com.fuelcompare.data.repository.FavoriteRouteRepository
+import com.fuelcompare.data.repository.favoriteRouteName
+import com.fuelcompare.data.repository.matchesRoute
 import com.fuelcompare.data.remote.CartoCiudadApi
 import com.fuelcompare.data.remote.NominatimApi
 import com.fuelcompare.data.remote.PhotonApi
@@ -125,6 +129,21 @@ internal fun mergeRouteLegs(
     )
 }
 
+/** FC-025: datos resueltos de la ruta calculada que se pueden guardar como favorita. */
+data class RouteDraft(
+    val originText: String,
+    val originLat: Double,
+    val originLon: Double,
+    val destinationText: String,
+    val destinationLat: Double,
+    val destinationLon: Double,
+    val waypointText: String? = null,
+    val waypointLat: Double? = null,
+    val waypointLon: Double? = null,
+    val corridorMeters: Int,
+    val selectedVehicleId: Long?
+)
+
 data class RouteUiState(
     val loading: Boolean = false,
     val status: String? = null,
@@ -138,6 +157,12 @@ data class RouteUiState(
     val stations: List<RouteStationRow> = emptyList(),
     /** FC-002: último corredor de búsqueda elegido (persistido en app_settings). */
     val corridorMeters: Int = SettingsRepository.DEFAULT_CORRIDOR_METERS,
+    /** FC-025: rutas guardadas como favoritas (la más reciente primero). */
+    val favoriteRoutes: List<FavoriteRoute> = emptyList(),
+    /** FC-025: ruta calculada actualmente, lista para guardar como favorita. */
+    val activeRoute: RouteDraft? = null,
+    /** FC-025: aviso breve tras guardar/borrar una ruta favorita. */
+    val favoriteNotice: String? = null,
     val error: String? = null
 )
 
@@ -148,6 +173,7 @@ class RouteViewModel @Inject constructor(
     private val fuelRepository: FuelRepository,
     private val stationRepository: StationRepository,
     private val settingsRepository: SettingsRepository,
+    private val favoriteRouteRepository: FavoriteRouteRepository,
     private val photonApi: PhotonApi,
     private val cartoCiudadApi: CartoCiudadApi,
     private val nominatimApi: NominatimApi
@@ -176,6 +202,12 @@ class RouteViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.observeCorridorMeters().collect { meters ->
                 _state.value = _state.value.copy(corridorMeters = meters)
+            }
+        }
+        // FC-025: observar las rutas favoritas guardadas.
+        viewModelScope.launch {
+            favoriteRouteRepository.observeAll().collect { routes ->
+                _state.update { it.copy(favoriteRoutes = routes) }
             }
         }
     }
@@ -317,15 +349,17 @@ class RouteViewModel @Inject constructor(
         waypointText: String? = null
     ) {
         if (_state.value.loading) return
-        originSearchJob?.cancel()
-        destinationSearchJob?.cancel()
-        waypointSearchJob?.cancel()
+        cancelSearchJobs()
         viewModelScope.launch {
-            _state.value = _state.value.copy(
-                loading = true,
-                status = "Buscando origen…",
-                error = null
-            )
+            _state.update {
+                it.copy(
+                    loading = true,
+                    status = "Buscando origen…",
+                    error = null,
+                    activeRoute = null,
+                    favoriteNotice = null
+                )
+            }
             try {
                 val origin = withContext(Dispatchers.IO) {
                     geocodePlace(originText)
@@ -334,11 +368,11 @@ class RouteViewModel @Inject constructor(
                 val dest = withContext(Dispatchers.IO) {
                     geocodePlace(destinationText)
                 }
-
-                val waypoint = if (!waypointText.isNullOrBlank()) {
+                val cleanWaypointText = waypointText?.trim()?.takeIf { it.isNotEmpty() }
+                val waypoint = if (cleanWaypointText != null) {
                     delay(350)
                     withContext(Dispatchers.IO) {
-                        geocodePlace(waypointText)
+                        geocodePlace(cleanWaypointText)
                     }
                 } else null
 
@@ -350,12 +384,23 @@ class RouteViewModel @Inject constructor(
                     )
                     return@launch
                 }
+                if (cleanWaypointText != null && waypoint == null) {
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        status = null,
+                        error = "No se encontró el punto intermedio. Intenta con otra búsqueda."
+                    )
+                    return@launch
+                }
 
                 executeRouteCalculation(
+                    originText = originText,
                     originLat = origin.latitude,
                     originLon = origin.longitude,
+                    destinationText = destinationText,
                     destLat = dest.latitude,
                     destLon = dest.longitude,
+                    waypointText = cleanWaypointText,
                     waypoint = waypoint,
                     corridorMeters = corridorMeters,
                     selectedVehicleId = selectedVehicleId
@@ -383,24 +428,26 @@ class RouteViewModel @Inject constructor(
         waypointText: String? = null
     ) {
         if (_state.value.loading) return
-        originSearchJob?.cancel()
-        destinationSearchJob?.cancel()
-        waypointSearchJob?.cancel()
+        cancelSearchJobs()
         viewModelScope.launch {
-            _state.value = _state.value.copy(
-                loading = true,
-                status = "Buscando destino…",
-                error = null
-            )
+            _state.update {
+                it.copy(
+                    loading = true,
+                    status = "Buscando destino…",
+                    error = null,
+                    activeRoute = null,
+                    favoriteNotice = null
+                )
+            }
             try {
                 val dest = withContext(Dispatchers.IO) {
                     geocodePlace(destinationText)
                 }
-
-                val waypoint = if (!waypointText.isNullOrBlank()) {
+                val cleanWaypointText = waypointText?.trim()?.takeIf { it.isNotEmpty() }
+                val waypoint = if (cleanWaypointText != null) {
                     delay(350)
                     withContext(Dispatchers.IO) {
-                        geocodePlace(waypointText)
+                        geocodePlace(cleanWaypointText)
                     }
                 } else null
 
@@ -412,12 +459,23 @@ class RouteViewModel @Inject constructor(
                     )
                     return@launch
                 }
+                if (cleanWaypointText != null && waypoint == null) {
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        status = null,
+                        error = "No se encontró el punto intermedio. Intenta con otra búsqueda."
+                    )
+                    return@launch
+                }
 
                 executeRouteCalculation(
+                    originText = "Mi ubicación",
                     originLat = originLat,
                     originLon = originLon,
+                    destinationText = destinationText,
                     destLat = dest.latitude,
                     destLon = dest.longitude,
+                    waypointText = cleanWaypointText,
                     waypoint = waypoint,
                     corridorMeters = corridorMeters,
                     selectedVehicleId = selectedVehicleId
@@ -434,14 +492,150 @@ class RouteViewModel @Inject constructor(
     }
 
     /**
+     * FC-025: recalcula una ruta guardada usando sus coordenadas (sin geocodificar
+     * de nuevo si ya se resolvieron al guardarla) y recupera su corredor y vehículo.
+     */
+    fun calculateFavoriteRoute(favorite: FavoriteRoute) {
+        if (_state.value.loading) return
+        cancelSearchJobs()
+        viewModelScope.launch {
+            _state.update {
+                it.copy(
+                    loading = true,
+                    status = "Cargando ruta favorita…",
+                    error = null,
+                    activeRoute = null,
+                    favoriteNotice = null
+                )
+            }
+            try {
+                val origin = resolvedPoint(favorite.originText, favorite.originLat, favorite.originLon)
+                    ?: withContext(Dispatchers.IO) { geocodePlace(favorite.originText) }
+                val destination = resolvedPoint(
+                    favorite.destinationText,
+                    favorite.destinationLat,
+                    favorite.destinationLon
+                ) ?: withContext(Dispatchers.IO) { geocodePlace(favorite.destinationText) }
+                val cleanWaypointText = favorite.waypointText?.trim()?.takeIf { it.isNotEmpty() }
+                val waypoint = cleanWaypointText?.let { text ->
+                    resolvedPoint(text, favorite.waypointLat, favorite.waypointLon)
+                        ?: withContext(Dispatchers.IO) { geocodePlace(text) }
+                }
+
+                if (origin == null || destination == null) {
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        status = null,
+                        error = "No se encontró origen o destino. Intenta con otra búsqueda."
+                    )
+                    return@launch
+                }
+                if (cleanWaypointText != null && waypoint == null) {
+                    _state.value = _state.value.copy(
+                        loading = false,
+                        status = null,
+                        error = "No se encontró el punto intermedio. Intenta con otra búsqueda."
+                    )
+                    return@launch
+                }
+
+                val validVehicleId = favorite.selectedVehicleId?.takeIf { id ->
+                    _state.value.vehicles.any { it.id == id }
+                }
+                executeRouteCalculation(
+                    originText = favorite.originText,
+                    originLat = origin.latitude,
+                    originLon = origin.longitude,
+                    destinationText = favorite.destinationText,
+                    destLat = destination.latitude,
+                    destLon = destination.longitude,
+                    waypointText = cleanWaypointText,
+                    waypoint = waypoint,
+                    corridorMeters = favorite.corridorMeters,
+                    selectedVehicleId = validVehicleId
+                )
+            } catch (e: Exception) {
+                AppLogger.error("RouteViewModel", "Error cargando ruta favorita", e)
+                _state.value = _state.value.copy(
+                    loading = false,
+                    status = null,
+                    error = friendlyError(e)
+                )
+            }
+        }
+    }
+
+    /** FC-025: guarda la ruta calculada actualmente como favorita (evita duplicados). */
+    fun saveActiveRouteAsFavorite() {
+        val draft = _state.value.activeRoute
+        if (draft == null) {
+            _state.update { it.copy(favoriteNotice = "Calcula una ruta antes de guardarla.") }
+            return
+        }
+        viewModelScope.launch {
+            val alreadyExists = withContext(Dispatchers.IO) {
+                favoriteRouteRepository.getAll().any { route ->
+                    route.matchesRoute(draft.originText, draft.destinationText, draft.waypointText)
+                }
+            }
+            if (alreadyExists) {
+                _state.update { it.copy(favoriteNotice = "Esa ruta ya está en favoritas.") }
+                return@launch
+            }
+            val waypoint = draft.waypointText?.trim()?.takeIf { it.isNotEmpty() }
+            val favorite = FavoriteRoute(
+                name = favoriteRouteName(draft.originText, draft.destinationText),
+                originText = draft.originText,
+                originLat = draft.originLat,
+                originLon = draft.originLon,
+                destinationText = draft.destinationText,
+                destinationLat = draft.destinationLat,
+                destinationLon = draft.destinationLon,
+                waypointText = waypoint,
+                waypointLat = if (waypoint != null) draft.waypointLat else null,
+                waypointLon = if (waypoint != null) draft.waypointLon else null,
+                corridorMeters = draft.corridorMeters,
+                selectedVehicleId = draft.selectedVehicleId
+            )
+            withContext(Dispatchers.IO) { favoriteRouteRepository.add(favorite) }
+            _state.update { it.copy(favoriteNotice = "Ruta guardada en favoritas.") }
+        }
+    }
+
+    /** FC-025: elimina una ruta favorita. */
+    fun deleteFavoriteRoute(route: FavoriteRoute) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { favoriteRouteRepository.delete(route) }
+            _state.update { it.copy(favoriteNotice = "Ruta favorita eliminada.") }
+        }
+    }
+
+    /** FC-025: limpia el aviso ya mostrado al usuario. */
+    fun clearFavoriteNotice() {
+        _state.update { it.copy(favoriteNotice = null) }
+    }
+
+    private fun cancelSearchJobs() {
+        originSearchJob?.cancel()
+        destinationSearchJob?.cancel()
+        waypointSearchJob?.cancel()
+    }
+
+    private fun resolvedPoint(text: String, lat: Double?, lon: Double?): PlaceResult? =
+        if (lat != null && lon != null) PlaceResult(lat, lon, text) else null
+
+    /**
      * Ejecuta el cálculo de ruta una vez conocidas las coordenadas de origen y destino.
-     * Compartido por calculateRouteByText y calculateRouteFromCurrentLocation.
+     * Compartido por los cálculos por texto, ubicación actual y ruta favorita.
      */
     private suspend fun executeRouteCalculation(
+        originText: String,
         originLat: Double,
         originLon: Double,
+        destinationText: String,
         destLat: Double,
         destLon: Double,
+        waypointText: String?,
         waypoint: PlaceResult?,
         corridorMeters: Int,
         selectedVehicleId: Long?
@@ -503,13 +697,34 @@ class RouteViewModel @Inject constructor(
         }
         resetDetours(baseLocations, firstLegDistanceMeters)
 
+        // FC-027: si la ruta se calculó pero ninguna estación tiene opciones
+        // de combustible (p. ej. Geoportal caído y solo hay catálogo), avisamos.
+        val withoutFuelOptions = rows.isNotEmpty() && rows.none { it.options.isNotEmpty() }
+
         _state.value = _state.value.copy(
             loading = false,
-            status = null,
+            status = if (withoutFuelOptions) {
+                "Sin precios de combustible para las estaciones de la ruta (Geoportal no disponible)."
+            } else {
+                null
+            },
             routeDistance = routeResult.route.distanceMeters,
             routeDuration = routeResult.route.durationSeconds,
             routePolyline = routeResult.route.polyline,
             stations = rows,
+            activeRoute = RouteDraft(
+                originText = originText,
+                originLat = originLat,
+                originLon = originLon,
+                destinationText = destinationText,
+                destinationLat = destLat,
+                destinationLon = destLon,
+                waypointText = waypointText,
+                waypointLat = waypoint?.latitude,
+                waypointLon = waypoint?.longitude,
+                corridorMeters = corridorMeters,
+                selectedVehicleId = selectedVehicleId
+            ),
             error = null
         )
     }

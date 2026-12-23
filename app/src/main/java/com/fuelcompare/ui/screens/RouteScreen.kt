@@ -17,8 +17,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -42,7 +46,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.fuelcompare.data.model.FavoriteRoute
 import com.fuelcompare.data.model.Station
 import com.fuelcompare.domain.RouteDetour
 import com.fuelcompare.ui.theme.GlassCard
@@ -50,6 +56,7 @@ import com.fuelcompare.ui.pricePerLiter
 import com.fuelcompare.utils.AppLogger
 import android.content.Context
 import android.content.pm.PackageManager
+import android.widget.Toast
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
@@ -195,6 +202,21 @@ fun RouteScreen(
         }
     }
 
+    // Si falla el cálculo o la carga de una favorita, reabrir el formulario para reintentar.
+    LaunchedEffect(state.error) {
+        if (state.error != null) {
+            showSearchForm = true
+        }
+    }
+
+    // FC-025: confirmación breve al guardar o borrar una ruta favorita.
+    LaunchedEffect(state.favoriteNotice) {
+        state.favoriteNotice?.let { notice ->
+            Toast.makeText(context, notice, Toast.LENGTH_SHORT).show()
+            viewModel.clearFavoriteNotice()
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -204,7 +226,44 @@ fun RouteScreen(
     ) {
         Text("Ruta y gasolineras", style = MaterialTheme.typography.headlineSmall)
 
+        // FC-027: estado de la última búsqueda/calculación (p. ej. que la
+        // ruta se calculó sin precios de combustible).
+        state.status?.let { status ->
+            Text(
+                status,
+                style = MaterialTheme.typography.bodySmall.copy(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            )
+            Spacer(Modifier.height(4.dp))
+        }
+
         Spacer(Modifier.height(8.dp))
+
+        // FC-025: rutas favoritas para recargarlas con un toque.
+        if (state.favoriteRoutes.isNotEmpty()) {
+            FavoriteRoutesCard(
+                routes = state.favoriteRoutes,
+                onLoad = { route ->
+                    keyboardController?.hide()
+                    origin = route.originText
+                    destination = route.destinationText
+                    waypoint = route.waypointText.orEmpty()
+                    originLat = null
+                    originLon = null
+                    val validVehicleId = route.selectedVehicleId?.takeIf { id ->
+                        state.vehicles.any { it.id == id }
+                    }
+                    selectedVehicleId = validVehicleId
+                    vehicleChosenByUser = true
+                    viewModel.setCorridorMeters(route.corridorMeters)
+                    showSearchForm = false
+                    viewModel.calculateFavoriteRoute(route)
+                },
+                onDelete = { route -> viewModel.deleteFavoriteRoute(route) }
+            )
+            Spacer(Modifier.height(8.dp))
+        }
 
         // Botón para expandir/colapsar el formulario de búsqueda
         if (hasResults) {
@@ -447,6 +506,23 @@ fun RouteScreen(
                 style = MaterialTheme.typography.bodyMedium
             )
 
+            // FC-025: guardar la ruta calculada con su origen, destino, parada y corredor.
+            state.activeRoute?.let {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = { viewModel.saveActiveRouteAsFavorite() },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text("Guardar ruta en favoritas")
+                }
+            }
+
             Spacer(Modifier.height(8.dp))
 
             // Toggle lista/mapa
@@ -547,6 +623,64 @@ fun RouteScreen(
                             boxColor = boxColor
                         )
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FavoriteRoutesCard(
+    routes: List<FavoriteRoute>,
+    onLoad: (FavoriteRoute) -> Unit,
+    onDelete: (FavoriteRoute) -> Unit
+) {
+    GlassCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp)) {
+            Text("Rutas favoritas", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            routes.forEachIndexed { index, route ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onLoad(route) }
+                        .padding(vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Star,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            route.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        route.waypointText?.takeIf { it.isNotBlank() }?.let { waypoint ->
+                            Text(
+                                "Parada: $waypoint",
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    IconButton(onClick = { onDelete(route) }) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Eliminar ruta favorita"
+                        )
+                    }
+                }
+                if (index < routes.lastIndex) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }

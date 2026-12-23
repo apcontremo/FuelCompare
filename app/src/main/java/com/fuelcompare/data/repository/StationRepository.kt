@@ -261,11 +261,16 @@ class StationRepositoryImpl @Inject constructor(
     }
 
     /** FC-013: caja del Ministerio cacheada por coordenadas/radio. */
+    // FC-027: solo se cachea el resultado si trae precios; si el Geoportal
+    // está caído se sirven estaciones del catálogo sin precios y no se
+    // cachea, para que la próxima consulta reintente con precios.
     private suspend fun stationsInBoxCached(box: GeoBox): List<OfficialStation> {
         val key = CacheKeys.stationsInBox(box)
         searchCache.getStationsInBox(key)?.let { return it }
         val stations = ministryClient.stationsInBox(box)
-        searchCache.putStationsInBox(key, stations)
+        if (stations.any { it.prices.isNotEmpty() }) {
+            searchCache.putStationsInBox(key, stations)
+        }
         return stations
     }
 

@@ -177,3 +177,25 @@ data class AppSetting(
     @PrimaryKey val key: String,
     val value: String
 )
+
+/**
+ * FC-025: ruta guardada como favorita para cargarla rápidamente desde Ruta
+ * sin volver a escribir origen, destino y punto intermedio.
+ */
+@Entity(tableName = "favorite_routes")
+data class FavoriteRoute(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val originText: String,
+    val originLat: Double? = null,
+    val originLon: Double? = null,
+    val destinationText: String,
+    val destinationLat: Double? = null,
+    val destinationLon: Double? = null,
+    val waypointText: String? = null,
+    val waypointLat: Double? = null,
+    val waypointLon: Double? = null,
+    val corridorMeters: Int = 2000,
+    val selectedVehicleId: Long? = null,
+    val createdAt: Long = System.currentTimeMillis()
+)

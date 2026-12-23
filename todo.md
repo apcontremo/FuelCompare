@@ -14,10 +14,37 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-025**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-028**.
 
 ## Pendientes (por prioridad)
 
-No hay tickets pendientes. El último cerrado es **FC-011** (coste del desvío en Ruta).
+### FC-026 — Exportar/importar datos para cambiar de móvil (rutas y gasolineras favoritas)
 
-Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+Permitir exportar los datos personales del usuario a un archivo portable y volver a
+importarlos en otro dispositivo (móvil nuevo), **con transferencia válida de
+ordenador a ordenador**: el archivo debe poder guardarse/copiarse en un PC
+(por ejemplo, descarga directa o compartir por correo/Drive/USB) y luego
+seleccionarse en el móvil nuevo, sin depender de conexión directa entre móviles
+ni de servicios exclusivos de Android.
+
+Alcance mínimo:
+- **Gasolineras favoritas** (IDs de estación y datos necesarios para reconocerlas).
+- **Rutas favoritas** (origen, destino, parada intermedia, coordenadas resueltas,
+  corredor y vehículo asociado).
+- **Vehículos** completos: datos del vehículo (incluido el favorito), sus
+  combustibles, consumos de referencia/manuales/calculados y repostajes.
+- Formato de archivo versionado (JSON, posiblemente comprimido) con validación y
+  mensajes de error claros; deduplicar al importar y remapear referencias a
+  vehículos (rutas favoritas → vehículo importado/existente) sin duplicar.
+- Pantalla o sección en **Info** para exportar (selector de guardado compartible,
+  p. ej. SAF `CreateDocument` o compartir archivo) e importar (`OpenDocument`),
+  mostrando resumen de lo importado.
+- Considerar incluir también descuentos y ajustes (radio/corredor) como opciones
+  del mismo export, y no perder datos existentes al importar.
+- Tests unitarios del formato/serialización y de la deduplicación; verificar el
+  flujo completo guardando el archivo en un PC y leyéndolo después.
+
+## Historial
+
+El último ticket cerrado es **FC-025** (rutas favoritas). Las funcionalidades
+implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.

@@ -101,6 +101,9 @@ class MinistryClient @Inject constructor(
         val prices: MutableMap<FuelType, Double> = HashMap()
     )
 
+    // FC-027: si el Geoportal no responde (p. ej. 503 en todas las peticiones),
+    // la caja se resuelve con el catálogo local (estaciones y coordenadas)
+    // en vez de fallar toda la búsqueda.
     /** Estaciones oficiales dentro de la caja, ya normalizadas y con precios. */
     suspend fun stationsInBox(box: GeoBox): List<OfficialStation> = withContext(Dispatchers.IO) {
         val metadata = try {
@@ -113,24 +116,39 @@ class MinistryClient @Inject constructor(
             null
         }
 
-        val pricesById = fetchBoxPrices(box)
-        val result = ArrayList<OfficialStation>(pricesById.size)
-        for ((id, boxPrices) in pricesById) {
-            if (boxPrices.prices.isEmpty()) continue
-            val meta = metadata?.byId?.get(id)
-            val latitude = meta?.latitude ?: boxPrices.latitude
-            val longitude = meta?.longitude ?: boxPrices.longitude
-            if (!box.contains(latitude, longitude)) continue
-            result += OfficialStation(
-                id = id,
-                brand = meta?.brand,
-                address = meta?.address,
-                town = meta?.town,
-                province = meta?.province,
-                latitude = latitude,
-                longitude = longitude,
-                prices = boxPrices.prices
-            )
+        val pricesById = try {
+            fetchBoxPrices(box)
+        } catch (t: Throwable) {
+            // El Geoportal está caído (p. ej. 503 en todas las peticiones):
+            // sin precios en vivo, pero el catálogo local sigue dando
+            // estaciones y coordenadas para la caja.
+            Log.w(TAG, "No se pudieron descargar los precios del Geoportal; se usan estaciones del catálogo", t)
+            AppLogger.warning(TAG, "No se pudieron descargar los precios del Geoportal; se usan estaciones del catálogo", t)
+            null
+        }
+        val result = ArrayList<OfficialStation>()
+        if (pricesById != null) {
+            for ((id, boxPrices) in pricesById) {
+                if (boxPrices.prices.isEmpty()) continue
+                val meta = metadata?.byId?.get(id)
+                val latitude = meta?.latitude ?: boxPrices.latitude
+                val longitude = meta?.longitude ?: boxPrices.longitude
+                if (!box.contains(latitude, longitude)) continue
+                result += OfficialStation(
+                    id = id,
+                    brand = meta?.brand,
+                    address = meta?.address,
+                    town = meta?.town,
+                    province = meta?.province,
+                    latitude = latitude,
+                    longitude = longitude,
+                    prices = boxPrices.prices
+                )
+            }
+        } else if (metadata != null) {
+            // Geoportal caído: usar las estaciones del catálogo dentro de
+            // la caja, sin precios.
+            result += catalogStationsInBox(box, metadata.stations)
         }
         result
     }
@@ -455,6 +473,29 @@ class MinistryClient @Inject constructor(
  * direcciones para intentar IPv6 antes; si la red no tiene IPv6, OkHttp
  * recurre a IPv4 (FastFallback).
  */
+// FC-027: estaciones del catálogo dentro de la caja, sin precios. Se usa
+// cuando el Geoportal no responde y la caja se resuelve con el catálogo.
+internal fun catalogStationsInBox(
+    box: GeoBox,
+    metadata: List<MetaStation>?
+): List<OfficialStation> {
+    if (metadata == null) return emptyList()
+    return metadata
+        .filter { box.contains(it.latitude, it.longitude) }
+        .map { meta ->
+            OfficialStation(
+                id = meta.id,
+                brand = meta.brand,
+                address = meta.address,
+                town = meta.town,
+                province = meta.province,
+                latitude = meta.latitude,
+                longitude = meta.longitude,
+                prices = emptyMap()
+            )
+        }
+}
+
 private object Ipv6FirstDns : Dns {
     override fun lookup(hostname: String): List<InetAddress> =
         Dns.SYSTEM.lookup(hostname).sortedBy { address ->

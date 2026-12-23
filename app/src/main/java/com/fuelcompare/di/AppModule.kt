@@ -3,6 +3,7 @@ package com.fuelcompare.di
 import android.content.Context
 import com.fuelcompare.data.local.AppSettingsDao
 import com.fuelcompare.data.local.DiscountDao
+import com.fuelcompare.data.local.FavoriteRouteDao
 import com.fuelcompare.data.local.FuelDao
 import com.fuelcompare.data.local.FuelDatabase
 import com.fuelcompare.data.local.RefuelDao
@@ -16,6 +17,8 @@ import com.fuelcompare.data.remote.CartoCiudadApi
 import com.fuelcompare.data.remote.NominatimApi
 import com.fuelcompare.data.remote.PhotonApi
 import com.fuelcompare.data.remote.ValhallaApi
+import com.fuelcompare.data.repository.FavoriteRouteRepository
+import com.fuelcompare.data.repository.FavoriteRouteRepositoryImpl
 import com.fuelcompare.data.repository.FuelRepository
 import com.fuelcompare.data.repository.FuelRepositoryImpl
 import com.fuelcompare.data.repository.StationRepository
@@ -51,6 +54,7 @@ object AppModule {
     @Provides fun stationPriceDao(db: FuelDatabase): StationPriceDao = db.stationPriceDao()
     @Provides fun discountDao(db: FuelDatabase): DiscountDao = db.discountDao()
     @Provides fun appSettingsDao(db: FuelDatabase): AppSettingsDao = db.appSettingsDao()
+    @Provides fun favoriteRouteDao(db: FuelDatabase): FavoriteRouteDao = db.favoriteRouteDao()
 
     @Provides
     @Singleton
@@ -136,4 +140,9 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindSettingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
+
+    // FC-025: rutas favoritas.
+    @Binds
+    @Singleton
+    abstract fun bindFavoriteRouteRepository(impl: FavoriteRouteRepositoryImpl): FavoriteRouteRepository
 }

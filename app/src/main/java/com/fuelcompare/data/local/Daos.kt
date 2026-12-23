@@ -9,6 +9,7 @@ import androidx.room.Update
 import androidx.room.Upsert
 import com.fuelcompare.data.model.AppSetting
 import com.fuelcompare.data.model.Discount
+import com.fuelcompare.data.model.FavoriteRoute
 import com.fuelcompare.data.model.Fuel
 import com.fuelcompare.data.model.Refuel
 import com.fuelcompare.data.model.Station
@@ -159,4 +160,16 @@ interface AppSettingsDao {
     fun observe(key: String): Flow<String?>
 
     @Upsert suspend fun put(setting: AppSetting)
+}
+
+@Dao
+interface FavoriteRouteDao {
+    @Query("SELECT * FROM favorite_routes ORDER BY createdAt DESC, id DESC")
+    fun observeAll(): Flow<List<FavoriteRoute>>
+
+    @Query("SELECT * FROM favorite_routes ORDER BY createdAt DESC, id DESC")
+    suspend fun getAll(): List<FavoriteRoute>
+
+    @Insert suspend fun insert(route: FavoriteRoute): Long
+    @Delete suspend fun delete(route: FavoriteRoute)
 }

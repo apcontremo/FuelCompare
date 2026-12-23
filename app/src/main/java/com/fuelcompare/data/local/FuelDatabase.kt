@@ -9,6 +9,7 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.fuelcompare.data.model.AppSetting
 import com.fuelcompare.data.model.Discount
+import com.fuelcompare.data.model.FavoriteRoute
 import com.fuelcompare.data.model.Fuel
 import com.fuelcompare.data.model.Refuel
 import com.fuelcompare.data.model.Station
@@ -23,9 +24,10 @@ import com.fuelcompare.data.model.Vehicle
         Station::class,
         StationPrice::class,
         Discount::class,
-        AppSetting::class
+        AppSetting::class,
+        FavoriteRoute::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -37,6 +39,7 @@ abstract class FuelDatabase : RoomDatabase() {
     abstract fun stationPriceDao(): StationPriceDao
     abstract fun discountDao(): DiscountDao
     abstract fun appSettingsDao(): AppSettingsDao
+    abstract fun favoriteRouteDao(): FavoriteRouteDao
 
     companion object {
         /** Añade el vehículo favorito sin perder los datos existentes. */
@@ -46,9 +49,32 @@ abstract class FuelDatabase : RoomDatabase() {
             }
         }
 
+        /** FC-025: añade la tabla de rutas favoritas sin perder los datos existentes. */
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `favorite_routes` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`name` TEXT NOT NULL, " +
+                        "`originText` TEXT NOT NULL, " +
+                        "`originLat` REAL, " +
+                        "`originLon` REAL, " +
+                        "`destinationText` TEXT NOT NULL, " +
+                        "`destinationLat` REAL, " +
+                        "`destinationLon` REAL, " +
+                        "`waypointText` TEXT, " +
+                        "`waypointLat` REAL, " +
+                        "`waypointLon` REAL, " +
+                        "`corridorMeters` INTEGER NOT NULL, " +
+                        "`selectedVehicleId` INTEGER, " +
+                        "`createdAt` INTEGER NOT NULL)"
+                )
+            }
+        }
+
         fun build(context: Context): FuelDatabase =
             Room.databaseBuilder(context, FuelDatabase::class.java, "fuelcompare.db")
-                .addMigrations(MIGRATION_1_2)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                 .fallbackToDestructiveMigration()
                 .build()
     }
