@@ -3,6 +3,8 @@
 Este archivo lista las funcionalidades futuras y pendientes de implementar.
 Cuando una tarea se implementa, se **borra de aquí** y se documenta en `HANDOFF.md`
 (estado real del proyecto) y, si aplica, en `ARCHITECTURE.md` / `README.md`.
+Nunca se borra una entrada de `todo.md` sin confirmación explícita del
+usuario; si no se valida, la entrada debe permanecer.
 
 ## Convención de tickets
 

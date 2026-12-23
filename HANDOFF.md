@@ -80,7 +80,8 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-030**.
 
-Al cerrar un ticket:
+Al cerrar un ticket (solo con confirmación explícita del usuario; si no se
+valida, la entrada debe permanecer en `todo.md`):
 1. Se borra de `todo.md`.
 2. Se documenta aquí con el ticket y los ficheros principales.
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
