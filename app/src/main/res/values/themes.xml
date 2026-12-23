@@ -1,4 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.FuelCompare" parent="android:Theme.Material.Light.NoActionBar" />
+    <color name="app_window_background">#0B1116</color>
+    <style name="Theme.FuelCompare" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/app_window_background</item>
+        <item name="android:statusBarColor">@color/app_window_background</item>
+        <item name="android:navigationBarColor">@color/app_window_background</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>

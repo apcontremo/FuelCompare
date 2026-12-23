@@ -21,7 +21,6 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -55,6 +54,7 @@ import com.fuelcompare.ui.dateLabel
 import com.fuelcompare.ui.labelEs
 import com.fuelcompare.ui.liters
 import com.fuelcompare.ui.money
+import com.fuelcompare.ui.theme.GlassCard
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
@@ -212,7 +212,7 @@ private fun FuelCard(
     onDeleteRefuel: (Refuel) -> Unit,
     onDeleteFuel: () -> Unit
 ) {
-    Card(Modifier.fillMaxWidth()) {
+    GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Row(
                 Modifier.fillMaxWidth(),

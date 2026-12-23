@@ -503,7 +503,8 @@ app/src/main/java/com/fuelcompare/
       VehiclesScreen.kt          + VehiclesViewModel.kt   (lista/alta/edición/borrado vehículos)
       VehicleDetailScreen.kt     + VehicleDetailViewModel.kt (combustibles, repostajes, refs)
       SettingsScreen.kt          + ...
-    theme/Theme.kt
+    theme/Theme.kt + theme/Glass.kt   (tema oscuro "cristal" + GlassCard)
+app/src/main/res/drawable-nodpi/fondo_carretera.jpg  (foto de fondo)
   domain/
     PricingEngine.kt             precio efectivo / descuentos
     CostEngine.kt                coste/km, 100 km, depósito, mensual, desvío

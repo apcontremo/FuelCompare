@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +52,7 @@ import com.fuelcompare.data.remote.ConsumptionReference
 import com.fuelcompare.data.remote.displayLabel
 import com.fuelcompare.domain.derivedVehicleName
 import com.fuelcompare.domain.effectiveVehicleName
+import com.fuelcompare.ui.theme.GlassCard
 
 @Composable
 private fun consumption(l100: Double): String =
@@ -223,7 +223,7 @@ private fun VehicleRow(
     onDelete: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
-    Card(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onOpen),

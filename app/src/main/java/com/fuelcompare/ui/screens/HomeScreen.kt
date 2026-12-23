@@ -6,7 +6,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,8 +29,6 @@ import androidx.compose.material.icons.filled.Navigation
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -69,6 +66,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
+import com.fuelcompare.ui.theme.GlassCard
 import com.fuelcompare.ui.labelEs
 import com.fuelcompare.ui.pricePerLiter
 import com.google.android.gms.location.LocationServices
@@ -411,7 +409,7 @@ fun HomeScreen(
                         )
                         searchResults.take(10).forEach { result ->
                             val station = result.station
-                            Card(
+                            GlassCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(top = 4.dp)
@@ -1045,7 +1043,7 @@ private fun RecommendationCard(
     state: HomeUiState
 ) {
     val context = LocalContext.current
-    Card(modifier = Modifier.fillMaxWidth()) {
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(
                 "La opción más económica por km",
@@ -1355,13 +1353,9 @@ private fun NearbyStationCard(
         }
     } else null
 
-    Card(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (boxColor != null) boxColor.copy(alpha = 0.08f)
-            else MaterialTheme.colorScheme.surface
-        ),
-        border = if (boxColor != null) BorderStroke(2.dp, boxColor) else null
+        accent = boxColor
     ) {
         Column(Modifier.padding(12.dp)) {
             Row(
@@ -1557,7 +1551,7 @@ private fun InfoCard(
     showVehiclesAction: Boolean,
     onOpenVehicles: () -> Unit
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(message, style = MaterialTheme.typography.bodyMedium)
             if (showVehiclesAction) {
@@ -1572,7 +1566,7 @@ private fun InfoCard(
 
 @Composable
 private fun ErrorCard(message: String, onRetry: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(
                 message,

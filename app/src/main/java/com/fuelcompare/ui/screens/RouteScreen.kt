@@ -1,6 +1,5 @@
 package com.fuelcompare.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -21,8 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -48,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.fuelcompare.data.model.Station
 import com.fuelcompare.domain.RouteDetour
+import com.fuelcompare.ui.theme.GlassCard
 import com.fuelcompare.ui.pricePerLiter
 import com.fuelcompare.utils.AppLogger
 import android.content.Context
@@ -201,6 +199,7 @@ fun RouteScreen(
         modifier = Modifier
             .fillMaxSize()
             .padding(padding)
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
             .verticalScroll(rememberScrollState())
     ) {
         Text("Ruta y gasolineras", style = MaterialTheme.typography.headlineSmall)
@@ -428,9 +427,9 @@ fun RouteScreen(
         }
 
         state.error?.let { error ->
-            Card(
+            GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
+                accent = MaterialTheme.colorScheme.error
             ) {
                 Text(
                     text = error,
@@ -561,12 +560,9 @@ private fun StationRouteCard(
     context: android.content.Context,
     boxColor: Color
 ) {
-    Card(
+    GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = boxColor.copy(alpha = 0.08f)
-        ),
-        border = BorderStroke(2.dp, boxColor)
+        accent = boxColor
     ) {
         Column(Modifier.padding(12.dp)) {
             Row(

@@ -94,6 +94,17 @@ nunca se guarda el consumo eléctrico en kWh/100 km como L/100 km. La interfaz
 y hay cachés en memoria (búsquedas 5 min, sesión y modelos) para no repetir
 peticiones.
 
+## Interfaz
+
+El tema (`ui/theme/Theme.kt`) usa siempre el esquema oscuro y dibuja la foto
+`res/drawable-nodpi/fondo_carretera.jpg` a pantalla completa con un velo
+degradado oscuro encima. Las tarjetas usan `GlassCard` (`ui/theme/Glass.kt`):
+paneles oscuros translúcidos con borde claro y esquinas redondeadas; el
+parámetro opcional `accent` los tiñe y colorea el borde (verde/ámbar/rojo para
+las gasolineras de Hoy y Ruta). La barra inferior, los diálogos y los campos
+mantienen fondos oscuros semitransparentes para que el texto sea legible sobre
+la foto.
+
 ## Estado actual (esqueleto funcional)
 
 - [x] Proyecto Gradle + Hilt + Room + Compose compilando
@@ -109,6 +120,7 @@ peticiones.
 - [x] Gestión de descuentos en UI
 - [x] Mapas en Hoy y Ruta (OSMDroid)
 - [x] Búsqueda online de consumos de referencia en IDAE (FC-007), sin catálogo local; la referencia elegida se guarda en Room con el vehículo
+- [x] Interfaz "cristal": foto de carretera de fondo, tema oscuro translúcido y tarjetas `GlassCard`
 - [x] Tests JUnit del núcleo (+ GeoBox, parsing decimales, ordenación de ruta)
 - [x] Gasolineras integradas en "Hoy" como pantalla de gasolineras (FC-003 descartada como pantalla dedicada; el buscador por nombre también consulta estaciones fuera del radio)
 - [ ] Ajustes persistentes (radio, km/mes, corredor) (FC-002)
