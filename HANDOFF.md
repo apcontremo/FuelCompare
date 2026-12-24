@@ -88,7 +88,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 ### 🎫 Tickets
 
-Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-031**.
+Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-032**.
 
 Al cerrar un ticket (solo con confirmación explícita del usuario; si no se
 valida, la entrada debe permanecer en `todo.md`):
@@ -157,7 +157,7 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
-1. **FC-026 y FC-028 (pendientes en `todo.md`):** exportar/importar datos (vehículos con combustibles/repostajes, rutas favoritas y gasolineras favoritas, ampliable a descuentos/ajustes) a un archivo portable para cambiar de móvil con transferencia válida de ordenador a ordenador; y revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches). Siguiente número libre de ticket: **FC-031**.
+1. **FC-026 y FC-028 (pendientes en `todo.md`):** exportar/importar datos (vehículos con combustibles/repostajes, rutas favoritas y gasolineras favoritas, ampliable a descuentos/ajustes) a un archivo portable para cambiar de móvil con transferencia válida de ordenador a ordenador; y revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches). Siguiente número libre de ticket: **FC-032**.
 
 ---
 

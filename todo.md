@@ -16,7 +16,7 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-031**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-032**.
 
 ## Pendientes (por prioridad)
 
@@ -55,8 +55,23 @@ se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
 - Cuando aparece más de un coche (selección de vehículo en Hoy/Ruta: preselección,
   filtros y cálculo por vehículo).
 
+### FC-031 — Coche eléctrico: consumo en kWh/100 km y coste/km
+
+El modelo de consumo solo entiende L/100 km. Para el combustible eléctrico
+(`FuelType.ELECTRIC`) la fuente IDAE no aporta `averageL100`/`minL100`/`maxL100`,
+así que un vehículo eléctrico se trata como "sin combustible válido" y la app
+cae en el modo "Todos" (muestra todas las estaciones y precios, sin coste/km).
+
+Alcance mínimo:
+- Estender los datos de consumo de los eléctricos con kWh/100 km (o energía por
+  km) y un precio por kWh (o por unidad de energía), si la fuente disponible lo
+  aporta.
+- Calcular el coste/km del eléctrico en los cálculos por km (precio efectivo ×
+  consumo en kWh/100 km, con las unidades adecuadas), incluidos desvío,
+  ranking y desempate.
+- Permitir introducir el consumo manualmente para el eléctrico.
+- Tests unitarios del cálculo y del filtrado por vehículo.
+
 ## Historial
 
-El último ticket cerrado es **FC-030** (sin vehículo ni combustible válido: todas las estaciones y precios; permiso de ubicación sin precisión)
-en Ruta y precios ante 503 parcial del Geoportal). Las funcionalidades
-implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-030** (sin vehículo ni combustible válido: todas las estaciones y precios; permiso de ubicación sin precisión). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
