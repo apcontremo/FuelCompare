@@ -55,16 +55,8 @@ se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
 - Cuando aparece más de un coche (selección de vehículo en Hoy/Ruta: preselección,
   filtros y cálculo por vehículo).
 
-### FC-029 — Ruta: selección de combustibles por vehículo
-
-En la vista de Ruta, si un vehículo tiene más de un combustible, debe poder
-elegirse cualquiera de ellos o ambos a la vez (multi-selección de combustibles
-del vehículo seleccionado), igual que en el buscador de "Hoy". Ejemplo: con un
-vehículo con glp y gasolina, puede mostrarse solo la opción de gasolina si la
-gasolinera barata solo ofrece ese combustible.
-
 ## Historial
 
-El último ticket cerrado es **FC-027** (fallback ante caída del Geoportal). Las
-funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí
-un historial.
+El último ticket cerrado es **FC-029** (selección de combustibles por vehículo
+en Ruta y precios ante 503 parcial del Geoportal). Las funcionalidades
+implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.

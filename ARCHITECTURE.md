@@ -14,7 +14,7 @@ domain/        Lógica pura y testeable (sin Android)
 data/
   ├─ model/     entidades Room
   ├─ local/     DAOs + FuelDatabase
-  ├─ cache/     SearchCache (FC-013: cajas Ministerio, rutas y distancias en disco, TTL 1 h/medianoche)
+  ├─ cache/     SearchCache (FC-013: cajas Ministerio, rutas y distancias en disco, TTL 1 h/medianoche; FC-029: solo cachea cajas completas y permite completar precios con cachés anteriores)
   ├─ remote/    Ministerio/Geoportal, Overpass (OSM), Valhalla (rutas), geocodificadores (Photon/CartoCiudad/Nominatim), ReferenceSource (búsqueda online IDAE)
   └─ repository/ FuelRepository, StationRepository (con SearchCache), SettingsRepository, FavoriteRouteRepository
 di/            módulos Hilt
@@ -87,9 +87,19 @@ Varios descuentos aplicables: se suman porcentajes y lineales (documentado en
    geocodificar si hay coordenadas, restaura corredor/vehículo y recalcula) o
    borrarla. Los duplicados se detectan normalizando los textos de
    origen/destino/parada.
+7. Selección de combustible en Ruta (FC-029): `FuelTypeSelector`/`fuelTypesForVehicle`
+   (`FuelFilter.kt`) ofrecen el mismo selector `Todos` + combustibles del
+   vehículo que en Hoy. `RouteViewModel` filtra las opciones con
+   `filterRouteStationsByFuel` y elimina las estaciones sin opciones
+   (`withFuelOptionsOnly`); si el filtro queda vacío se muestra
+   `No hay estaciones de servicio para "<combustible>"`. Al cargar una ruta
+   favorita o cambiar de vehículo se vuelve a `Todos`.
    Nota: si el Geoportal no responde (p. ej. 503 en todas las peticiones),
    las estaciones de la caja se toman del catálogo local (CSV en caché,
-   estaciones y coordenadas) sin precios (FC-027).
+   estaciones y coordenadas) sin precios (FC-027). Si responde 503 solo en
+   algunos productos, `MinistryClient` marca la caja como incompleta, no se
+   cachea, `persistOfficials` conserva los precios por tipo que ya hubiera y
+   los huecos se completan con cachés anteriores (`mergeOfficialStationsWithCache`).
 
 ### Consumos de referencia
 `IdaeOnlineReferenceSource` busca online en la base de datos pública WLTP del
@@ -128,6 +138,7 @@ la foto.
 - [x] Gasolineras cercanas integradas en "Hoy" con opciones de combustible por coche y coste/km
 - [x] Pantalla de ruta origen/destino + corredor (Valhalla)
 - [x] Rutas favoritas: guardar, recargar y borrar desde Ruta (FC-025)
+- [x] Ruta: selección de combustibles por vehículo y precios resistentes a 503 parcial (FC-029)
 - [x] Gestión de descuentos en UI
 - [x] Mapas en Hoy y Ruta (OSMDroid)
 - [x] Búsqueda online de consumos de referencia en IDAE (FC-007), sin catálogo local; la referencia elegida se guarda en Room con el vehículo

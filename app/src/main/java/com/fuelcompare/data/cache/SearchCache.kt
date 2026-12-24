@@ -88,7 +88,10 @@ class SearchCache @Inject constructor(
 
     private data class StationsEntry(
         val createdAt: Long,
-        val stations: List<OfficialStation>
+        val stations: List<OfficialStation>,
+        // FC-029: entradas antiguas (sin este campo) se consideran incompletas
+        // y se vuelven a consultar.
+        val complete: Boolean = false
     )
 
     private data class CachedPoint(val lat: Double, val lon: Double)
@@ -107,15 +110,72 @@ class SearchCache @Inject constructor(
 
     suspend fun getStationsInBox(key: String): List<OfficialStation>? =
         readFresh(CATEGORY_STATIONS, key, StationsEntry::class.java) { it.createdAt }
+            ?.takeIf { it.complete }
             ?.stations
 
     suspend fun putStationsInBox(key: String, stations: List<OfficialStation>) {
         writeEntry(
             CATEGORY_STATIONS,
             key,
-            StationsEntry(System.currentTimeMillis(), stations)
+            StationsEntry(System.currentTimeMillis(), stations, complete = true)
         )
     }
+
+    /**
+     * FC-029: estaciones de la caja presentes en cualquier caché anterior
+     * (aunque haya caducado), uniendo precios por estación y tipo y quedándose
+     * con el más reciente. Se usa como respaldo cuando el Geoportal responde
+     * solo parte de los productos.
+     */
+    suspend fun getStationsInBoxFallback(box: GeoBox): List<OfficialStation> =
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                val dir = File(rootDir, CATEGORY_STATIONS)
+                val files = dir.listFiles { file ->
+                    file.isFile && file.name.endsWith(".json")
+                } ?: return@withLock emptyList()
+
+                data class Acc(
+                    var createdAt: Long,
+                    var station: OfficialStation,
+                    val prices: MutableMap<com.fuelcompare.data.model.FuelType, Pair<Long, Double>>
+                )
+
+                val acc = LinkedHashMap<String, Acc>()
+                for (file in files) {
+                    val entry = runCatching {
+                        file.readText().let { gson.fromJson(it, StationsEntry::class.java) }
+                    }.getOrNull() ?: continue
+                    for (station in entry.stations) {
+                        if (!box.contains(station.latitude, station.longitude)) continue
+                        val current = acc[station.id]
+                        if (current == null) {
+                            acc[station.id] = Acc(
+                                createdAt = entry.createdAt,
+                                station = station,
+                                prices = station.prices.mapValues { entry.createdAt to it.value }.toMutableMap()
+                            )
+                        } else {
+                            if (entry.createdAt >= current.createdAt) {
+                                current.createdAt = entry.createdAt
+                                current.station = station
+                            }
+                            for ((type, price) in station.prices) {
+                                val prev = current.prices[type]
+                                if (prev == null || entry.createdAt >= prev.first) {
+                                    current.prices[type] = entry.createdAt to price
+                                }
+                            }
+                        }
+                    }
+                }
+                acc.values.map { item ->
+                    item.station.copy(
+                        prices = item.prices.mapValues { (_, value) -> value.second }
+                    )
+                }
+            }
+        }
 
     suspend fun getRoute(key: String): RouteResult? {
         val entry = readFresh(CATEGORY_ROUTES, key, RouteEntry::class.java) { it.createdAt }

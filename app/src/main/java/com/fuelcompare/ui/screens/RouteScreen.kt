@@ -51,6 +51,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.fuelcompare.data.model.FavoriteRoute
 import com.fuelcompare.data.model.Station
 import com.fuelcompare.domain.RouteDetour
+import com.fuelcompare.ui.labelEs
 import com.fuelcompare.ui.theme.GlassCard
 import com.fuelcompare.ui.pricePerLiter
 import com.fuelcompare.utils.AppLogger
@@ -173,12 +174,18 @@ fun RouteScreen(
         state.stations.isNotEmpty() ||
         state.routePolyline.isNotEmpty()
 
+    // FC-029: filtro por combustible del vehículo, igual que en Hoy.
+    val filteredStations = filterRouteStationsByFuel(state.stations, state.selectedFuelType)
+        .sortedForRoute()
     val displayStations = if (mapStationLimit > 0) {
-        state.stations.take(mapStationLimit)
+        filteredStations.take(mapStationLimit)
     } else {
-        state.stations
+        filteredStations
     }
     val displayedStationIds = displayStations.map { it.station.id }
+    val noStationsText = state.selectedFuelType?.let { fuelType ->
+        "No hay estaciones de servicio para \"${fuelType.labelEs()}\""
+    } ?: "No hay estaciones de servicio en este corredor."
 
     // FC-011: calcular el desvío real (waypoint) solo de las estaciones mostradas.
     LaunchedEffect(state.routePolyline, displayedStationIds) {
@@ -240,6 +247,14 @@ fun RouteScreen(
 
         Spacer(Modifier.height(8.dp))
 
+        // FC-029: selector de combustible por vehículo (misma mecánica que Hoy).
+        FuelTypeSelector(
+            selectedFuelType = state.selectedFuelType,
+            availableFuelTypes = fuelTypesForVehicle(state.fuels, selectedVehicleId),
+            onSelect = { viewModel.setFuelTypeFilter(it) }
+        )
+        Spacer(Modifier.height(8.dp))
+
         // FC-025: rutas favoritas para recargarlas con un toque.
         if (state.favoriteRoutes.isNotEmpty()) {
             FavoriteRoutesCard(
@@ -256,6 +271,7 @@ fun RouteScreen(
                     }
                     selectedVehicleId = validVehicleId
                     vehicleChosenByUser = true
+                    viewModel.setFuelTypeFilter(null)
                     viewModel.setCorridorMeters(route.corridorMeters)
                     showSearchForm = false
                     viewModel.calculateFavoriteRoute(route)
@@ -289,6 +305,9 @@ fun RouteScreen(
                         selected = selectedVehicleId == vehicle.id,
                         onClick = {
                             vehicleChosenByUser = true
+                            if (selectedVehicleId != vehicle.id) {
+                                viewModel.setFuelTypeFilter(null)
+                            }
                             selectedVehicleId = vehicle.id
                             keyboardController?.hide()
                         },
@@ -584,15 +603,15 @@ fun RouteScreen(
                         .height(360.dp)
                         .clipToBounds()
                 )
-                if (state.stations.isEmpty()) {
+                if (filteredStations.isEmpty()) {
                     Text(
-                        "No hay gasolineras en este corredor.",
+                        noStationsText,
                         style = MaterialTheme.typography.bodyMedium
                     )
                 }
-            } else if (state.stations.isEmpty()) {
+            } else if (filteredStations.isEmpty()) {
                 Text(
-                    "No hay gasolineras en este corredor.",
+                    noStationsText,
                     style = MaterialTheme.typography.bodyMedium
                 )
             } else {

@@ -15,6 +15,15 @@ data class OfficialStation(
 )
 
 /**
+ * Resultado de una caja del Geoportal. [pricesComplete] es false si algún
+ * producto falló (p. ej. 503 parcial) o si se usó el catálogo sin precios.
+ */
+data class StationsInBoxResult(
+    val stations: List<OfficialStation>,
+    val pricesComplete: Boolean
+)
+
+/**
  * Convierte "1,459" (coma decimal) o "1.459" en Double.
  * Si hay coma, los puntos se tratan como separadores de miles; si no, el punto
  * se respeta como separador decimal.

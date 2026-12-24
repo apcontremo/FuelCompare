@@ -104,8 +104,10 @@ class MinistryClient @Inject constructor(
     // FC-027: si el Geoportal no responde (p. ej. 503 en todas las peticiones),
     // la caja se resuelve con el catálogo local (estaciones y coordenadas)
     // en vez de fallar toda la búsqueda.
+    // FC-029: informa de si los precios están completos; una respuesta parcial
+    // (algunos productos con 503) no debe cachearse como si fuera completa.
     /** Estaciones oficiales dentro de la caja, ya normalizadas y con precios. */
-    suspend fun stationsInBox(box: GeoBox): List<OfficialStation> = withContext(Dispatchers.IO) {
+    suspend fun stationsInBox(box: GeoBox): StationsInBoxResult = withContext(Dispatchers.IO) {
         val metadata = try {
             stationsMetadata()
         } catch (t: Throwable) {
@@ -116,8 +118,11 @@ class MinistryClient @Inject constructor(
             null
         }
 
+        var pricesComplete = false
         val pricesById = try {
-            fetchBoxPrices(box)
+            val fetched = fetchBoxPrices(box)
+            pricesComplete = fetched.complete
+            fetched.pricesById
         } catch (t: Throwable) {
             // El Geoportal está caído (p. ej. 503 en todas las peticiones):
             // sin precios en vivo, pero el catálogo local sigue dando
@@ -150,7 +155,10 @@ class MinistryClient @Inject constructor(
             // la caja, sin precios.
             result += catalogStationsInBox(box, metadata.stations)
         }
-        result
+        StationsInBoxResult(
+            stations = result,
+            pricesComplete = pricesComplete && pricesById != null
+        )
     }
 
     /** Busca estaciones por marca, dirección, municipio, localidad o provincia. */
@@ -267,7 +275,12 @@ class MinistryClient @Inject constructor(
     // Precios por bounding box (mapa)
     // ---------------------------------------------------------------------
 
-    private suspend fun fetchBoxPrices(box: GeoBox): Map<String, BoxPrices> = coroutineScope {
+    private data class BoxPricesResult(
+        val pricesById: Map<String, BoxPrices>,
+        val complete: Boolean
+    )
+
+    private suspend fun fetchBoxPrices(box: GeoBox): BoxPricesResult = coroutineScope {
         val outcomes = PRODUCT_FUELS.map { (productId, fuelType) ->
             async(Dispatchers.IO) {
                 fuelType to runCatching { fetchProductInBox(box, productId) }
@@ -281,9 +294,11 @@ class MinistryClient @Inject constructor(
         }
 
         val merged = HashMap<String, BoxPrices>()
+        var complete = true
         for ((fuelType, outcome) in outcomes) {
             val stations = outcome.getOrNull()
             if (stations == null) {
+                complete = false
                 Log.w(TAG, "Fallo al descargar precios de $fuelType", outcome.exceptionOrNull())
                 continue
             }
@@ -296,7 +311,7 @@ class MinistryClient @Inject constructor(
                 entry.prices[fuelType] = price
             }
         }
-        merged
+        BoxPricesResult(merged, complete)
     }
 
     private fun fetchProductInBox(box: GeoBox, productId: Int): List<MapStation> =

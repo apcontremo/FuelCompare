@@ -6,6 +6,7 @@ import com.fuelcompare.data.model.Discount
 import com.fuelcompare.data.model.DiscountScope
 import com.fuelcompare.data.model.FavoriteRoute
 import com.fuelcompare.data.model.Fuel
+import com.fuelcompare.data.model.FuelType
 import com.fuelcompare.data.model.Station
 import com.fuelcompare.data.model.StationPrice
 import com.fuelcompare.data.repository.FavoriteRouteRepository
@@ -89,6 +90,27 @@ internal fun List<RouteStationRow>.sortedForRoute(): List<RouteStationRow> =
     )
 
 /**
+ * FC-029: filtra las estaciones de Ruta por el combustible elegido, con el
+ * mismo criterio que Hoy (null = todos). Conserva solo las opciones del
+ * combustible seleccionado y descarta las estaciones que no lo ofrecen.
+ */
+internal fun filterRouteStationsByFuel(
+    stations: List<RouteStationRow>,
+    selectedFuelType: FuelType?
+): List<RouteStationRow> {
+    if (selectedFuelType == null) return stations
+    val label = selectedFuelType.labelEs()
+    return stations.mapNotNull { row ->
+        val filtered = row.options.filter { it.fuelTypeLabel == label }
+        if (filtered.isEmpty()) null else row.copy(options = filtered)
+    }
+}
+
+/** FC-029: oculta las estaciones que no tienen ninguna opción de combustible. */
+internal fun List<RouteStationRow>.withFuelOptionsOnly(): List<RouteStationRow> =
+    filter { it.options.isNotEmpty() }
+
+/**
  * Une dos tramos de ruta (origen → parada y parada → destino) en un único
  * resultado.
  *
@@ -151,6 +173,10 @@ data class RouteUiState(
     val destinationResults: List<PlaceResult> = emptyList(),
     val waypointResults: List<PlaceResult> = emptyList(),
     val vehicles: List<com.fuelcompare.data.model.Vehicle> = emptyList(),
+    /** FC-029: combustibles configurados (para el selector de combustible por vehículo). */
+    val fuels: List<Fuel> = emptyList(),
+    /** FC-029: combustible elegido en Ruta (null = todos), igual que en Hoy. */
+    val selectedFuelType: FuelType? = null,
     val routeDistance: Double = 0.0,
     val routeDuration: Double = 0.0,
     val routePolyline: List<Pair<Double, Double>> = emptyList(),
@@ -196,7 +222,8 @@ class RouteViewModel @Inject constructor(
     init {
         viewModelScope.launch {
             val vehicles = withContext(Dispatchers.IO) { fuelRepository.allVehicles() }
-            _state.value = _state.value.copy(vehicles = vehicles)
+            val fuels = withContext(Dispatchers.IO) { fuelRepository.allFuels() }
+            _state.update { it.copy(vehicles = vehicles, fuels = fuels) }
         }
         // FC-002: recuperar el último corredor de búsqueda guardado.
         viewModelScope.launch {
@@ -219,6 +246,12 @@ class RouteViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.setCorridorMeters(meters)
         }
+    }
+
+    /** FC-029: cambia el filtro de combustible (null = todos), como en Hoy. */
+    fun setFuelTypeFilter(fuelType: FuelType?) {
+        if (_state.value.selectedFuelType == fuelType) return
+        _state.update { it.copy(selectedFuelType = fuelType) }
     }
 
     private data class Snapshot(
@@ -505,7 +538,8 @@ class RouteViewModel @Inject constructor(
                     status = "Cargando ruta favorita…",
                     error = null,
                     activeRoute = null,
-                    favoriteNotice = null
+                    favoriteNotice = null,
+                    selectedFuelType = null
                 )
             }
             try {
@@ -674,7 +708,7 @@ class RouteViewModel @Inject constructor(
 
         val options = buildFuelOptions(snapshot, stations.map { it.station }, distances, selectedVehicleId)
 
-        val rows = stations.map { swd ->
+        val allRows = stations.map { swd ->
             val station = swd.station
             val stationOptions = options
                 .filter { it.stationId == station.id }
@@ -685,7 +719,9 @@ class RouteViewModel @Inject constructor(
                 alongRouteMeters = swd.alongRouteMeters,
                 options = stationOptions
             )
-        }.sortedForRoute()
+        }
+        // FC-029: no se muestran estaciones sin ninguna opción de combustible.
+        val rows = allRows.withFuelOptionsOnly().sortedForRoute()
 
         // FC-011: guarda la ruta base para calcular desvíos reales con waypoint.
         val baseLocations = buildList {
@@ -699,7 +735,7 @@ class RouteViewModel @Inject constructor(
 
         // FC-027: si la ruta se calculó pero ninguna estación tiene opciones
         // de combustible (p. ej. Geoportal caído y solo hay catálogo), avisamos.
-        val withoutFuelOptions = rows.isNotEmpty() && rows.none { it.options.isNotEmpty() }
+        val withoutFuelOptions = allRows.isNotEmpty() && rows.isEmpty()
 
         _state.value = _state.value.copy(
             loading = false,
@@ -711,6 +747,8 @@ class RouteViewModel @Inject constructor(
             routeDistance = routeResult.route.distanceMeters,
             routeDuration = routeResult.route.durationSeconds,
             routePolyline = routeResult.route.polyline,
+            vehicles = snapshot.vehicles,
+            fuels = snapshot.fuels,
             stations = rows,
             activeRoute = RouteDraft(
                 originText = originText,

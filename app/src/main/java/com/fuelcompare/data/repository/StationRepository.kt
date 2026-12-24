@@ -86,6 +86,39 @@ data class RouteStationsResult(
     val stations: List<StationWithDistance>
 )
 
+/**
+ * FC-029: completa una respuesta parcial (o de catálogo sin precios) con los
+ * precios de la caché anterior, prefiriendo siempre los precios en vivo y
+ * añadiendo estaciones cacheadas que la respuesta parcial no incluyera.
+ */
+internal fun mergeOfficialStationsWithCache(
+    live: List<OfficialStation>,
+    cached: List<OfficialStation>
+): List<OfficialStation> {
+    if (cached.isEmpty()) return live
+    val cachedById = cached.associateBy { it.id }
+    val merged = LinkedHashMap<String, OfficialStation>(live.size + cached.size)
+    for (station in live) {
+        val old = cachedById[station.id]
+        if (old == null) {
+            merged[station.id] = station
+        } else {
+            val missing = old.prices.filterKeys { it !in station.prices }
+            merged[station.id] = if (missing.isEmpty()) {
+                station
+            } else {
+                station.copy(prices = station.prices + missing)
+            }
+        }
+    }
+    for (old in cached) {
+        if (old.id !in merged && old.prices.isNotEmpty()) {
+            merged[old.id] = old
+        }
+    }
+    return merged.values.toList()
+}
+
 @Singleton
 class StationRepositoryImpl @Inject constructor(
     private val ministryClient: MinistryClient,
@@ -264,11 +297,19 @@ class StationRepositoryImpl @Inject constructor(
     // FC-027: solo se cachea el resultado si trae precios; si el Geoportal
     // está caído se sirven estaciones del catálogo sin precios y no se
     // cachea, para que la próxima consulta reintente con precios.
+    // FC-029: tampoco se cachea una respuesta parcial; además se completan los
+    // precios que falten con cachés anteriores para no perderlos por un 503.
     private suspend fun stationsInBoxCached(box: GeoBox): List<OfficialStation> {
         val key = CacheKeys.stationsInBox(box)
         searchCache.getStationsInBox(key)?.let { return it }
-        val stations = ministryClient.stationsInBox(box)
-        if (stations.any { it.prices.isNotEmpty() }) {
+        val result = ministryClient.stationsInBox(box)
+        val stations = if (result.pricesComplete) {
+            result.stations
+        } else {
+            val cached = searchCache.getStationsInBoxFallback(box)
+            mergeOfficialStationsWithCache(result.stations, cached)
+        }
+        if (result.pricesComplete && stations.any { it.prices.isNotEmpty() }) {
             searchCache.putStationsInBox(key, stations)
         }
         return stations
@@ -362,21 +403,39 @@ class StationRepositoryImpl @Inject constructor(
 
         val stationIds = result.values.map { it.id }
         if (stationIds.isNotEmpty()) {
-            // Se reemplazan solo los precios oficiales; los manuales se conservan.
-            stationIds.chunked(SQL_CHUNK).forEach { stationPriceDao.deleteOfficialPricesFor(it) }
-            val prices = ArrayList<StationPrice>(stationIds.size * 4)
-            for (official in officials) {
-                val station = result[official.id] ?: continue
-                for ((type, price) in official.prices) {
-                    prices += StationPrice(
-                        stationId = station.id,
-                        fuelType = type,
-                        pricePerLiter = price,
-                        isManual = false
-                    )
+            // FC-029: se actualizan solo los precios recibidos; los tipos no
+            // devueltos (p. ej. por un 503 parcial de un producto) se conservan,
+            // igual que los manuales. Así no se pierden precios buenos.
+            val nowUpdated = System.currentTimeMillis()
+            stationIds.chunked(SQL_CHUNK).forEach { chunk ->
+                val existingByKey = stationPriceDao.getByStations(chunk)
+                    .associateBy { it.stationId to it.fuelType }
+                val chunkSet = chunk.toSet()
+                val toInsert = ArrayList<StationPrice>()
+                val toUpdate = ArrayList<StationPrice>()
+                for (official in officials) {
+                    val station = result[official.id] ?: continue
+                    if (station.id !in chunkSet) continue
+                    for ((type, price) in official.prices) {
+                        val existing = existingByKey[station.id to type]
+                        when {
+                            existing == null -> toInsert += StationPrice(
+                                stationId = station.id,
+                                fuelType = type,
+                                pricePerLiter = price,
+                                isManual = false,
+                                updatedAt = nowUpdated
+                            )
+                            !existing.isManual && existing.pricePerLiter != price -> toUpdate += existing.copy(
+                                pricePerLiter = price,
+                                updatedAt = nowUpdated
+                            )
+                        }
+                    }
                 }
+                if (toUpdate.isNotEmpty()) stationPriceDao.updateAll(toUpdate)
+                if (toInsert.isNotEmpty()) stationPriceDao.insertAllIgnore(toInsert)
             }
-            if (prices.isNotEmpty()) stationPriceDao.insertAllIgnore(prices)
         }
 
         return result

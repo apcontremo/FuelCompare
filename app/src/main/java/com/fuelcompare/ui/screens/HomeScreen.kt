@@ -258,42 +258,14 @@ fun HomeScreen(
 
         // Selector de combustible
         item {
-            val availableFuelTypes = when (currentSelection) {
-                is VehicleSelection.Single -> state.fuels
-                    .filter { it.vehicleId == currentSelection.vehicleId }
-                    .map { it.type }
-                    .distinct()
-                    .sortedBy { it.labelEs() }
-                else -> state.fuels
-                    .map { it.type }
-                    .distinct()
-                    .sortedBy { it.labelEs() }
-            }
-
-            Column(Modifier.fillMaxWidth()) {
-                Text(
-                    "Combustible para el cálculo",
-                    style = MaterialTheme.typography.labelMedium
-                )
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    FilterChip(
-                        selected = state.selectedFuelType == null,
-                        onClick = { viewModel.setFuelTypeFilter(null) },
-                        label = { Text("Todos") }
-                    )
-                    availableFuelTypes.forEach { fuelType ->
-                        FilterChip(
-                            selected = state.selectedFuelType == fuelType,
-                            onClick = { viewModel.setFuelTypeFilter(fuelType) },
-                            label = { Text(fuelType.labelEs()) }
-                        )
-                    }
-                }
-            }
+            FuelTypeSelector(
+                selectedFuelType = state.selectedFuelType,
+                availableFuelTypes = fuelTypesForVehicle(
+                    state.fuels,
+                    (currentSelection as? VehicleSelection.Single)?.vehicleId
+                ),
+                onSelect = { viewModel.setFuelTypeFilter(it) }
+            )
         }
 
         // Modo coste total con desplazamiento

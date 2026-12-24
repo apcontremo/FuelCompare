@@ -118,6 +118,9 @@ interface StationPriceDao {
     @Query("SELECT * FROM station_prices WHERE stationId = :stationId")
     suspend fun getByStation(stationId: Long): List<StationPrice>
 
+    @Query("SELECT * FROM station_prices WHERE stationId IN (:stationIds)")
+    suspend fun getByStations(stationIds: List<Long>): List<StationPrice>
+
     @Query("SELECT * FROM station_prices")
     suspend fun getAll(): List<StationPrice>
 
@@ -130,6 +133,8 @@ interface StationPriceDao {
     /** Inserta precios oficiales ignorando los que ya existan (p. ej. precios manuales). */
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertAllIgnore(prices: List<StationPrice>)
+
+    @Update suspend fun updateAll(prices: List<StationPrice>)
 
     @Query("DELETE FROM station_prices WHERE stationId = :stationId AND isManual = 0")
     suspend fun deleteOfficialPrices(stationId: Long)

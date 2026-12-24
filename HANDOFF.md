@@ -1,4 +1,6 @@
-# FuelCompare — HANDOFF (última actualización: 23/12/2026)
+# FuelCompare — HANDOFF (última actualización: 24/12/2026)
+
+> APK compilada (debug): `app/build/outputs/apk/debug/app-debug.apk`
 
 > Para el siguiente LLM. Lea este documento antes de tocar código. Tokens limitados:
 > prioriza bases sólidas, compila y prueba antes de seguir.
@@ -15,6 +17,8 @@
 
 ### ✅ Instalación en dispositivo
 
+**APK compilado (debug):** `app/build/outputs/apk/debug/app-debug.apk` (lo genera `./gradlew :app:assembleDebug`).
+
 ```
 export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 ./gradlew :app:assembleDebug
@@ -28,7 +32,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 |---|---|---|
 | **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (activo por defecto, litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos), radio 5/10/20 km (se recuerda el último elegido, FC-002), filtro de favoritas, vista de mapa con rótulo único por estación (FC-024), buscador por nombre con precios/€/km, filtro de las N más baratas y resaltado de cajas verde/ámbar/rojo según rentabilidad (FC-009). |
 | **Vehículos** | ✅ | Lista, alta, **edición**, **borrado** y **coche favorito** (estrella). Alta/edición con **Nombre opcional** (si se deja vacío se deriva de Marca + Modelo), Marca/Modelo obligatorios y Año opcional; **Buscar referencia** con resultados que muestran la revisión y su año (p. ej. `Volkswagen Passat B8 2.0 TDI 190 CV (2017)`) y rellenan marca/modelo/año. El favorito se preselecciona al entrar en "Hoy"; el usuario puede cambiar a otro coche o a "Mis coches". Navegación a detalle. |
-| **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto; se recuerda el último elegido, FC-002), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L · Y km desde el origen`, consumo estimado y **desvío real ida y vuelta** con su coste/litros por combustible (FC-011). Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). Con paradas, los metros "desde el origen" de cada estación se calculan sobre la ruta completa unida (FC-016). **Rutas favoritas (FC-025):** botón "Guardar ruta en favoritas" tras calcular y tarjeta "Rutas favoritas" para recargar con un toque (coordenadas guardadas, corredor y vehículo) o borrar. |
+| **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto; se recuerda el último elegido, FC-002), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L · Y km desde el origen`, consumo estimado y **desvío real ida y vuelta** con su coste/litros por combustible (FC-011). Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). Con paradas, los metros "desde el origen" de cada estación se calculan sobre la ruta completa unida (FC-016). **Rutas favoritas (FC-025):** botón "Guardar ruta en favoritas" tras calcular y tarjeta "Rutas favoritas" para recargar con un toque (coordenadas guardadas, corredor y vehículo) o borrar. **Combustibles por vehículo (FC-029):** selector `Todos` + combustibles del vehículo igual que en Hoy; filtra estaciones/opciones, oculta estaciones sin opciones y avisa `No hay estaciones de servicio para "<combustible>"` si el filtro se queda vacío. |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
 | **Info** | ✅ | Pantalla "Información y créditos", estática: radio de búsqueda, fuentes de precios, gasolineras, rutas, geocodificación, consumos de referencia y funcionamiento. Antes se llamaba "Ajustes" y no tenía nada editable (FC-023). FC-002 se resolvió sin pantalla de ajustes: radio y corredor se recuerdan automáticamente (`km/mes` sigue sin uso). |
 | **Gasolineras** | ✅ | Integrada en "Hoy", que actúa como pantalla de gasolineras: lista cercana, búsqueda por nombre, favoritas y mapa. FC-003 descartada: el buscador por nombre consulta la base local y el Ministerio sin limitarse al radio de búsqueda, para consultar precios de una estación concreta. |
@@ -76,6 +80,8 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 34. **Geoportal caído: fallback a catálogo local (FC-027):** el Geoportal de MITECO está 503 de forma global (todos los endpoints REST, CSV y de precios), así que la creación de ruta fallaba con "Error de red: No se pudieron descargar los precios del Geoportal". Ahora `MinistryClient.stationsInBox` no aborta la caja: si falla la descarga de precios, usa las estaciones del catálogo local (CSV en caché, estaciones y coordenadas) dentro de la caja, sin precios. `StationRepositoryImpl.stationsInBoxCached` solo cachea resultados que traen precios (no cachea el fallback sin precios). `RouteViewModel` muestra el aviso "Sin precios de combustible para las estaciones de la ruta (Geoportal no disponible)." cuando la ruta se calcula pero ninguna estación tiene opciones (RouteScreen ya muestra `state.status`). Si el catálogo local tampoco existe, la caja queda vacía (sin estaciones) pero la ruta se calcula. Build y tests en verde (incluidos los tests del fallback en `CatalogStationsInBoxTest`); la verificación en dispositivo de la ruta con catálogo sin precios queda pendiente mientras el Geoportal siga 503.
 
+35. **Ruta: selección de combustibles por vehículo y precios parciales (24/12/2026, FC-029):** `FuelFilter.kt` centraliza `fuelTypesForVehicle` y `FuelTypeSelector` (selector único `Todos` / combustible, como en Hoy) y lo comparten Hoy y Ruta. En Ruta, `RouteUiState` incorpora `fuels` y `selectedFuelType`; `setFuelTypeFilter` cambia el filtro, `filterRouteStationsByFuel` conserva solo las opciones del combustible elegido y `withFuelOptionsOnly` oculta estaciones sin opciones; al cargar una ruta favorita o cambiar de vehículo se resetea a `Todos`. Si el filtro no deja estaciones se muestra `No hay estaciones de servicio para "<combustible>"`. **Causa del fallo de estaciones en Pontevedra→Salvaterra:** el Geoportal devolvía HTTP 503 parcial por producto (p. ej. gasolina 95/98/GNC fallan y diésel/GLP responden); la app cacheaba la caja parcial como completa y `persistOfficials` borraba los precios de los combustibles no recibidos. Ahora `MinistryClient.stationsInBox` devuelve `StationsInBoxResult(stations, pricesComplete)`; `fetchBoxPrices` marca `complete = false` si falla algún producto; `SearchCache` guarda `complete = true` en cajas nuevas y considera incompletas las antiguas sin ese campo; `stationsInBoxCached` no cachea cajas incompletas y completa las parciales con la caché anterior (`getStationsInBoxFallback` + `mergeOfficialStationsWithCache`, prefiriendo lo recibido en vivo); `persistOfficials` actualiza/inserta solo los precios recibidos por tipo sin borrar los ausentes ni los manuales. Tests nuevos `RouteFuelFilterTest` y `StationPriceMergeTest`; build y 87 tests en verde. Verificado en dispositivo con la ruta favorita Pontevedra→Salvaterra (parada Redondela) y vehículo Citroën C-Élysée GLP+Gasolina 95: `GLP` muestra 2 estaciones (REPSOL Salcedo 1,195 €/L y REPSOL Poio 1,209 €/L), `Gasolina 95` muestra las 35 estaciones del corredor (incluida REPSOL Salcedo a 1,485 €/L) y `Todos` muestra 35.
+
 ### 🎫 Tickets
 
 Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-030**.
@@ -114,6 +120,7 @@ Tickets cerrados:
 | FC-024 | Mapa de Hoy: rótulo único compartido entre marcadores | `HomeScreen.kt` (`StationMapView`, `StationInfoWindow`, `StationMapHolder`) |
 | FC-025 | Rutas favoritas (guardar/cargar/borrar) | `Entities.kt` (`FavoriteRoute`), `Daos.kt` (`FavoriteRouteDao`), `FuelDatabase.kt` (`MIGRATION_2_3`), `FavoriteRouteRepository.kt`, `AppModule.kt`, `RouteViewModel.kt`, `RouteScreen.kt` (`FavoriteRoutesCard`), `FavoriteRouteRepositoryTest.kt` |
 | FC-027 | Geoportal caído: fallback a catálogo local (caja sin precios) | `MinistryClient.kt` (`stationsInBox`, `catalogStationsInBox`), `StationRepository.kt` (`stationsInBoxCached`), `RouteViewModel.kt` (aviso sin precios), `RouteScreen.kt` (muestra `state.status`), `CatalogStationsInBoxTest.kt` |
+| FC-029 | Ruta: selección de combustibles por vehículo y precios parciales del Geoportal | `FuelFilter.kt` (`FuelTypeSelector`, `fuelTypesForVehicle`), `HomeScreen.kt`, `RouteScreen.kt`, `RouteViewModel.kt` (`filterRouteStationsByFuel`, `withFuelOptionsOnly`), `MinistryApi.kt` (`StationsInBoxResult`), `MinistryClient.kt` (`pricesComplete`), `SearchCache.kt` (`complete`, `getStationsInBoxFallback`), `StationRepository.kt` (`mergeOfficialStationsWithCache`, `persistOfficials`), `Daos.kt` (`getByStations`, `updateAll`), `RouteFuelFilterTest.kt`, `StationPriceMergeTest.kt` |
 
 ---
 
@@ -145,7 +152,7 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
-1. **FC-026 (pendiente en `todo.md`):** exportar/importar datos (vehículos con combustibles/repostajes, rutas favoritas y gasolineras favoritas, ampliable a descuentos/ajustes) a un archivo portable para cambiar de móvil con transferencia válida de ordenador a ordenador. Siguiente número libre de ticket: **FC-027**.
+1. **FC-026 y FC-028 (pendientes en `todo.md`):** exportar/importar datos (vehículos con combustibles/repostajes, rutas favoritas y gasolineras favoritas, ampliable a descuentos/ajustes) a un archivo portable para cambiar de móvil con transferencia válida de ordenador a ordenador; y revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches). Siguiente número libre de ticket: **FC-030**.
 
 ---
 
@@ -154,7 +161,8 @@ La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se impl
 ```
 app/src/main/java/com/fuelcompare/ui/screens/
   HomeScreen.kt                + HomeViewModel.kt       (selector coche, opciones combustible, mapa, favoritas)
-  RouteScreen.kt               + RouteViewModel.kt      (ruta origen/destino, corredor, lista/mapa, orden)
+  FuelFilter.kt                (FC-029: FuelTypeSelector y fuelTypesForVehicle compartidos Hoy/Ruta)
+  RouteScreen.kt               + RouteViewModel.kt      (ruta origen/destino, corredor, lista/mapa, orden, filtro de combustible FC-029)
   DiscountsScreen.kt           + DiscountsViewModel.kt  (alta/activación/borrado de descuentos)
   VehiclesScreen.kt            + VehiclesViewModel.kt   (alta/edición/borrado vehículos)
   VehicleDetailScreen.kt       + VehicleDetailViewModel.kt (combustibles, repostajes, búsqueda referencia)
@@ -182,7 +190,7 @@ app/src/main/java/com/fuelcompare/data/remote/
   IdaeParsing.kt               (parseo puro de marcas/modelos/listado/detalle IDAE y mapeo de combustible)
   PhotonApi.kt                 CartoCiudadApi.kt   NominatimApi.kt (geocodificación con respaldo)
 app/src/main/java/com/fuelcompare/data/cache/
-  SearchCache.kt               (FC-013: caché en disco de cajas Ministerio, rutas y distancias Valhalla; TTL 1 h y corte a medianoche)
+  SearchCache.kt               (FC-013: caché en disco de cajas Ministerio, rutas y distancias Valhalla; TTL 1 h y corte a medianoche; FC-029: solo cachea cajas completas y ofrece fallback de precios anteriores)
 app/src/main/java/com/fuelcompare/data/repository/
   FuelRepository.kt            StationRepository.kt (usa MinistryClient + GeoBox + Valhalla + SearchCache)
   SettingsRepository.kt        (FC-002: radio de Hoy y corredor de Ruta en app_settings)
@@ -196,7 +204,9 @@ app/src/test/java/com/fuelcompare/
   data/repository/FavoriteRouteRepositoryTest.kt (FC-025: nombre, duplicados, alta/borrado)
   data/cache/CachePolicyTest.kt (FC-013: caducidad 1 h/medianoche e invalidación de claves)
   ui/screens/RouteSortingTest.kt  (orden por €/km y cercanía)
+  ui/screens/RouteFuelFilterTest.kt (FC-029: filtro por combustible, ocultar sin opciones y combustibles por vehículo)
   ui/screens/RouteLegsMergeTest.kt (mergeRouteLegs: distancias desde el origen)
+  data/repository/StationPriceMergeTest.kt (FC-029: merge de precios parciales con caché anterior)
   domain/RouteDetourTest.kt (FC-011: coste del desvío e inserción de waypoint)
   domain/VehicleReferenceTest.kt (nombre derivado/opcional y búsqueda de referencias por tokens/año)
 prompt.md                      (especificación completa, actualizada)
@@ -230,6 +240,7 @@ README.md                      (resumen rápido)
 18. El Geoportal puede devolver 503 desde la red (p. ej. en cierta WiFi del laboratorio; el endpoint IPv6 responde con 200). La app lo detecta como fallo transitorio; en ese caso muestra "Error de red: No se pudieron descargar los precios del Geoportal" y sigue funcionando con lo que haya cacheado o local (las distancias de ruta no dependen de precios).
 19. Desvío en Ruta (FC-011): el cálculo es perezoso para las estaciones mostradas y se limita a 25 estaciones por ruta (4 waypoints Valhalla simultáneos). Si el router falla o no hay red, la tarjeta muestra "Desvío no disponible" sin bloquear la lista; las rutas con waypoint se cachean por `SearchCache` (TTL 1 h/medianoche). No se reordena la lista con el coste del desvío (se mantiene el orden por €/km).
 20. Rutas favoritas (FC-025): guardan texto y coordenadas resueltas además de corredor y vehículo; si el vehículo guardado ya no existe se ignora y se usa el actual. Los duplicados se detectan comparando origen/destino/parada normalizados (sin distinguir mayúsculas ni espacios), no por coordenadas; no hay edición inline ni nombre personalizado todavía. Al cargar una favorita con coordenadas no se vuelve a geocodificar, aunque el texto ya no se resuelva igual. La migración v2→v3 conserva los datos existentes (verificado en dispositivo).
+21. Geoportal con 503 parcial (FC-029): puede responder 503 en algunos productos y 200 en otros. La app no cachea cajas incompletas, conserva los precios por tipo que ya tenía en Room (sin borrar los no recibidos) y completa los huecos con la caché anterior de la zona; un 503 total sigue cayendo al catálogo local sin precios (FC-027). Los precios completados desde caché pueden tener hasta la antigüedad de esa entrada (no se refrescan hasta que el Geoportal responda todos los productos).
 
 ---
 
