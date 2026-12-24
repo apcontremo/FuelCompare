@@ -358,30 +358,26 @@ private fun AddFuelDialog(
                         )
                     }
                 }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
+                OutlinedTextField(
+                    value = reference,
+                    onValueChange = {
+                        reference = it
+                        selectedReference = null
+                    },
+                    label = { Text("Consumo referencia L/100 km") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        searchQuery = defaultQuery
+                        showReferenceSearch = true
+                        onSearchReference(defaultQuery)
+                    },
+                    enabled = defaultQuery.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    OutlinedTextField(
-                        value = reference,
-                        onValueChange = {
-                            reference = it
-                            selectedReference = null
-                        },
-                        label = { Text("Consumo referencia L/100 km") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        onClick = {
-                            searchQuery = defaultQuery
-                            showReferenceSearch = true
-                            onSearchReference(defaultQuery)
-                        },
-                        enabled = defaultQuery.isNotBlank()
-                    ) {
-                        Text("Buscar referencia")
-                    }
+                    Text("Buscar referencia")
                 }
                 OutlinedTextField(
                     value = searchQuery,
