@@ -16,6 +16,12 @@ app/build/
 # OS
 .DS_Store
 
+# Skills/tooling locales
+.opencode/
+
 # Keystore
 *.jks
 *.keystore
+
+# Notas locales sensibles
+LOCAL.md

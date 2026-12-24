@@ -16,7 +16,7 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-030**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-031**.
 
 ## Pendientes (por prioridad)
 
@@ -57,6 +57,6 @@ se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
 
 ## Historial
 
-El último ticket cerrado es **FC-029** (selección de combustibles por vehículo
+El último ticket cerrado es **FC-030** (sin vehículo ni combustible válido: todas las estaciones y precios; permiso de ubicación sin precisión)
 en Ruta y precios ante 503 parcial del Geoportal). Las funcionalidades
 implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.

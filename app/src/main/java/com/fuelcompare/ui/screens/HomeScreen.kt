@@ -100,30 +100,43 @@ fun HomeScreen(
     Configuration.getInstance().userAgentValue = "FuelCompare/1.0"
 
     fun searchHere() {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-            != PackageManager.PERMISSION_GRANTED
-        ) return
+        // FC-030: con permiso aproximado (COARSE) también se puede buscar
+        // por la última posición conocida.
+        val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fineGranted && !coarseGranted) return
         locationError = null
         // FC-002: leer el radio del ViewModel para usar el chip recién pulsado aunque
         // la composición aún no se haya actualizado.
         val currentRadiusKm = viewModel.state.value.radiusKm
-        fusedClient.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
-            .addOnSuccessListener { location ->
-                if (location != null) {
-                    viewModel.searchNearby(location.latitude, location.longitude, currentRadiusKm)
-                } else {
-                    fusedClient.lastLocation.addOnSuccessListener { last ->
-                        if (last != null) {
-                            viewModel.searchNearby(last.latitude, last.longitude, currentRadiusKm)
-                        } else {
-                            locationError = "No se ha podido obtener tu ubicación. Activa el GPS."
+        try {
+            fusedClient.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, null)
+                .addOnSuccessListener { location ->
+                    if (location != null) {
+                        viewModel.searchNearby(location.latitude, location.longitude, currentRadiusKm)
+                    } else {
+                        fusedClient.lastLocation.addOnSuccessListener { last ->
+                            if (last != null) {
+                                viewModel.searchNearby(last.latitude, last.longitude, currentRadiusKm)
+                            } else {
+                                locationError = "No se ha podido obtener tu ubicación. Activa el GPS."
+                            }
                         }
                     }
                 }
+                .addOnFailureListener { error ->
+                    locationError = "Error de ubicación: ${error.message ?: "desconocido"}"
+                }
+        } catch (e: SecurityException) {
+            // FC-030: solo hay permiso aproximado; usar la última posición.
+            fusedClient.lastLocation.addOnSuccessListener { last ->
+                if (last != null) {
+                    viewModel.searchNearby(last.latitude, last.longitude, currentRadiusKm)
+                } else {
+                    locationError = "No se ha podido obtener tu ubicación. Activa el GPS."
+                }
             }
-            .addOnFailureListener { error ->
-                locationError = "Error de ubicación: ${error.message ?: "desconocido"}"
-            }
+        }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -134,16 +147,27 @@ fun HomeScreen(
     }
 
     fun searchWithPermission() {
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION)
-            == PackageManager.PERMISSION_GRANTED
-        ) {
+        val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (fineGranted) {
             searchHere()
         } else {
-            permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            if (coarseGranted) {
+                searchHere()
+            } else {
+                permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            }
         }
     }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
+
+    // FC-030: sin vehículos útiles se muestran todos los precios ("Todos").
+    val effectiveSelection = effectiveVehicleSelection(
+        state.vehicleSelection,
+        state.vehicles,
+        state.fuels
+    )
 
     LazyColumn(
         modifier = Modifier
@@ -160,7 +184,7 @@ fun HomeScreen(
         item {
             VehicleSelector(
                 vehicles = state.vehicles,
-                selection = state.vehicleSelection,
+                selection = effectiveSelection,
                 onSelect = { viewModel.setVehicleSelection(it) },
                 onOpenVehicles = onOpenVehicles
             )
@@ -172,7 +196,7 @@ fun HomeScreen(
                 selectedFuelType = state.selectedFuelType,
                 availableFuelTypes = fuelTypesForVehicle(
                     state.fuels,
-                    state.vehicleSelection.singleVehicleId
+                    effectiveSelection.singleVehicleId
                 ),
                 onSelect = { viewModel.setFuelTypeFilter(it) }
             )
@@ -806,10 +830,11 @@ private fun addStationMarker(
 
     marker.title = row.station.name
     // FC-025: el precio ya va en la línea destacada; aquí solo el coste por km.
-    val detailText = if (bestOption != null) {
-        "${format(bestOption.costPerKm ?: 0.0, 4)} €/km"
-    } else {
-        row.station.brand ?: "Gasolinera"
+    val detailText = when {
+        bestOption == null -> row.station.brand ?: "Gasolinera"
+        bestOption.costPerKm != null ->
+            "${format(bestOption.costPerKm ?: 0.0, 4)} €/km"
+        else -> "Todos los precios"
     }
 
     // FC-024: los datos se cargan en el InfoWindow compartido al pulsar el marcador;
@@ -1008,7 +1033,7 @@ private fun RecommendationCard(
                                 )
                             }
                             Text(
-                                option.vehicleName ?: "—",
+                                option.vehicleName ?: "Sin vehículo",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1050,7 +1075,10 @@ private fun RecommendationCard(
                                     )
                                 )
                             }
-                            val optionCostLabel = "(${format(option.costPerKm ?: 0.0, 4)} €/km)"
+                            // FC-030: sin vehículo/coste por km se omite el coste/km.
+                            val optionCostLabel = option.costPerKm
+                                ?.let { " (${format(it, 4)} €/km)" }
+                                .orEmpty()
                             // Cada entrada ya es la mejor de su combustible: se resalta
                             // igual que la opción más económica de cada estación.
                             val optionTextStyle = if (index < 3) {
@@ -1076,7 +1104,9 @@ private fun RecommendationCard(
                                         withStyle(priceSpan) {
                                             append("${pricePerLiter(option.effectivePricePerLiter)} ")
                                         }
-                                        withStyle(costSpan) { append(optionCostLabel) }
+                                        if (optionCostLabel.isNotEmpty()) {
+                                            withStyle(costSpan) { append(optionCostLabel) }
+                                        }
                                     },
                                     style = optionTextStyle
                                 )
@@ -1086,7 +1116,9 @@ private fun RecommendationCard(
                                         withStyle(priceSpan) {
                                             append("${pricePerLiter(option.pricePerLiter)} ")
                                         }
-                                        withStyle(costSpan) { append(optionCostLabel) }
+                                        if (optionCostLabel.isNotEmpty()) {
+                                            withStyle(costSpan) { append(optionCostLabel) }
+                                        }
                                     },
                                     style = optionTextStyle
                                 )
@@ -1260,7 +1292,10 @@ private fun NearbyStationCard(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    val costLabel = "(${format(option.costPerKm ?: 0.0, 4)} €/km)"
+                    // FC-030: sin vehículo no hay coste/km; se muestra solo el precio.
+                    val costSuffix = option.costPerKm
+                        ?.let { " (${format(it, 4)} €/km)" }
+                        .orEmpty()
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Top
@@ -1278,7 +1313,7 @@ private fun NearbyStationCard(
                                 style = textStyle
                             )
                             Text(
-                                option.vehicleName ?: "—",
+                                option.vehicleName ?: "Sin vehículo",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1313,9 +1348,11 @@ private fun NearbyStationCard(
                                                 else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         ) {
-                                            append("${pricePerLiter(option.effectivePricePerLiter)} ")
+                                            append(pricePerLiter(option.effectivePricePerLiter))
                                         }
-                                        withStyle(costSpan) { append(costLabel) }
+                                        if (option.costPerKm != null) {
+                                            withStyle(costSpan) { append(costSuffix) }
+                                        }
                                     },
                                     style = textStyle
                                 )
@@ -1323,9 +1360,11 @@ private fun NearbyStationCard(
                                 Text(
                                     buildAnnotatedString {
                                         withStyle(SpanStyle(color = lineColor)) {
-                                            append("${pricePerLiter(option.pricePerLiter)} ")
+                                            append(pricePerLiter(option.pricePerLiter))
                                         }
-                                        withStyle(costSpan) { append(costLabel) }
+                                        if (option.costPerKm != null) {
+                                            withStyle(costSpan) { append(costSuffix) }
+                                        }
                                     },
                                     style = textStyle
                                 )

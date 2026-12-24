@@ -106,22 +106,35 @@ fun RouteScreen(
         // FC-016: lastLocation puede ser una posición de hace horas o días.
         // Para «origen = ubicación actual» pedimos primero una posición fresca
         // y solo usamos la última conocida si no hay forma de obtenerla.
-        fusedClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
-            .addOnSuccessListener { location ->
-                if (location != null) {
-                    applyLocation(location)
-                } else {
-                    fusedClient.lastLocation.addOnSuccessListener { last ->
-                        if (last != null) applyLocation(last)
+        // FC-030: sin permiso de ubicación no debe fallar: se usa la última
+        // posición conocida o simplemente no se establece el origen (el
+        // usuario puede escribir el origen a mano).
+        fun lastLocationOrNull() {
+            val task = try {
+                fusedClient.lastLocation
+            } catch (e: SecurityException) {
+                return
+            }
+            task.addOnSuccessListener { last ->
+                if (last != null) applyLocation(last)
+            }
+        }
+        try {
+            fusedClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, null)
+                .addOnSuccessListener { location ->
+                    if (location != null) {
+                        applyLocation(location)
+                    } else {
+                        lastLocationOrNull()
                     }
                 }
-            }
-            .addOnFailureListener { e ->
-                AppLogger.warning("RouteScreen", "No se pudo obtener ubicación actual", e)
-                fusedClient.lastLocation.addOnSuccessListener { last ->
-                    if (last != null) applyLocation(last)
+                .addOnFailureListener { e ->
+                    AppLogger.warning("RouteScreen", "No se pudo obtener ubicación actual", e)
+                    lastLocationOrNull()
                 }
-            }
+        } catch (e: SecurityException) {
+            lastLocationOrNull()
+        }
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -130,19 +143,40 @@ fun RouteScreen(
         locationPermissionGranted = granted
         if (granted) {
             getCurrentLocationAsOrigin(true)
+        } else {
+            // FC-030: si solo se concedió el permiso aproximado (COARSE),
+            // usar la última posición conocida.
+            val coarseGranted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            if (coarseGranted) {
+                locationPermissionGranted = true
+                getCurrentLocationAsOrigin(true)
+            }
         }
     }
 
     val requestCurrentLocationAsOrigin = {
-        if (ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.ACCESS_FINE_LOCATION
-            ) == PackageManager.PERMISSION_GRANTED
-        ) {
+        val fineGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.ACCESS_FINE_LOCATION
+        ) == PackageManager.PERMISSION_GRANTED
+        if (fineGranted) {
             locationPermissionGranted = true
             getCurrentLocationAsOrigin(true)
         } else {
-            permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            // FC-030: aceptar también el permiso aproximado (COARSE).
+            val coarseGranted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            if (coarseGranted) {
+                locationPermissionGranted = true
+                getCurrentLocationAsOrigin(true)
+            } else {
+                permissionLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+            }
         }
     }
 
@@ -175,6 +209,12 @@ fun RouteScreen(
     val noStationsText = state.selectedFuelType?.let { fuelType ->
         "No hay estaciones de servicio para \"${fuelType.labelEs()}\""
     } ?: "No hay estaciones de servicio en este corredor."
+    // FC-030: sin vehículos útiles se muestran todos los precios ("Todos").
+    val effectiveSelection = effectiveVehicleSelection(
+        state.vehicleSelection,
+        state.vehicles,
+        state.fuels
+    )
 
     // FC-011: calcular el desvío real (waypoint) solo de las estaciones mostradas.
     LaunchedEffect(state.routePolyline, displayedStationIds) {
@@ -273,7 +313,7 @@ fun RouteScreen(
             // Selector de vehículo compartido con Hoy (spinner + Mis coches/Todos)
             VehicleSelector(
                 vehicles = state.vehicles,
-                selection = state.vehicleSelection,
+                selection = effectiveSelection,
                 onSelect = {
                     keyboardController?.hide()
                     viewModel.setVehicleSelection(it)
@@ -287,7 +327,7 @@ fun RouteScreen(
                 selectedFuelType = state.selectedFuelType,
                 availableFuelTypes = fuelTypesForVehicle(
                     state.fuels,
-                    state.vehicleSelection.singleVehicleId
+                    effectiveSelection.singleVehicleId
                 ),
                 onSelect = { viewModel.setFuelTypeFilter(it) }
             )
@@ -593,11 +633,11 @@ fun RouteScreen(
             } else {
                 // FC-009: calcular umbrales de color verde/ámbar/rojo según
                 // el mejor coste/km de cada estación mostrada.
-                val stationCosts = displayStations.map { swp ->
-                    swp.options.minOfOrNull { it.costPerKm ?: Double.MAX_VALUE }
-                }.filterNotNull().sorted()
-                val greenThreshold = stationCosts.getOrElse(2) { Double.MAX_VALUE }
-                val yellowThreshold = stationCosts.getOrElse(stationCosts.size / 2) { Double.MAX_VALUE }
+                val stationCosts = displayStations.mapNotNull { swp ->
+                    swp.options.mapNotNull { it.costPerKm }.minOrNull()
+                }.sorted()
+                val greenThreshold = stationCosts.getOrNull(2)
+                val yellowThreshold = stationCosts.getOrNull(stationCosts.size / 2)
 
                 LazyColumn(
                     modifier = Modifier
@@ -606,10 +646,13 @@ fun RouteScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(displayStations, key = { it.station.id }) { swp ->
-                        val bestCost = swp.options.minOfOrNull { it.costPerKm ?: Double.MAX_VALUE } ?: Double.MAX_VALUE
+                        val bestCost = swp.options.mapNotNull { it.costPerKm }.minOrNull()
+                        // FC-030: sin vehículo/coste/km no se tiñe de verde/rojo.
                         val boxColor = when {
+                            bestCost == null || greenThreshold == null -> null
                             bestCost <= greenThreshold -> Color(0xFF4CAF50) // verde
-                            bestCost <= yellowThreshold -> Color(0xFFFF9800) // ámbar
+                            yellowThreshold != null && bestCost <= yellowThreshold ->
+                                Color(0xFFFF9800) // ámbar
                             else -> Color(0xFFF44336) // rojo
                         }
                         StationRouteCard(
@@ -687,7 +730,7 @@ private fun FavoriteRoutesCard(
 private fun StationRouteCard(
     row: RouteStationRow,
     context: android.content.Context,
-    boxColor: Color
+    boxColor: Color?
 ) {
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -845,12 +888,14 @@ private fun StationRouteCard(
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
-                            Text(
-                                "${format(option.costPerKm ?: 0.0, 4)} €/km",
-                                style = MaterialTheme.typography.titleSmall.copy(
-                                    color = MaterialTheme.colorScheme.primary
+                            option.costPerKm?.let { costPerKm ->
+                                Text(
+                                    "${format(costPerKm, 4)} €/km",
+                                    style = MaterialTheme.typography.titleSmall.copy(
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                 }
@@ -995,7 +1040,8 @@ private fun addStationMarker(
     }
     marker.title = "${row.station.name} — $priceText"
     marker.snippet = if (bestOption != null) {
-        "${bestOption.fuelName} · ${pricePerLiter(bestOption.pricePerLiter)} · ${format(bestOption.costPerKm ?: 0.0, 4)} €/km"
+        val cost = bestOption.costPerKm?.let { " · ${format(it, 4)} €/km" }.orEmpty()
+        "${bestOption.fuelName} · ${pricePerLiter(bestOption.pricePerLiter)}$cost"
     } else {
         row.station.brand ?: "Gasolinera"
     }

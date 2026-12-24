@@ -370,6 +370,7 @@ class HomeViewModel @Inject constructor(
      * Construye la lista de opciones de combustible (coche + combustible + estación + coste/km).
      * NO filtra por combustible aquí. El filtrado se hace en la UI.
      */
+    // FC-030: sin vehículos ni combustible válido, se usa el modo Todos.
     private fun buildFuelOptions(
         snapshot: Snapshot,
         stations: List<Station>,
@@ -382,7 +383,11 @@ class HomeViewModel @Inject constructor(
 
         val options = mutableListOf<HomeFuelOption>()
 
-        val selection = _state.value.vehicleSelection
+        val selection = effectiveVehicleSelection(
+            _state.value.vehicleSelection,
+            snapshot.vehicles,
+            snapshot.fuels
+        )
 
         // Determina qué vehículos participarán en el cálculo de coste/km
         val activeVehicles = when (selection) {

@@ -750,8 +750,19 @@ class RouteViewModel @Inject constructor(
                 options = stationOptions
             )
         }
-        // FC-029: no se muestran estaciones sin ninguna opción de combustible.
-        val rows = allRows.withFuelOptionsOnly().sortedForRoute()
+        // FC-029: no se muestran estaciones sin ninguna opción de combustible,
+        // salvo en el modo "Todos" (FC-030): sin vehículos o sin combustible
+        // válido se muestran todas las estaciones, aunque no tengan precios.
+        val effectiveSelection = effectiveVehicleSelection(
+            vehicleSelection,
+            snapshot.vehicles,
+            snapshot.fuels
+        )
+        val rows = if (effectiveSelection == VehicleSelection.AllPrices) {
+            allRows.sortedForRoute()
+        } else {
+            allRows.withFuelOptionsOnly().sortedForRoute()
+        }
 
         // FC-011: guarda la ruta base para calcular desvíos reales con waypoint.
         val baseLocations = buildList {
@@ -912,6 +923,7 @@ class RouteViewModel @Inject constructor(
         )
     }
 
+    // FC-030: sin vehículos ni combustible válido, se usa el modo Todos.
     private fun buildFuelOptions(
         snapshot: Snapshot,
         stations: List<Station>,
@@ -926,8 +938,13 @@ class RouteViewModel @Inject constructor(
         val options = mutableListOf<HomeFuelOption>()
 
         // Misma lógica que Hoy: coche concreto, todos los coches o todos los precios.
-        val activeVehicles = when (selection) {
-            is VehicleSelection.Single -> snapshot.vehicles.filter { it.id == selection.vehicleId }
+        val effectiveSelection = effectiveVehicleSelection(
+            selection,
+            snapshot.vehicles,
+            snapshot.fuels
+        )
+        val activeVehicles = when (effectiveSelection) {
+            is VehicleSelection.Single -> snapshot.vehicles.filter { it.id == effectiveSelection.vehicleId }
             VehicleSelection.AllVehicles -> snapshot.vehicles
             VehicleSelection.AllPrices -> snapshot.vehicles
         }
@@ -937,7 +954,7 @@ class RouteViewModel @Inject constructor(
             val distanceMeters = distanceKm * 1000.0
             val stationPrices = pricesByStationAndType[station.id] ?: emptyMap()
 
-            if (selection == VehicleSelection.AllPrices) {
+            if (effectiveSelection == VehicleSelection.AllPrices) {
                 // Modo "Todos": mostrar todos los precios de la estación, con coste/km.
                 for ((fuelType, price) in stationPrices) {
                     val applicableDiscounts = snapshot.discounts.filter { d ->
