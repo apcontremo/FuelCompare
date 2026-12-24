@@ -34,13 +34,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Modo de selección de vehículo para la pantalla principal. */
-sealed class VehicleSelection {
-    object AllVehicles : VehicleSelection()   // "Mis coches" → todos los coches y sus combustibles
-    object AllPrices : VehicleSelection()     // "Todos" → todas las estaciones y precios sin filtrar
-    data class Single(val vehicleId: Long) : VehicleSelection() // un coche concreto
-}
-
 /** Fila de opción de combustible lista para pintar en «Hoy». */
 data class HomeFuelOption(
     val stationId: Long?,

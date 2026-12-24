@@ -4,6 +4,7 @@ import com.fuelcompare.data.model.Fuel
 import com.fuelcompare.data.model.FuelType
 import com.fuelcompare.data.model.Station
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -127,5 +128,12 @@ class RouteFuelFilterTest {
             listOf(FuelType.DIESEL_A, FuelType.GLP, FuelType.GASOLINE_95),
             fuelTypesForVehicle(fuels, null)
         )
+    }
+
+    @Test
+    fun `la seleccion de vehiculo compartida distingue coche concreto de modos globales`() {
+        assertEquals(1L, VehicleSelection.Single(1L).singleVehicleId)
+        assertNull(VehicleSelection.AllVehicles.singleVehicleId)
+        assertNull(VehicleSelection.AllPrices.singleVehicleId)
     }
 }

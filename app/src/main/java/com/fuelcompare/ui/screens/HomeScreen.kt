@@ -92,15 +92,6 @@ fun HomeScreen(
     }
     val radiusKm = state.radiusKm
     var locationError by remember { mutableStateOf<String?>(null) }
-    var selectedVehicleId by remember { mutableStateOf<Long?>(null) }
-    var showVehiclePicker by remember { mutableStateOf(false) }
-
-    // El ViewModel puede preseleccionar el coche favorito; reflejarlo en el selector.
-    LaunchedEffect(state.vehicleSelection) {
-        (state.vehicleSelection as? VehicleSelection.Single)?.let {
-            selectedVehicleId = it.vehicleId
-        }
-    }
     var showMap by rememberSaveable { mutableStateOf(false) }
     // Filtro de las N gasolineras más baratas del combustible seleccionado (null = todas)
     var cheapestFilter by remember { mutableStateOf<Int?>(null) }
@@ -154,10 +145,6 @@ fun HomeScreen(
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
 
-    val currentSelection = state.vehicleSelection
-    val isSingleSelection = currentSelection is VehicleSelection.Single
-    val selectedVehicle = state.vehicles.firstOrNull { it.id == selectedVehicleId }
-
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -169,91 +156,14 @@ fun HomeScreen(
             Text("¿Qué me sale más barato hoy?", style = MaterialTheme.typography.headlineSmall)
         }
 
-        // Selector de vehículo
+        // Selector de vehículo (compartido con Ruta)
         item {
-            Column(Modifier.fillMaxWidth()) {
-                Text(
-                    "Vehículo para el cálculo",
-                    style = MaterialTheme.typography.labelMedium
-                )
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    FilterChip(
-                        selected = currentSelection == VehicleSelection.AllVehicles,
-                        onClick = {
-                            viewModel.setVehicleSelection(VehicleSelection.AllVehicles)
-                            selectedVehicleId = null
-                        },
-                        label = { Text("Mis coches") }
-                    )
-                    FilterChip(
-                        selected = currentSelection == VehicleSelection.AllPrices,
-                        onClick = {
-                            viewModel.setVehicleSelection(VehicleSelection.AllPrices)
-                            selectedVehicleId = null
-                        },
-                        label = { Text("Todos") }
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                Button(
-                    onClick = { showVehiclePicker = true },
-                    enabled = state.vehicles.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            selectedVehicle?.name ?: "Coche específico",
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (selectedVehicle?.isFavorite == true) {
-                            Icon(
-                                imageVector = Icons.Default.Star,
-                                contentDescription = "Favorito"
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.Default.ArrowDropDown,
-                            contentDescription = "Desplegar"
-                        )
-                    }
-                }
-                if (showVehiclePicker && state.vehicles.isNotEmpty()) {
-                    VehiclePicker(
-                        vehicles = state.vehicles,
-                        selectedId = selectedVehicleId,
-                        onSelect = { id ->
-                            selectedVehicleId = id
-                            viewModel.setVehicleSelection(VehicleSelection.Single(id))
-                            showVehiclePicker = false
-                        },
-                        onDismiss = { showVehiclePicker = false }
-                    )
-                } else if (showVehiclePicker && state.vehicles.isEmpty()) {
-                    Text(
-                        "Añade un vehículo primero",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    OutlinedButton(
-                        onClick = {
-                            showVehiclePicker = false
-                            onOpenVehicles()
-                        }
-                    ) {
-                        Text("Ir a vehículos")
-                    }
-                }
-            }
+            VehicleSelector(
+                vehicles = state.vehicles,
+                selection = state.vehicleSelection,
+                onSelect = { viewModel.setVehicleSelection(it) },
+                onOpenVehicles = onOpenVehicles
+            )
         }
 
         // Selector de combustible
@@ -262,7 +172,7 @@ fun HomeScreen(
                 selectedFuelType = state.selectedFuelType,
                 availableFuelTypes = fuelTypesForVehicle(
                     state.fuels,
-                    (currentSelection as? VehicleSelection.Single)?.vehicleId
+                    state.vehicleSelection.singleVehicleId
                 ),
                 onSelect = { viewModel.setFuelTypeFilter(it) }
             )
@@ -936,62 +846,6 @@ private fun addStationMarker(
     marker.icon = drawable
 
     mapView.overlays.add(marker)
-}
-
-@Composable
-private fun VehiclePicker(
-    vehicles: List<com.fuelcompare.data.model.Vehicle>,
-    selectedId: Long?,
-    onSelect: (Long) -> Unit,
-    onDismiss: () -> Unit
-) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
-    ) {
-        Text(
-            "Selecciona un coche",
-            style = MaterialTheme.typography.labelSmall
-        )
-        vehicles.forEach { vehicle ->
-            val isSelected = vehicle.id == selectedId
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = { onSelect(vehicle.id) }),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (isSelected) {
-                    Icon(Icons.Default.Check, contentDescription = null)
-                }
-                Spacer(Modifier.width(4.dp))
-                // FC-019: el nombre ya suele incluir la marca; muestra marca/año solo si aportan.
-                val vehicleLabel = buildString {
-                    append(vehicle.name)
-                    if (vehicle.brand.isNotBlank() && !vehicle.name.contains(vehicle.brand, ignoreCase = true)) {
-                        append(" · ${vehicle.brand}")
-                    }
-                    vehicle.year?.let { y ->
-                        if (!vehicle.name.contains(y.toString())) append(" · $y")
-                    }
-                }
-                Text(
-                    vehicleLabel,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-                if (vehicle.isFavorite) {
-                    Spacer(Modifier.width(4.dp))
-                    Icon(
-                        Icons.Default.Star,
-                        contentDescription = "Favorito",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable

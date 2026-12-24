@@ -177,6 +177,8 @@ data class RouteUiState(
     val fuels: List<Fuel> = emptyList(),
     /** FC-029: combustible elegido en Ruta (null = todos), igual que en Hoy. */
     val selectedFuelType: FuelType? = null,
+    /** Mismo selector de vehículo que en Hoy: Mis coches / Todos / coche concreto. */
+    val vehicleSelection: VehicleSelection = VehicleSelection.AllVehicles,
     val routeDistance: Double = 0.0,
     val routeDuration: Double = 0.0,
     val routePolyline: List<Pair<Double, Double>> = emptyList(),
@@ -211,6 +213,7 @@ class RouteViewModel @Inject constructor(
     private var originSearchJob: Job? = null
     private var destinationSearchJob: Job? = null
     private var waypointSearchJob: Job? = null
+    private var vehicleSelectionChosenByUser = false
 
     // FC-011: estado de los desvíos de la ruta calculada actualmente.
     private var baseRouteLocations: List<ValhallaLocation> = emptyList()
@@ -223,7 +226,18 @@ class RouteViewModel @Inject constructor(
         viewModelScope.launch {
             val vehicles = withContext(Dispatchers.IO) { fuelRepository.allVehicles() }
             val fuels = withContext(Dispatchers.IO) { fuelRepository.allFuels() }
-            _state.update { it.copy(vehicles = vehicles, fuels = fuels) }
+            _state.update { current ->
+                val favorite = vehicles.firstOrNull { it.isFavorite }
+                current.copy(
+                    vehicles = vehicles,
+                    fuels = fuels,
+                    vehicleSelection = if (!vehicleSelectionChosenByUser && favorite != null) {
+                        VehicleSelection.Single(favorite.id)
+                    } else {
+                        current.vehicleSelection
+                    }
+                )
+            }
         }
         // FC-002: recuperar el último corredor de búsqueda guardado.
         viewModelScope.launch {
@@ -252,6 +266,17 @@ class RouteViewModel @Inject constructor(
     fun setFuelTypeFilter(fuelType: FuelType?) {
         if (_state.value.selectedFuelType == fuelType) return
         _state.update { it.copy(selectedFuelType = fuelType) }
+    }
+
+    /** Mismo cambio de vehículo que en Hoy y reseteo del filtro de combustible. */
+    fun setVehicleSelection(selection: VehicleSelection) {
+        vehicleSelectionChosenByUser = true
+        _state.update {
+            it.copy(
+                vehicleSelection = selection,
+                selectedFuelType = null
+            )
+        }
     }
 
     private data class Snapshot(
@@ -378,7 +403,7 @@ class RouteViewModel @Inject constructor(
         originText: String,
         destinationText: String,
         corridorMeters: Int,
-        selectedVehicleId: Long? = null,
+        vehicleSelection: VehicleSelection = VehicleSelection.AllVehicles,
         waypointText: String? = null
     ) {
         if (_state.value.loading) return
@@ -436,7 +461,7 @@ class RouteViewModel @Inject constructor(
                     waypointText = cleanWaypointText,
                     waypoint = waypoint,
                     corridorMeters = corridorMeters,
-                    selectedVehicleId = selectedVehicleId
+                    vehicleSelection = vehicleSelection
                 )
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
@@ -457,7 +482,7 @@ class RouteViewModel @Inject constructor(
         originLon: Double,
         destinationText: String,
         corridorMeters: Int,
-        selectedVehicleId: Long? = null,
+        vehicleSelection: VehicleSelection = VehicleSelection.AllVehicles,
         waypointText: String? = null
     ) {
         if (_state.value.loading) return
@@ -511,7 +536,7 @@ class RouteViewModel @Inject constructor(
                     waypointText = cleanWaypointText,
                     waypoint = waypoint,
                     corridorMeters = corridorMeters,
-                    selectedVehicleId = selectedVehicleId
+                    vehicleSelection = vehicleSelection
                 )
             } catch (e: Exception) {
                 AppLogger.error("RouteViewModel", "Error calculando ruta desde ubicación actual", e)
@@ -576,6 +601,11 @@ class RouteViewModel @Inject constructor(
                 val validVehicleId = favorite.selectedVehicleId?.takeIf { id ->
                     _state.value.vehicles.any { it.id == id }
                 }
+                val vehicleSelection = validVehicleId
+                    ?.let { VehicleSelection.Single(it) }
+                    ?: VehicleSelection.AllVehicles
+                vehicleSelectionChosenByUser = true
+                _state.update { it.copy(vehicleSelection = vehicleSelection) }
                 executeRouteCalculation(
                     originText = favorite.originText,
                     originLat = origin.latitude,
@@ -586,7 +616,7 @@ class RouteViewModel @Inject constructor(
                     waypointText = cleanWaypointText,
                     waypoint = waypoint,
                     corridorMeters = favorite.corridorMeters,
-                    selectedVehicleId = validVehicleId
+                    vehicleSelection = vehicleSelection
                 )
             } catch (e: Exception) {
                 AppLogger.error("RouteViewModel", "Error cargando ruta favorita", e)
@@ -672,7 +702,7 @@ class RouteViewModel @Inject constructor(
         waypointText: String?,
         waypoint: PlaceResult?,
         corridorMeters: Int,
-        selectedVehicleId: Long?
+        vehicleSelection: VehicleSelection
     ) = withContext(Dispatchers.IO) {
         var firstLegDistanceMeters: Double? = null
         val routeResult = if (waypoint != null) {
@@ -706,7 +736,7 @@ class RouteViewModel @Inject constructor(
             swd.station.id to swd.distanceMeters
         }.toMap()
 
-        val options = buildFuelOptions(snapshot, stations.map { it.station }, distances, selectedVehicleId)
+        val options = buildFuelOptions(snapshot, stations.map { it.station }, distances, vehicleSelection)
 
         val allRows = stations.map { swd ->
             val station = swd.station
@@ -761,7 +791,7 @@ class RouteViewModel @Inject constructor(
                 waypointLat = waypoint?.latitude,
                 waypointLon = waypoint?.longitude,
                 corridorMeters = corridorMeters,
-                selectedVehicleId = selectedVehicleId
+                selectedVehicleId = vehicleSelection.singleVehicleId
             ),
             error = null
         )
@@ -886,7 +916,7 @@ class RouteViewModel @Inject constructor(
         snapshot: Snapshot,
         stations: List<Station>,
         distancesKm: Map<Long, Double>,
-        selectedVehicleId: Long? = null
+        selection: VehicleSelection = VehicleSelection.AllVehicles
     ): List<HomeFuelOption> {
         val fuelsByVehicle = snapshot.fuels.groupBy { it.vehicleId }
         val pricesByStationAndType = snapshot.prices
@@ -895,11 +925,11 @@ class RouteViewModel @Inject constructor(
 
         val options = mutableListOf<HomeFuelOption>()
 
-        // Filtrar vehículos según selección
-        val activeVehicles = if (selectedVehicleId != null) {
-            snapshot.vehicles.filter { it.id == selectedVehicleId }
-        } else {
-            snapshot.vehicles
+        // Misma lógica que Hoy: coche concreto, todos los coches o todos los precios.
+        val activeVehicles = when (selection) {
+            is VehicleSelection.Single -> snapshot.vehicles.filter { it.id == selection.vehicleId }
+            VehicleSelection.AllVehicles -> snapshot.vehicles
+            VehicleSelection.AllPrices -> snapshot.vehicles
         }
 
         for (station in stations) {
@@ -907,19 +937,9 @@ class RouteViewModel @Inject constructor(
             val distanceMeters = distanceKm * 1000.0
             val stationPrices = pricesByStationAndType[station.id] ?: emptyMap()
 
-            for (vehicle in activeVehicles) {
-                val vehicleFuels = fuelsByVehicle[vehicle.id] ?: emptyList()
-                for (fuel in vehicleFuels) {
-                    val consumption = fuel.effectiveConsumption ?: continue
-                    if (consumption <= 0.0) continue
-
-                    // Buscar precio: primero el tipo exacto, luego tipos compatibles (95→98, A→Premium)
-                    val compatibleTypes = com.fuelcompare.domain.compatibleFuelTypes(fuel.type)
-                    val priceEntry = compatibleTypes.mapNotNull { stationPrices[it] }.firstOrNull()
-                        ?: continue
-                    val price = priceEntry.pricePerLiter
-                    val actualFuelType = priceEntry.fuelType
-
+            if (selection == VehicleSelection.AllPrices) {
+                // Modo "Todos": mostrar todos los precios de la estación, con coste/km.
+                for ((fuelType, price) in stationPrices) {
                     val applicableDiscounts = snapshot.discounts.filter { d ->
                         d.active && when (d.scope) {
                             DiscountScope.BRAND -> d.brand?.trim()?.lowercase() == station.brand?.trim()?.lowercase()
@@ -929,49 +949,83 @@ class RouteViewModel @Inject constructor(
                     val linearSum = applicableDiscounts.sumOf { it.linearPerLiter }
                     val percentSum = applicableDiscounts.sumOf { it.percent }
                     val effectivePrice = PricingEngine.effectivePrice(
-                        pricePerLiter = price,
+                        pricePerLiter = price.pricePerLiter,
                         linearPerLiter = linearSum,
                         percent = percentSum
                     )
 
-                    val costPerKm = effectivePrice / 100.0 * consumption
+                    val bestVehicleForFuel = activeVehicles.firstOrNull { v ->
+                        (fuelsByVehicle[v.id] ?: emptyList())
+                            .any { f -> f.type == fuelType && f.effectiveConsumption != null }
+                    }
+                    val costPerKm = bestVehicleForFuel?.let { v ->
+                        val fuel = fuelsByVehicle[v.id]?.firstOrNull { f -> f.type == fuelType }
+                            ?.effectiveConsumption
+                        if (fuel != null && fuel > 0.0) {
+                            effectivePrice / 100.0 * fuel
+                        } else null
+                    }
                     options += HomeFuelOption(
                         stationId = station.id,
                         stationName = station.name,
                         stationBrand = station.brand,
                         stationAddress = station.address,
                         distanceMeters = distanceMeters,
-                        vehicleId = vehicle.id,
-                        vehicleName = vehicle.name,
-                        fuelName = fuel.name,
-                        fuelTypeLabel = actualFuelType.labelEs(),
-                        pricePerLiter = price,
+                        vehicleId = bestVehicleForFuel?.id,
+                        vehicleName = bestVehicleForFuel?.name,
+                        fuelName = fuelType.labelEs(),
+                        fuelTypeLabel = fuelType.labelEs(),
+                        pricePerLiter = price.pricePerLiter,
                         effectivePricePerLiter = effectivePrice,
                         costPerKm = costPerKm,
                         isBest = false
                     )
                 }
-            }
+            } else {
+                for (vehicle in activeVehicles) {
+                    val vehicleFuels = fuelsByVehicle[vehicle.id] ?: emptyList()
+                    for (fuel in vehicleFuels) {
+                        val consumption = fuel.effectiveConsumption ?: continue
+                        if (consumption <= 0.0) continue
 
-            // AllPrices mode: show all station prices (only when no vehicle selected)
-            if (selectedVehicleId == null) {
-                for ((fuelType, price) in stationPrices) {
-                    val costPerKm = price.pricePerLiter / 100.0 * 7.0 // generic estimate
-                    options += HomeFuelOption(
-                        stationId = station.id,
-                        stationName = station.name,
-                        stationBrand = station.brand,
-                        stationAddress = station.address,
-                        distanceMeters = distanceMeters,
-                        vehicleId = null,
-                        vehicleName = null,
-                        fuelName = fuelType.labelEs(),
-                        fuelTypeLabel = fuelType.labelEs(),
-                        pricePerLiter = price.pricePerLiter,
-                        effectivePricePerLiter = price.pricePerLiter,
-                        costPerKm = costPerKm,
-                        isBest = false
-                    )
+                        // Buscar precio: primero el tipo exacto, luego tipos compatibles (95→98, A→Premium)
+                        val compatibleTypes = com.fuelcompare.domain.compatibleFuelTypes(fuel.type)
+                        val priceEntry = compatibleTypes.mapNotNull { stationPrices[it] }.firstOrNull()
+                            ?: continue
+                        val price = priceEntry.pricePerLiter
+                        val actualFuelType = priceEntry.fuelType
+
+                        val applicableDiscounts = snapshot.discounts.filter { d ->
+                            d.active && when (d.scope) {
+                                DiscountScope.BRAND -> d.brand?.trim()?.lowercase() == station.brand?.trim()?.lowercase()
+                                DiscountScope.STATION -> d.stationId == station.id
+                            }
+                        }
+                        val linearSum = applicableDiscounts.sumOf { it.linearPerLiter }
+                        val percentSum = applicableDiscounts.sumOf { it.percent }
+                        val effectivePrice = PricingEngine.effectivePrice(
+                            pricePerLiter = price,
+                            linearPerLiter = linearSum,
+                            percent = percentSum
+                        )
+
+                        val costPerKm = effectivePrice / 100.0 * consumption
+                        options += HomeFuelOption(
+                            stationId = station.id,
+                            stationName = station.name,
+                            stationBrand = station.brand,
+                            stationAddress = station.address,
+                            distanceMeters = distanceMeters,
+                            vehicleId = vehicle.id,
+                            vehicleName = vehicle.name,
+                            fuelName = fuel.name,
+                            fuelTypeLabel = actualFuelType.labelEs(),
+                            pricePerLiter = price,
+                            effectivePricePerLiter = effectivePrice,
+                            costPerKm = costPerKm,
+                            isBest = false
+                        )
+                    }
                 }
             }
         }

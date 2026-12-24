@@ -146,17 +146,6 @@ fun RouteScreen(
         }
     }
 
-    // FC-002: el corredor elegido se guarda en app_settings y se recupera al entrar.
-    var selectedVehicleId by remember { mutableStateOf<Long?>(null) }
-    var vehicleChosenByUser by remember { mutableStateOf(false) }
-
-    // Al entrar por primera vez, seleccionar el coche favorito (si existe).
-    LaunchedEffect(state.vehicles) {
-        if (!vehicleChosenByUser && selectedVehicleId == null) {
-            selectedVehicleId = state.vehicles.firstOrNull { it.isFavorite }?.id
-        }
-    }
-
     // FC-015: al entrar en Ruta, usar la ubicación actual como origen por defecto
     // para ahorrarle un clic al usuario. Solo si no hay origen ya establecido.
     var originInitialized by remember { mutableStateOf(false) }
@@ -247,14 +236,6 @@ fun RouteScreen(
 
         Spacer(Modifier.height(8.dp))
 
-        // FC-029: selector de combustible por vehículo (misma mecánica que Hoy).
-        FuelTypeSelector(
-            selectedFuelType = state.selectedFuelType,
-            availableFuelTypes = fuelTypesForVehicle(state.fuels, selectedVehicleId),
-            onSelect = { viewModel.setFuelTypeFilter(it) }
-        )
-        Spacer(Modifier.height(8.dp))
-
         // FC-025: rutas favoritas para recargarlas con un toque.
         if (state.favoriteRoutes.isNotEmpty()) {
             FavoriteRoutesCard(
@@ -266,11 +247,6 @@ fun RouteScreen(
                     waypoint = route.waypointText.orEmpty()
                     originLat = null
                     originLon = null
-                    val validVehicleId = route.selectedVehicleId?.takeIf { id ->
-                        state.vehicles.any { it.id == id }
-                    }
-                    selectedVehicleId = validVehicleId
-                    vehicleChosenByUser = true
                     viewModel.setFuelTypeFilter(null)
                     viewModel.setCorridorMeters(route.corridorMeters)
                     showSearchForm = false
@@ -294,27 +270,27 @@ fun RouteScreen(
 
         // Formulario de búsqueda (colapsable)
         if (showSearchForm) {
-            // Selector de vehículo
-            Text("Vehículo para el cálculo", style = MaterialTheme.typography.labelMedium)
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                state.vehicles.forEach { vehicle ->
-                    FilterChip(
-                        selected = selectedVehicleId == vehicle.id,
-                        onClick = {
-                            vehicleChosenByUser = true
-                            if (selectedVehicleId != vehicle.id) {
-                                viewModel.setFuelTypeFilter(null)
-                            }
-                            selectedVehicleId = vehicle.id
-                            keyboardController?.hide()
-                        },
-                        label = { Text(vehicle.name) }
-                    )
+            // Selector de vehículo compartido con Hoy (spinner + Mis coches/Todos)
+            VehicleSelector(
+                vehicles = state.vehicles,
+                selection = state.vehicleSelection,
+                onSelect = {
+                    keyboardController?.hide()
+                    viewModel.setVehicleSelection(it)
                 }
-            }
+            )
+
+            Spacer(Modifier.height(8.dp))
+
+            // FC-029: selector de combustible por vehículo, debajo del coche como en Hoy.
+            FuelTypeSelector(
+                selectedFuelType = state.selectedFuelType,
+                availableFuelTypes = fuelTypesForVehicle(
+                    state.fuels,
+                    state.vehicleSelection.singleVehicleId
+                ),
+                onSelect = { viewModel.setFuelTypeFilter(it) }
+            )
 
             Spacer(Modifier.height(8.dp))
 
@@ -478,7 +454,7 @@ fun RouteScreen(
                             originLon = originLon!!,
                             destinationText = destination,
                             corridorMeters = state.corridorMeters,
-                            selectedVehicleId = selectedVehicleId,
+                            vehicleSelection = state.vehicleSelection,
                             waypointText = waypoint.takeIf { it.isNotBlank() }
                         )
                     } else {
@@ -486,7 +462,7 @@ fun RouteScreen(
                             originText = origin,
                             destinationText = destination,
                             corridorMeters = state.corridorMeters,
-                            selectedVehicleId = selectedVehicleId,
+                            vehicleSelection = state.vehicleSelection,
                             waypointText = waypoint.takeIf { it.isNotBlank() }
                         )
                     }
