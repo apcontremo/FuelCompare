@@ -13,10 +13,11 @@ domain/        Lógica pura y testeable (sin Android)
   └─ GeoUtils               distancias y corredor de ruta
 data/
   ├─ model/     entidades Room
-  ├─ local/     DAOs + FuelDatabase
+  ├─ local/     DAOs + FuelDatabase + TransactionRunner (importación atómica, FC-026)
   ├─ cache/     SearchCache (FC-013: cajas Ministerio, rutas y distancias en disco, TTL 1 h/medianoche; FC-029: solo cachea cajas completas y permite completar precios con cachés anteriores)
+  ├─ backup/    BackupModels, BackupDto y BackupCodec (FC-026: modelo portable, DTOs JSON y validación de copia de seguridad)
   ├─ remote/    Ministerio/Geoportal, Overpass (OSM), Valhalla (rutas), geocodificadores (Photon/CartoCiudad/Nominatim), ReferenceSource (búsqueda online IDAE)
-  └─ repository/ FuelRepository, StationRepository (con SearchCache), SettingsRepository, FavoriteRouteRepository
+  └─ repository/ FuelRepository, StationRepository (con SearchCache), SettingsRepository, FavoriteRouteRepository, BackupRepository (FC-026)
 di/            módulos Hilt
 ```
 
@@ -125,6 +126,23 @@ las gasolineras de Hoy y Ruta). La barra inferior, los diálogos y los campos
 mantienen fondos oscuros semitransparentes para que el texto sea legible sobre
 la foto.
 
+### Copia de seguridad (FC-026)
+En **Info** (con `InfoViewModel`) se exporta/importa un JSON legible con cabecera
+`format: "fuelcompare-backup"`, `version: 1` y `exported_at` usando Storage
+Access Framework (`CreateDocument`/`OpenDocument`, `application/json`).
+
+- **Exporta**: vehículos completos (con combustibles y repostajes), gasolineras
+  favoritas y las referenciadas por descuentos `STATION`, rutas favoritas (con
+  índice de vehículo), y opcionalmente descuentos y ajustes de radio/corredor.
+  No incluye precios ni cachés.
+- **Valida** en `BackupCodec`: formato, versión, enums, coordenadas, rangos,
+  referencias de índice y valores de ajustes, acumulando errores claros.
+- **Importa** en una transacción Room (`TransactionRunner`) sin borrar datos:
+  deduplica vehículos, combustibles, repostajes, estaciones, rutas y descuentos;
+  conserva lo existente (completa huecos y favoritos) y remapea las referencias
+  vehículo→ruta y estación→descuento. La lectura del archivo se limita a 10 MB.
+- Ausencia de transferencia directa móvil a móvil: pendiente en **FC-032** (`todo.md`).
+
 ## Estado actual (esqueleto funcional)
 
 - [x] Proyecto Gradle + Hilt + Room + Compose compilando
@@ -153,7 +171,8 @@ la foto.
 - [x] Cliente del Geoportal prioriza IPv6 (FC-017)
 - [x] Caché de búsquedas cercanas y rutas con TTL 1 h y corte a medianoche (FC-013)
 - [ ] Ubicación en segundo plano / refresco periódico
-- [ ] Exportar/importar datos (vehículos, rutas y gasolineras favoritas, archivo portable PC-a-PC) (FC-026, en `todo.md`)
+- [x] Exportar/importar datos (vehículos, rutas y gasolineras favoritas, descuentos y ajustes opcionales) en JSON portable PC-a-PC vía SAF (FC-026)
+- [ ] Exportación directa de móvil a móvil (FC-032, en `todo.md`)
 
 ## Decisiones pendientes
 

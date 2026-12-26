@@ -148,6 +148,9 @@ interface DiscountDao {
     @Query("SELECT * FROM discounts ORDER BY brand, label")
     fun observeAll(): Flow<List<Discount>>
 
+    @Query("SELECT * FROM discounts ORDER BY brand, label")
+    suspend fun getAll(): List<Discount>
+
     @Query("SELECT * FROM discounts WHERE active = 1")
     suspend fun getActive(): List<Discount>
 

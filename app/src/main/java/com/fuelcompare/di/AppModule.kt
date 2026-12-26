@@ -9,7 +9,9 @@ import com.fuelcompare.data.local.FuelDatabase
 import com.fuelcompare.data.local.RefuelDao
 import com.fuelcompare.data.local.StationDao
 import com.fuelcompare.data.local.StationPriceDao
+import com.fuelcompare.data.local.TransactionRunner
 import com.fuelcompare.data.local.VehicleDao
+import com.fuelcompare.data.local.RoomTransactionRunner
 import com.fuelcompare.data.remote.ConsumptionReferenceSource
 import com.fuelcompare.data.remote.IdaeOnlineReferenceSource
 import com.fuelcompare.data.remote.OverpassApi
@@ -17,6 +19,8 @@ import com.fuelcompare.data.remote.CartoCiudadApi
 import com.fuelcompare.data.remote.NominatimApi
 import com.fuelcompare.data.remote.PhotonApi
 import com.fuelcompare.data.remote.ValhallaApi
+import com.fuelcompare.data.repository.BackupRepository
+import com.fuelcompare.data.repository.BackupRepositoryImpl
 import com.fuelcompare.data.repository.FavoriteRouteRepository
 import com.fuelcompare.data.repository.FavoriteRouteRepositoryImpl
 import com.fuelcompare.data.repository.FuelRepository
@@ -145,4 +149,13 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindFavoriteRouteRepository(impl: FavoriteRouteRepositoryImpl): FavoriteRouteRepository
+
+    // FC-026: copia de seguridad portable PC-a-PC.
+    @Binds
+    @Singleton
+    abstract fun bindTransactionRunner(impl: RoomTransactionRunner): TransactionRunner
+
+    @Binds
+    @Singleton
+    abstract fun bindBackupRepository(impl: BackupRepositoryImpl): BackupRepository
 }

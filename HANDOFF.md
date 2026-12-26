@@ -1,4 +1,4 @@
-# FuelCompare — HANDOFF (última actualización: 24/12/2026)
+# FuelCompare — HANDOFF (última actualización: 26/12/2026)
 
 > APK compilada (debug): `app/build/outputs/apk/debug/app-debug.apk`
 
@@ -36,7 +36,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 | **Vehículos** | ✅ | Lista, alta, **edición**, **borrado** y **coche favorito** (estrella). Alta/edición con **Nombre opcional** (si se deja vacío se deriva de Marca + Modelo), Marca/Modelo obligatorios y Año opcional; **Buscar referencia** con resultados que muestran la revisión y su año (p. ej. `Volkswagen Passat B8 2.0 TDI 190 CV (2017)`) y rellenan marca/modelo/año. El favorito se preselecciona al entrar en "Hoy"; el usuario puede cambiar a otro coche o a "Mis coches". Navegación a detalle. |
 | **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto; se recuerda el último elegido, FC-002), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L · Y km desde el origen`, consumo estimado y **desvío real ida y vuelta** con su coste/litros por combustible (FC-011). Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). Con paradas, los metros "desde el origen" de cada estación se calculan sobre la ruta completa unida (FC-016). **Rutas favoritas (FC-025):** botón "Guardar ruta en favoritas" tras calcular y tarjeta "Rutas favoritas" para recargar con un toque (coordenadas guardadas, corredor y vehículo) o borrar. **Combustibles por vehículo (FC-029):** selector `Todos` + combustibles del vehículo igual que en Hoy; filtra estaciones/opciones, oculta estaciones sin opciones y avisa `No hay estaciones de servicio para "<combustible>"` si el filtro se queda vacío. |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. |
-| **Info** | ✅ | Pantalla "Información y créditos", estática: radio de búsqueda, fuentes de precios, gasolineras, rutas, geocodificación, consumos de referencia y funcionamiento. Antes se llamaba "Ajustes" y no tenía nada editable (FC-023). FC-002 se resolvió sin pantalla de ajustes: radio y corredor se recuerdan automáticamente (`km/mes` sigue sin uso). |
+| **Info** | ✅ | Pantalla "Información y créditos": radio de búsqueda, fuentes de precios, gasolineras, rutas, geocodificación, consumos de referencia y funcionamiento. Antes se llamaba "Ajustes" y no tenía nada editable (FC-023). FC-002 se resolvió sin pantalla de ajustes: radio y corredor se recuerdan automáticamente (`km/mes` sigue sin uso). **Copia de seguridad (FC-026):** exporta/importa vehículos con combustibles y repostajes, gasolineras favoritas, rutas favoritas, descuentos (opcional) y ajustes de radio/corredor (opcional) en JSON portable vía SAF, con resumen de lo importado o errores claros. |
 | **Gasolineras** | ✅ | Integrada en "Hoy", que actúa como pantalla de gasolineras: lista cercana, búsqueda por nombre, favoritas y mapa. FC-003 descartada: el buscador por nombre consulta la base local y el Ministerio sin limitarse al radio de búsqueda, para consultar precios de una estación concreta. |
 | **Descuentos** | ✅ | `DiscountsScreen` + `DiscountsViewModel`: crear, activar/desactivar y borrar descuentos de marca/estación; se aplican al coste. Sin edición inline. |
 
@@ -86,9 +86,11 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 36. **Ruta/Hoy: sin vehículo ni combustible válido (24/12/2026, FC-030):** si no hay vehículos activos o ninguno tiene combustible con consumo efectivo > 0, la selección efectiva pasa a "Todos": se muestran todas las estaciones (de la ruta/cercanas) y todos los precios, sin coste/km. En Ruta, en ese modo tampoco se ocultan las estaciones sin opciones. La UI omite el coste/km cuando no hay (no muestra `0.0000 €/km` ni tiñe las tarjetas de verde/ámbar/rojo). Sin permiso de ubicación no rompe la obtención de ubicación: se acepta también el permiso aproximado (COARSE) y la llamada a FusedLocationProviderClient se protege con try/catch de SecurityException; sin permiso solo falla el origen "Mi ubicación" (el origen se escribe a mano). Tests nuevos `EffectiveVehicleSelectionTest` (10); build y 98 tests en verde.
 
+37. **Copia de seguridad portable PC-a-PC (26/12/2026, FC-026):** paquete nuevo `data/backup/` con `BackupModels.kt` (modelo portable), `BackupDto.kt` y `BackupCodec.kt` (JSON legible con cabecera `format: "fuelcompare-backup"`, `version: 1`, validación acumulada con mensajes en español de enums, coordenadas, rangos y referencias). `BackupRepositoryImpl` (+ `TransactionRunner`/`RoomTransactionRunner`) exporta vehículos con combustibles (referencia/manual/calculado y fuente activa) y repostajes, gasolineras favoritas más las referenciadas por descuentos de estación, rutas favoritas con índice de vehículo, descuentos y ajustes; importa en una transacción Room deduplicando vehículos por nombre/marca/modelo/año/motor, combustibles por nombre/tipo, repostajes por fecha/litros/importe/km/notas, estaciones por `ministryId` → `osmId` → nombre+coordenadas, rutas por origen/destino/parada normalizados y descuentos por ámbito/objetivo/etiqueta; conserva datos existentes (rellena huecos y mantiene favoritos) y remapea referencias vehículo→ruta y estación→descuento. `InfoScreen`/`InfoViewModel` añaden checkboxes de descuentos y ajustes, botones Exportar/Importar con `CreateDocument`/`OpenDocument` (SAF), lectura limitada a 10 MB y resumen de importación; sin cambios de esquema (BD sigue en v3). Tests nuevos `BackupCodecTest` (7) y `BackupRepositoryTest` (4, incluido flujo completo por archivo en disco y reimportación deduplicada); 109 tests y `assembleDebug` en verde. Verificado en dispositivo: exportar a Descargas, sacar el archivo al PC, copiarlo de vuelta y reimportarlo mostró 0 nuevos y todos los elementos existentes (2 vehículos, 3 combustibles, 16 estaciones, 2 rutas, 3 descuentos) con ajustes aplicados. La transferencia directa móvil a móvil queda apuntada como **FC-032** en `todo.md`.
+
 ### 🎫 Tickets
 
-Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-032**.
+Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-033**.
 
 Al cerrar un ticket (solo con confirmación explícita del usuario; si no se
 valida, la entrada debe permanecer en `todo.md`):
@@ -123,6 +125,7 @@ Tickets cerrados:
 | FC-023 | "Ajustes" → "Info" (información y créditos) | `AppNav.kt`, `InfoScreen.kt` |
 | FC-024 | Mapa de Hoy: rótulo único compartido entre marcadores | `HomeScreen.kt` (`StationMapView`, `StationInfoWindow`, `StationMapHolder`) |
 | FC-025 | Rutas favoritas (guardar/cargar/borrar) | `Entities.kt` (`FavoriteRoute`), `Daos.kt` (`FavoriteRouteDao`), `FuelDatabase.kt` (`MIGRATION_2_3`), `FavoriteRouteRepository.kt`, `AppModule.kt`, `RouteViewModel.kt`, `RouteScreen.kt` (`FavoriteRoutesCard`), `FavoriteRouteRepositoryTest.kt` |
+| FC-026 | Copia de seguridad JSON portable PC-a-PC (exportar/importar) | `data/backup/BackupModels.kt`, `BackupDto.kt`, `BackupCodec.kt`, `BackupRepository.kt`, `TransactionRunner.kt`, `Daos.kt` (`DiscountDao.getAll`), `AppModule.kt`, `InfoViewModel.kt`, `InfoScreen.kt`, `BackupCodecTest.kt`, `BackupRepositoryTest.kt` |
 | FC-027 | Geoportal caído: fallback a catálogo local (caja sin precios) | `MinistryClient.kt` (`stationsInBox`, `catalogStationsInBox`), `StationRepository.kt` (`stationsInBoxCached`), `RouteViewModel.kt` (aviso sin precios), `RouteScreen.kt` (muestra `state.status`), `CatalogStationsInBoxTest.kt` |
 | FC-029 | Ruta: selección de combustibles por vehículo y precios parciales del Geoportal | `FuelFilter.kt` (`FuelTypeSelector`, `fuelTypesForVehicle`), `HomeScreen.kt`, `RouteScreen.kt`, `RouteViewModel.kt` (`filterRouteStationsByFuel`, `withFuelOptionsOnly`), `MinistryApi.kt` (`StationsInBoxResult`), `MinistryClient.kt` (`pricesComplete`), `SearchCache.kt` (`complete`, `getStationsInBoxFallback`), `StationRepository.kt` (`mergeOfficialStationsWithCache`, `persistOfficials`), `Daos.kt` (`getByStations`, `updateAll`), `RouteFuelFilterTest.kt`, `StationPriceMergeTest.kt` |
 | FC-030 | Sin vehículo ni combustible válido: todas las estaciones y precios; permiso de ubicación sin precisión | `FuelFilter.kt` (`effectiveVehicleSelection`), `HomeViewModel.kt`, `RouteViewModel.kt`, `HomeScreen.kt`, `RouteScreen.kt`, `EffectiveVehicleSelectionTest.kt` |
@@ -157,7 +160,7 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
-1. **FC-026 y FC-028 (pendientes en `todo.md`):** exportar/importar datos (vehículos con combustibles/repostajes, rutas favoritas y gasolineras favoritas, ampliable a descuentos/ajustes) a un archivo portable para cambiar de móvil con transferencia válida de ordenador a ordenador; y revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches). Siguiente número libre de ticket: **FC-032**.
+1. **FC-028, FC-031 y FC-032 (pendientes en `todo.md`):** revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches); añadir consumo eléctrico en kWh/100 km y coste/km; y exportación directa de móvil a móvil reutilizando el formato JSON, la validación y la deduplicación de FC-026. Siguiente número libre de ticket: **FC-033**.
 
 ---
 
@@ -171,9 +174,8 @@ app/src/main/java/com/fuelcompare/ui/screens/
   DiscountsScreen.kt           + DiscountsViewModel.kt  (alta/activación/borrado de descuentos)
   VehiclesScreen.kt            + VehiclesViewModel.kt   (alta/edición/borrado vehículos)
   VehicleDetailScreen.kt       + VehicleDetailViewModel.kt (combustibles, repostajes, búsqueda referencia)
-  InfoScreen.kt                (informativa y créditos; antes SettingsScreen, FC-023)
+  InfoScreen.kt                + InfoViewModel.kt      (FC-023: informativa y créditos; FC-026: copia de seguridad JSON vía SAF)
   AppNav.kt                    (barra inferior: Hoy, Vehículos, Ruta, Ofertas, Info)
-  InfoScreen.kt                (informativa y créditos; antes SettingsScreen, FC-023)
 app/src/main/java/com/fuelcompare/ui/theme/
   Theme.kt                     (tema oscuro "cristal" + foto de fondo y velo)
   Glass.kt                     (GlassCard reutilizable con tinte opcional)
@@ -196,17 +198,24 @@ app/src/main/java/com/fuelcompare/data/remote/
   PhotonApi.kt                 CartoCiudadApi.kt   NominatimApi.kt (geocodificación con respaldo)
 app/src/main/java/com/fuelcompare/data/cache/
   SearchCache.kt               (FC-013: caché en disco de cajas Ministerio, rutas y distancias Valhalla; TTL 1 h y corte a medianoche; FC-029: solo cachea cajas completas y ofrece fallback de precios anteriores)
+app/src/main/java/com/fuelcompare/data/backup/
+  BackupModels.kt              (FC-026: modelo portable de copia de seguridad)
+  BackupDto.kt                 (FC-026: DTOs JSON con @SerializedName)
+  BackupCodec.kt               (FC-026: encode/decode JSON v1 y validación con errores claros)
 app/src/main/java/com/fuelcompare/data/repository/
   FuelRepository.kt            StationRepository.kt (usa MinistryClient + GeoBox + Valhalla + SearchCache)
+  BackupRepository.kt          (FC-026: export/import con deduplicación, remapeo y resumen)
   SettingsRepository.kt        (FC-002: radio de Hoy y corredor de Ruta en app_settings)
   FavoriteRouteRepository.kt   (FC-025: rutas favoritas en Room, nombre y detección de duplicados)
-app/src/main/java/com/fuelcompare/di/AppModule.kt   (Hilt; SettingsRepository + IdaeOnlineReferenceSource)
+app/src/main/java/com/fuelcompare/di/AppModule.kt   (Hilt; SettingsRepository + IdaeOnlineReferenceSource + FC-026 BackupRepository/TransactionRunner)
 app/src/test/java/com/fuelcompare/
   data/remote/IdaeParsingTest.kt (FC-007: parseo y emparejamiento IDAE sin red)
   domain/CoreEngineTest.kt     GeoAndParsingTest.kt    BreakEvenTest.kt
   data/remote/PlaceMappingTest.kt (mapeo CartoCiudad/Nominatim)
   data/repository/SettingsRepositoryTest.kt (FC-002: persistencia de radio y corredor)
   data/repository/FavoriteRouteRepositoryTest.kt (FC-025: nombre, duplicados, alta/borrado)
+  data/backup/BackupCodecTest.kt (FC-026: formato JSON v1, validación y errores)
+  data/repository/BackupRepositoryTest.kt (FC-026: deduplicación, remapeo y flujo por archivo en disco)
   data/cache/CachePolicyTest.kt (FC-013: caducidad 1 h/medianoche e invalidación de claves)
   ui/screens/RouteSortingTest.kt  (orden por €/km y cercanía)
   ui/screens/RouteFuelFilterTest.kt (FC-029: filtro por combustible, ocultar sin opciones y combustibles por vehículo)
@@ -247,6 +256,7 @@ README.md                      (resumen rápido)
 19. Desvío en Ruta (FC-011): el cálculo es perezoso para las estaciones mostradas y se limita a 25 estaciones por ruta (4 waypoints Valhalla simultáneos). Si el router falla o no hay red, la tarjeta muestra "Desvío no disponible" sin bloquear la lista; las rutas con waypoint se cachean por `SearchCache` (TTL 1 h/medianoche). No se reordena la lista con el coste del desvío (se mantiene el orden por €/km).
 20. Rutas favoritas (FC-025): guardan texto y coordenadas resueltas además de corredor y vehículo; si el vehículo guardado ya no existe se ignora y se usa el actual. Los duplicados se detectan comparando origen/destino/parada normalizados (sin distinguir mayúsculas ni espacios), no por coordenadas; no hay edición inline ni nombre personalizado todavía. Al cargar una favorita con coordenadas no se vuelve a geocodificar, aunque el texto ya no se resuelva igual. La migración v2→v3 conserva los datos existentes (verificado en dispositivo).
 21. Geoportal con 503 parcial (FC-029): puede responder 503 en algunos productos y 200 en otros. La app no cachea cajas incompletas, conserva los precios por tipo que ya tenía en Room (sin borrar los no recibidos) y completa los huecos con la caché anterior de la zona; un 503 total sigue cayendo al catálogo local sin precios (FC-027). Los precios completados desde caché pueden tener hasta la antigüedad de esa entrada (no se refrescan hasta que el Geoportal responda todos los productos).
+22. Copia de seguridad (FC-026): el formato JSON v1 es legible y portable PC-a-PC; no incluye precios de estaciones ni cachés, solo datos personales (vehículos/combustibles/repostajes, estaciones favoritas o referenciadas por descuentos, rutas favoritas, descuentos y ajustes). Al importar no se borra nada: los vehículos/combustibles/repostajes/rutas/descuentos ya existentes se reutilizan o saltan como duplicados y solo se completan campos vacíos o se marcan favoritos. Las estaciones sin `ministryId`/`osmId` se reconocen por nombre y coordenadas (tolerancia 1e-5). Las rutas guardan el índice del vehículo dentro del archivo, no el ID local. No hay transferencia directa móvil a móvil todavía (FC-032).
 
 ---
 
