@@ -67,8 +67,10 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
 import com.fuelcompare.ui.theme.GlassCard
+import com.fuelcompare.ui.energyUnit
 import com.fuelcompare.ui.labelEs
-import com.fuelcompare.ui.pricePerLiter
+import com.fuelcompare.ui.pricePerUnit
+import com.fuelcompare.ui.priceUnit
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import org.osmdroid.config.Configuration
@@ -204,6 +206,8 @@ fun HomeScreen(
 
         // Modo coste total con desplazamiento
         item {
+            val quantityUnit =
+                if (state.selectedFuelType == FuelType.ELECTRIC) "kWh" else "L"
             Column(Modifier.fillMaxWidth()) {
                 Text(
                     "Coste total con desplazamiento",
@@ -217,7 +221,7 @@ fun HomeScreen(
                     FilterChip(
                         selected = !state.totalCostMode,
                         onClick = { viewModel.setTotalCostMode(false) },
-                        label = { Text("Solo precio/L") }
+                        label = { Text("Solo precio/$quantityUnit") }
                     )
                     FilterChip(
                         selected = state.totalCostMode,
@@ -228,7 +232,7 @@ fun HomeScreen(
                 if (state.totalCostMode) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Litros para el repostaje",
+                        "Cantidad para el repostaje ($quantityUnit)",
                         style = MaterialTheme.typography.labelMedium.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -241,7 +245,7 @@ fun HomeScreen(
                             FilterChip(
                                 selected = state.selectedLiters == liters,
                                 onClick = { viewModel.setLiters(liters) },
-                                label = { Text("$liters L") }
+                                label = { Text("$liters $quantityUnit") }
                             )
                         }
                     }
@@ -365,10 +369,10 @@ fun HomeScreen(
                                         result.options.forEach { option ->
                                             val priceText =
                                                 if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
-                                                    "${pricePerLiter(option.pricePerLiter)} → " +
-                                                        pricePerLiter(option.effectivePricePerLiter)
+                                                    "${pricePerUnit(option.pricePerLiter, option.fuelType)} → " +
+                                                        pricePerUnit(option.effectivePricePerLiter, option.fuelType)
                                                 } else {
-                                                    pricePerLiter(option.pricePerLiter)
+                                                    pricePerUnit(option.pricePerLiter, option.fuelType)
                                                 }
                                             val costText = option.costPerKm
                                                 ?.let { " · ${format(it, 4)} €/km" }
@@ -502,6 +506,7 @@ fun HomeScreen(
                     pricePerLiter = bestOption.pricePerLiter,
                     effectivePricePerLiter = bestOption.effectivePricePerLiter,
                     costPerKm = bestOption.costPerKm!!,
+                    fuelType = bestOption.fuelType,
                     totalCostWithDetour = bestOption.totalCostWithDetour,
                     vehicleId = bestOption.vehicleId,
                     cheapestFromLiters = bestOption.cheapestFromLiters,
@@ -823,7 +828,7 @@ private fun addStationMarker(
     }
 
     val priceText = if (bestOption != null) {
-        "${bestOption.fuelTypeLabel} ${pricePerLiter(bestOption.pricePerLiter)}"
+        "${bestOption.fuelTypeLabel} ${pricePerUnit(bestOption.pricePerLiter, bestOption.fuelType)}"
     } else {
         row.station.brand ?: "Gasolinera"
     }
@@ -882,6 +887,7 @@ private fun RecommendationCard(
     pricePerLiter: Double,
     effectivePricePerLiter: Double,
     costPerKm: Double,
+    fuelType: FuelType,
     totalCostWithDetour: Double?,
     vehicleId: Long?,
     cheapestFromLiters: Double?,
@@ -917,14 +923,16 @@ private fun RecommendationCard(
             ) {
                 Metric("Coste/km", format(costPerKm, 3) + " €", highlight = true)
                 Metric("Por 100 km", format(costPerKm * 100.0, 2) + " €")
-                Metric("Precio/L", format(pricePerLiter, 3) + " €")
+                Metric("Precio/${fuelType.energyUnit()}", format(pricePerLiter, 3) + " €")
             }
             if (state.totalCostMode && totalCostWithDetour != null) {
                 Spacer(Modifier.height(10.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(8.dp))
+                val unit = fuelType.energyUnit()
+                val action = if (fuelType == FuelType.ELECTRIC) "Recarga" else "Repostaje"
                 Text(
-                    "Repostaje de ${state.selectedLiters} L",
+                    "$action de ${state.selectedLiters} $unit",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -943,7 +951,7 @@ private fun RecommendationCard(
                 Spacer(Modifier.height(4.dp))
                 val discountNote = if (effectivePricePerLiter < pricePerLiter - 0.001) " (con descuento)" else ""
                 Text(
-                    "${state.selectedLiters} L × ${format(effectivePricePerLiter, 3)} €/L$discountNote · " +
+                    "${state.selectedLiters} $unit × ${format(effectivePricePerLiter, 3)} ${fuelType.priceUnit()}$discountNote · " +
                         "ida y vuelta ${formatDistance(distanceMeters * 2.0)} × " +
                         "${format(costPerKm, 4)} €/km",
                     style = MaterialTheme.typography.bodySmall.copy(
@@ -953,6 +961,7 @@ private fun RecommendationCard(
                 breakEvenHintWithCounterpart(
                     vehicleId = vehicleId,
                     fuelName = fuelName,
+                    fuelType = fuelType,
                     from = cheapestFromLiters,
                     to = cheapestToLiters,
                     stations = nearbyStations
@@ -1000,7 +1009,7 @@ private fun RecommendationCard(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     if (state.totalCostMode) {
-                        "Otras opciones · mejor para ${state.selectedLiters} L"
+                        "Otras opciones · mejor para el repostaje seleccionado"
                     } else {
                         "Otras opciones · mejor €/km"
                     },
@@ -1093,7 +1102,7 @@ private fun RecommendationCard(
                             )
                             if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
                                 Text(
-                                    pricePerLiter(option.pricePerLiter),
+                                    pricePerUnit(option.pricePerLiter, option.fuelType),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
@@ -1102,7 +1111,7 @@ private fun RecommendationCard(
                                 Text(
                                     buildAnnotatedString {
                                         withStyle(priceSpan) {
-                                            append("${pricePerLiter(option.effectivePricePerLiter)} ")
+                                            append("${pricePerUnit(option.effectivePricePerLiter, option.fuelType)} ")
                                         }
                                         if (optionCostLabel.isNotEmpty()) {
                                             withStyle(costSpan) { append(optionCostLabel) }
@@ -1114,7 +1123,7 @@ private fun RecommendationCard(
                                 Text(
                                     buildAnnotatedString {
                                         withStyle(priceSpan) {
-                                            append("${pricePerLiter(option.pricePerLiter)} ")
+                                            append("${pricePerUnit(option.pricePerLiter, option.fuelType)} ")
                                         }
                                         if (optionCostLabel.isNotEmpty()) {
                                             withStyle(costSpan) { append(optionCostLabel) }
@@ -1135,6 +1144,7 @@ private fun RecommendationCard(
                                 breakEvenHintWithCounterpart(
                                     vehicleId = option.vehicleId,
                                     fuelName = option.fuelName,
+                                    fuelType = option.fuelType,
                                     from = option.cheapestFromLiters,
                                     to = option.cheapestToLiters,
                                     stations = nearbyStations
@@ -1334,7 +1344,7 @@ private fun NearbyStationCard(
                             }
                             if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
                                 Text(
-                                    pricePerLiter(option.pricePerLiter),
+                                    pricePerUnit(option.pricePerLiter, option.fuelType),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
@@ -1348,7 +1358,7 @@ private fun NearbyStationCard(
                                                 else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         ) {
-                                            append(pricePerLiter(option.effectivePricePerLiter))
+                                            append(pricePerUnit(option.effectivePricePerLiter, option.fuelType))
                                         }
                                         if (option.costPerKm != null) {
                                             withStyle(costSpan) { append(costSuffix) }
@@ -1360,7 +1370,7 @@ private fun NearbyStationCard(
                                 Text(
                                     buildAnnotatedString {
                                         withStyle(SpanStyle(color = lineColor)) {
-                                            append(pricePerLiter(option.pricePerLiter))
+                                            append(pricePerUnit(option.pricePerLiter, option.fuelType))
                                         }
                                         if (option.costPerKm != null) {
                                             withStyle(costSpan) { append(costSuffix) }
@@ -1373,9 +1383,10 @@ private fun NearbyStationCard(
                             if (totalCostMode && total != null) {
                                 val fuelCost = option.effectivePricePerLiter * selectedLiters
                                 val detourCost = (total - fuelCost).coerceAtLeast(0.0)
+                                val energyLabel = if (option.fuelType == FuelType.ELECTRIC) "energía" else "combustible"
                                 Text(
                                     "${format(total, 2)} € total = " +
-                                        "${format(fuelCost, 2)} € combustible + " +
+                                        "${format(fuelCost, 2)} € $energyLabel + " +
                                         "${format(detourCost, 2)} € desplazamiento",
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1386,6 +1397,7 @@ private fun NearbyStationCard(
                                 breakEvenHintWithCounterpart(
                                     vehicleId = option.vehicleId,
                                     fuelName = option.fuelName,
+                                    fuelType = option.fuelType,
                                     from = option.cheapestFromLiters,
                                     to = option.cheapestToLiters,
                                     stations = allStations
@@ -1451,12 +1463,15 @@ private fun formatDistance(meters: Double): String =
 private fun format(value: Double, decimals: Int): String =
     String.format(Locale.US, "%.${decimals}f", value)
 
-/** Texto del tramo de litros en el que una opción es la más barata. */
-private fun breakEvenHintText(from: Double?, to: Double?): String? = when {
-    from == null && to != null -> "Más barata hasta ${formatLiters(to)} L"
-    from != null && to == null -> "Más barata desde ${formatLiters(from)} L"
-    from != null && to != null -> "Más barata de ${formatLiters(from)} a ${formatLiters(to)} L"
-    else -> null
+/** Texto del tramo de cantidad (L o kWh) en el que una opción es la más barata. */
+private fun breakEvenHintText(from: Double?, to: Double?, fuelType: FuelType): String? {
+    val unit = fuelType.energyUnit()
+    return when {
+        from == null && to != null -> "Más barata hasta ${formatLiters(to)} $unit"
+        from != null && to == null -> "Más barata desde ${formatLiters(from)} $unit"
+        from != null && to != null -> "Más barata de ${formatLiters(from)} a ${formatLiters(to)} $unit"
+        else -> null
+    }
 }
 
 /**
@@ -1497,11 +1512,12 @@ private fun breakEvenCounterpart(
 private fun breakEvenHintWithCounterpart(
     vehicleId: Long?,
     fuelName: String,
+    fuelType: FuelType,
     from: Double?,
     to: Double?,
     stations: List<HomeStationRow>
 ): String? {
-    val base = breakEvenHintText(from, to) ?: return null
+    val base = breakEvenHintText(from, to, fuelType) ?: return null
     if (from != null && to != null) return base
     val other = breakEvenCounterpart(vehicleId, fuelName, from, to, stations) ?: return base
     val where = "${other.stationName} (${formatDistance(other.distanceMeters ?: 0.0)})"

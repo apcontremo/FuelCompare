@@ -8,13 +8,14 @@ data class IdaeModel(val id: String, val name: String)
 data class IdaeListRow(
     val id: String,
     val label: String,
-    val minL100: Double?,
-    val maxL100: Double?
+    val minConsumption: Double?,
+    val maxConsumption: Double?
 )
 data class IdaeDetail(
     val title: String?,
     val fuelType: FuelType,
-    val averageL100: Double?
+    /** FC-031: L/100 km o kWh/100 km según fuelType. */
+    val averageConsumption: Double?
 )
 
 /**
@@ -123,8 +124,8 @@ object IdaeParsing {
                 IdaeListRow(
                     id = id,
                     label = label,
-                    minL100 = parseDecimalCell(row[2]?.takeIf { !it.isJsonNull }?.asString),
-                    maxL100 = parseDecimalCell(row[3]?.takeIf { !it.isJsonNull }?.asString)
+                    minConsumption = parseDecimalCell(row[2]?.takeIf { !it.isJsonNull }?.asString),
+                    maxConsumption = parseDecimalCell(row[3]?.takeIf { !it.isJsonNull }?.asString)
                 )
             }
         }.getOrDefault(emptyList())
@@ -148,14 +149,17 @@ object IdaeParsing {
                 }
             }
             val traction = fields.entries.firstOrNull { it.key.startsWith("Motorización") }?.value
-            val consumptionText = fields.entries
-                .firstOrNull { it.key.startsWith("Consumo medio mixto") || it.key.startsWith("Consumo eléctrico") }
-                ?.value
+            val fuelType = mapFuelType(traction, title)
+            val consumptionText = if (fuelType == FuelType.ELECTRIC) {
+                fields.entries.firstOrNull { it.key.startsWith("Consumo eléctrico") }?.value
+            } else {
+                fields.entries.firstOrNull { it.key.startsWith("Consumo medio mixto") }?.value
+            }
             if (traction == null && title == null) return null
             IdaeDetail(
                 title = title,
-                fuelType = mapFuelType(traction, title),
-                averageL100 = parseConsumption(consumptionText, mapFuelType(traction, title))
+                fuelType = fuelType,
+                averageConsumption = parseConsumption(consumptionText, fuelType)
             )
         }.getOrNull()
     }
@@ -193,7 +197,10 @@ object IdaeParsing {
     }
 
     private fun parseConsumption(raw: String?, fuelType: FuelType): Double? {
-        if (raw.isNullOrBlank() || fuelType == FuelType.ELECTRIC) return null
+        if (raw.isNullOrBlank()) return null
+        // FC-031: el consumo eléctrico solo se acepta en kWh/100 km; no se
+        // mezcla con L/100 km. El resto acepta litros/100 km (formato IDAE).
+        if (fuelType == FuelType.ELECTRIC && "kwh" !in normalizeReferenceText(raw)) return null
         val match = numberRegex.find(raw)?.value ?: return null
         return parseSpanishDouble(match)?.takeIf { it > 0.0 }
     }

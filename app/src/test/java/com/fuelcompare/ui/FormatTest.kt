@@ -1,5 +1,6 @@
 package com.fuelcompare.ui
 
+import com.fuelcompare.data.model.FuelType
 import java.util.Locale
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -24,5 +25,26 @@ class FormatTest {
         } finally {
             Locale.setDefault(previous)
         }
+    }
+
+    // FC-031: el eléctrico usa kWh como unidad de consumo, energía y precio.
+    @Test
+    fun `electrico usa kwh en consumo energia y precio`() {
+        assertEquals("kWh", FuelType.ELECTRIC.energyUnit())
+        assertEquals("kWh/100 km", FuelType.ELECTRIC.consumptionUnit())
+        assertEquals("€/kWh", FuelType.ELECTRIC.priceUnit())
+        assertEquals("L", FuelType.GASOLINE_95.energyUnit())
+        assertEquals("L/100 km", FuelType.GASOLINE_95.consumptionUnit())
+        assertEquals("€/L", FuelType.GASOLINE_95.priceUnit())
+    }
+
+    @Test
+    fun `formatea consumo energia y precio en la unidad del combustible`() {
+        assertEquals("17.6 kWh/100 km", consumption(17.6, FuelType.ELECTRIC))
+        assertEquals("0.250 €/kWh", pricePerUnit(0.25, FuelType.ELECTRIC))
+        assertEquals("42.00 kWh", energy(42.0, FuelType.ELECTRIC))
+        assertEquals("6.5 L/100 km", consumption(6.5, FuelType.GASOLINE_95))
+        assertEquals("1.299 €/L", pricePerUnit(1.299, FuelType.GASOLINE_95))
+        assertEquals("40.00 L", energy(40.0, FuelType.GASOLINE_95))
     }
 }

@@ -19,9 +19,10 @@ interface ConsumptionReferenceSource {
 data class ConsumptionReference(
     val vehicleLabel: String,
     val fuelType: FuelType,
-    val averageL100: Double?,
-    val minL100: Double?,
-    val maxL100: Double?,
+    /** Consumo medio por 100 km en la unidad del combustible: L/100 km o kWh/100 km (FC-031). */
+    val averageConsumption: Double?,
+    val minConsumption: Double?,
+    val maxConsumption: Double?,
     val users: Int?,
     val sourceUrl: String? = null,
     /** FC-021: año/revisión de la referencia. Al elegirla se guarda como año del vehículo. */

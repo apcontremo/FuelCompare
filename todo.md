@@ -29,23 +29,6 @@ se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
 - Cuando aparece más de un coche (selección de vehículo en Hoy/Ruta: preselección,
   filtros y cálculo por vehículo).
 
-### FC-031 — Coche eléctrico: consumo en kWh/100 km y coste/km
-
-El modelo de consumo solo entiende L/100 km. Para el combustible eléctrico
-(`FuelType.ELECTRIC`) la fuente IDAE no aporta `averageL100`/`minL100`/`maxL100`,
-así que un vehículo eléctrico se trata como "sin combustible válido" y la app
-cae en el modo "Todos" (muestra todas las estaciones y precios, sin coste/km).
-
-Alcance mínimo:
-- Estender los datos de consumo de los eléctricos con kWh/100 km (o energía por
-  km) y un precio por kWh (o por unidad de energía), si la fuente disponible lo
-  aporta.
-- Calcular el coste/km del eléctrico en los cálculos por km (precio efectivo ×
-  consumo en kWh/100 km, con las unidades adecuadas), incluidos desvío,
-  ranking y desempate.
-- Permitir introducir el consumo manualmente para el eléctrico.
-- Tests unitarios del cálculo y del filtrado por vehículo.
-
 ### FC-032 — Exportación directa de móvil a móvil
 
 Permitir transferir la copia de seguridad directamente entre dos móviles que
@@ -63,4 +46,4 @@ Alcance mínimo:
 
 ## Historial
 
-El último ticket cerrado es **FC-026** (copia de seguridad JSON portable PC-a-PC con validación, deduplicación y remapeo; exportar/importar desde Info con SAF). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-031** (coche eléctrico: consumo en kWh/100 km desde IDAE o manual, coste/km en desvío, ranking y desempate, unidades kWh/€/kWh y aviso en Info sobre la ausencia de precios oficiales de recarga). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.

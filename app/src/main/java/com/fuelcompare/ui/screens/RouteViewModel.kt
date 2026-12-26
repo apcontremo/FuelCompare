@@ -27,6 +27,7 @@ import com.fuelcompare.data.remote.toRouteResult
 import com.fuelcompare.data.repository.FuelRepository
 import com.fuelcompare.data.repository.SettingsRepository
 import com.fuelcompare.data.repository.StationRepository
+import com.fuelcompare.domain.CostEngine
 import com.fuelcompare.domain.GeoUtils
 import com.fuelcompare.domain.PricingEngine
 import com.fuelcompare.domain.RouteDetour
@@ -979,7 +980,7 @@ class RouteViewModel @Inject constructor(
                         val fuel = fuelsByVehicle[v.id]?.firstOrNull { f -> f.type == fuelType }
                             ?.effectiveConsumption
                         if (fuel != null && fuel > 0.0) {
-                            effectivePrice / 100.0 * fuel
+                            CostEngine.costPerKm(effectivePrice, fuel)
                         } else null
                     }
                     options += HomeFuelOption(
@@ -995,7 +996,8 @@ class RouteViewModel @Inject constructor(
                         pricePerLiter = price.pricePerLiter,
                         effectivePricePerLiter = effectivePrice,
                         costPerKm = costPerKm,
-                        isBest = false
+                        isBest = false,
+                        fuelType = fuelType
                     )
                 }
             } else {
@@ -1026,7 +1028,7 @@ class RouteViewModel @Inject constructor(
                             percent = percentSum
                         )
 
-                        val costPerKm = effectivePrice / 100.0 * consumption
+                        val costPerKm = CostEngine.costPerKm(effectivePrice, consumption)
                         options += HomeFuelOption(
                             stationId = station.id,
                             stationName = station.name,
@@ -1040,7 +1042,8 @@ class RouteViewModel @Inject constructor(
                             pricePerLiter = price,
                             effectivePricePerLiter = effectivePrice,
                             costPerKm = costPerKm,
-                            isBest = false
+                            isBest = false,
+                            fuelType = actualFuelType
                         )
                     }
                 }

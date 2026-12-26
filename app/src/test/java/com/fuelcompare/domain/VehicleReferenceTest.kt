@@ -50,9 +50,9 @@ class VehicleReferenceTest {
         val ref = com.fuelcompare.data.remote.ConsumptionReference(
             vehicleLabel = "Peugeot 208 1.5 BlueHDi",
             fuelType = com.fuelcompare.data.model.FuelType.DIESEL_A,
-            averageL100 = 4.65,
-            minL100 = 4.2,
-            maxL100 = 5.1,
+            averageConsumption = 4.65,
+            minConsumption = 4.2,
+            maxConsumption = 5.1,
             users = null,
             year = 2019
         )

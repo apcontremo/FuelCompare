@@ -30,12 +30,20 @@ APK compilado (debug): `app/build/outputs/apk/debug/app-debug.apk` (lo genera
 ## Pantallas
 
 - **Hoy**: recomendación (vehículo + combustible + gasolinera + €/km),
-  alternativas, radio, favoritas y mapa.
+  alternativas, radio, favoritas y mapa. En eléctricos usa kWh/100 km,
+  kWh y €/kWh.
 - **Ruta**: origen/destino/parada intermedia, corredor configurable, ruta
-  Valhalla y gasolineras del corredor con litros y €/km, lista/mapa y
+  Valhalla y gasolineras del corredor con litros o kWh y €/km, lista/mapa y
   distancia desde el origen de cada estación (con paradas, sobre la ruta
   completa).
 - **Vehículos**: alta, listado, favorito y detalle con combustibles y repostajes.
 - **Descuentos**: alta, activación y borrado de descuentos por marca/estación.
 - **Info**: fuentes, créditos y copia de seguridad JSON (exportar/importar datos
   entre dispositivos vía archivo portable).
+
+## Coche eléctrico
+
+Calcula el consumo en kWh/100 km (manual o referencia IDAE), el coste/km y las
+unidades en kWh/€/kWh (FC-031). El Geoportal del Ministerio no publica tarifas
+de recarga eléctrica (€/kWh) ni hay una fuente abierta fiable equivalente, así
+que la app no inventa precios de recarga y muestra un aviso en Info.

@@ -103,7 +103,7 @@ class IdaeOnlineReferenceSource @Inject constructor(
                     buildReference(row, detail, brand, primaryModel)
                 }
             }.awaitAll()
-        }.filter { it.averageL100 != null || it.fuelType == FuelType.ELECTRIC }
+        }.filter { it.averageConsumption != null || it.fuelType == FuelType.ELECTRIC }
 
         saveSearch(normalizedQuery, results)
         results
@@ -236,20 +236,21 @@ class IdaeOnlineReferenceSource @Inject constructor(
     ): ConsumptionReference {
         val label = IdaeParsing.collapseDuplicateTokens(detail?.title ?: row.label)
         val fuelType = detail?.fuelType ?: IdaeParsing.inferFuelFromName(label)
-        val min = if (fuelType == FuelType.ELECTRIC) null else row.minL100
-        val max = if (fuelType == FuelType.ELECTRIC) null else row.maxL100
+        // FC-031: en eléctricos el listado WLTP no trae rango; el detalle sí trae
+        // consumo eléctrico en kWh/100 km, que se conserva en la misma unidad.
+        val min = if (fuelType == FuelType.ELECTRIC) null else row.minConsumption
+        val max = if (fuelType == FuelType.ELECTRIC) null else row.maxConsumption
         val average = when {
-            fuelType == FuelType.ELECTRIC -> null
-            detail?.averageL100 != null -> detail.averageL100
+            detail?.averageConsumption != null -> detail.averageConsumption
             min != null && max != null -> ((min + max) / 2.0 * 100.0).roundToInt() / 100.0
             else -> null
         }
         return ConsumptionReference(
             vehicleLabel = label,
             fuelType = fuelType,
-            averageL100 = average,
-            minL100 = min,
-            maxL100 = max,
+            averageConsumption = average,
+            minConsumption = min,
+            maxConsumption = max,
             users = null,
             sourceUrl = "https://coches.idae.es/print/detalles/${row.id}",
             year = null,

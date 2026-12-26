@@ -41,11 +41,16 @@ Consumo activo: `Fuel.activeConsumption` según `activeSource`
 ## Cálculos
 
 ```
-precio_efectivo = (precio × (1 - %)) - descuento_lineal
-coste_km        = (precio_efectivo / 100) × consumo_L100
-coste_depósito  = precio_efectivo × capacidad
+precio_efectivo = (precio × (1 - %)) - descuento_lineal  (€/L o €/kWh)
+coste_km        = (precio_efectivo / 100) × consumo_100km (L/100 km o kWh/100 km)
+coste_depósito  = precio_efectivo × capacidad            (L o kWh)
 coste_mensual   = coste_km × km_mes
 ```
+
+La misma fórmula sirve para carburantes y eléctricos: con `FuelType.ELECTRIC`
+el precio se interpreta en €/kWh y el consumo en kWh/100 km, y el resultado es
+€/km (FC-031). `CostEngine.costPerKm` centraliza el cálculo y `Format.kt` las
+unidades mostradas (L/€/L o kWh/€/kWh).
 
 Varios descuentos aplicables: se suman porcentajes y lineales (documentado en
 `PricingEngine`). Un descuento de marca aplica a todas las estaciones de esa marca.
@@ -58,7 +63,12 @@ Varios descuentos aplicables: se suman porcentajes y lineales (documentado en
 | Overpass | gasolineras OSM `amenity=fuel` | `overpass-api.de/api/interpreter` |
 | Valhalla | geometría de rutas | router público de Valhalla |
 | Photon / CartoCiudad / Nominatim | geocodificación con respaldo | APIs públicas |
-| IDAE (`coches.idae.es`) | consumo de referencia WLTP (búsqueda online) | formulario `/base-datos/marca-y-modelo` + `/ajax` (marcas, modelos, listado y detalle) |
+| IDAE (`coches.idae.es`) | consumo de referencia WLTP L/100 km o kWh/100 km (búsqueda online) | formulario `/base-datos/marca-y-modelo` + `/ajax` (marcas, modelos, listado y detalle) |
+
+El Geoportal del Ministerio solo publica precios de carburantes (€/L): no
+ofrece tarifas de recarga eléctrica (€/kWh) ni existe una fuente abierta
+fiable equivalente. La app calcula consumos eléctricos, pero no inventa
+precios de recarga y lo explica en Info (FC-031).
 
 ### Flujo gasolineras cercanas
 1. Overpass devuelve nodos/ways `amenity=fuel` en el radio.
@@ -110,10 +120,14 @@ token/cookies, marcas, modelos, listado WLTP y detalle de cada resultado
 (`IdaeParsing` contiene el parseo puro y el emparejamiento por tokens).
 La referencia elegida se persiste en Room dentro del combustible del vehículo
 (`referenceConsumption`, `referenceMin`, `referenceMax`, `referenceUsers`),
-nunca se guarda el consumo eléctrico en kWh/100 km como L/100 km. La interfaz
-`ConsumptionReferenceSource` permite sustituir la fuente sin tocar dominio ni UI,
-y hay cachés en memoria (búsquedas 5 min, sesión y modelos) para no repetir
-peticiones.
+interpretados en L/100 km para carburantes y en kWh/100 km para
+`FuelType.ELECTRIC` (FC-031); no se añade un campo ni cambia el esquema (BD
+v3). `IdaeParsing` toma `Consumo medio mixto` para no eléctricos y `Consumo
+eléctrico` solo si está en kWh para eléctricos (sin rango WLTP del listado); el
+consumo eléctrico también puede introducirse manualmente o calcularse desde
+repostajes. La interfaz `ConsumptionReferenceSource` permite sustituir la
+fuente sin tocar dominio ni UI, y hay cachés en memoria (búsquedas 5 min,
+sesión y modelos) para no repetir peticiones.
 
 ## Interfaz
 
@@ -160,6 +174,7 @@ Access Framework (`CreateDocument`/`OpenDocument`, `application/json`).
 - [x] Gestión de descuentos en UI
 - [x] Mapas en Hoy y Ruta (OSMDroid)
 - [x] Búsqueda online de consumos de referencia en IDAE (FC-007), sin catálogo local; la referencia elegida se guarda en Room con el vehículo
+- [x] Coche eléctrico: consumo en kWh/100 km (IDAE o manual), coste/km, desvío, ranking, unidades kWh/€/kWh y aviso de ausencia de precios oficiales de recarga en Info (FC-031)
 - [x] Interfaz "cristal": foto de carretera de fondo, tema oscuro translúcido y tarjetas `GlassCard`
 - [x] Tests JUnit del núcleo (+ GeoBox, parsing decimales, ordenación de ruta)
 - [x] Gasolineras integradas en "Hoy" como pantalla de gasolineras (FC-003 descartada como pantalla dedicada; el buscador por nombre también consulta estaciones fuera del radio)

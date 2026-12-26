@@ -25,6 +25,77 @@ class CoreEngineTest {
         assertEquals(0.064, CostEngine.costPerKm(0.80, 8.0), 1e-9)
     }
 
+    // FC-031: con vehículo eléctrico el precio es €/kWh y el consumo kWh/100 km.
+    @Test
+    fun `coste por km electrico usa precio por kwh y consumo electrico`() {
+        // 0.25 €/kWh, 17.6 kWh/100 km -> 0.044 €/km
+        assertEquals(0.044, CostEngine.costPerKm(0.25, 17.6), 1e-9)
+    }
+
+    @Test
+    fun `desvio de un electrico usa su coste por km`() {
+        val km = CostEngine.costPerKm(0.25, 17.6)
+        // 2 km extra a 0.044 €/km -> 0.088 €
+        assertEquals(0.088, RouteDetour.costEuros(2_000.0, km), 1e-9)
+    }
+
+    @Test
+    fun `ranking prefiere electrico si su coste por km es menor`() {
+        fun input(
+            name: String,
+            fuelType: FuelType,
+            price: Double,
+            consumption: Double
+        ) = CostInput(
+            vehicleId = 1, vehicleName = "Coche", fuelId = 1, fuelName = name,
+            fuelType = fuelType, stationId = 1, stationName = "E",
+            brand = null, pricePerLiter = price, consumptionL100 = consumption
+        )
+        // Gasolina: 1.50 €/L × 6.5 L/100 km -> 0.0975 €/km
+        // Eléctrico: 0.25 €/kWh × 17.6 kWh/100 km -> 0.0440 €/km
+        val gas = CostEngine.compute(input("Gasolina", FuelType.GASOLINE_95, 1.50, 6.5))
+        val electric = CostEngine.compute(input("Eléctrico", FuelType.ELECTRIC, 0.25, 17.6))
+        val ranked = CostEngine.rank(listOf(gas, electric))
+        assertEquals("Eléctrico", ranked.first().fuelName)
+        assertEquals(0.044, ranked.first().costPerKm, 1e-9)
+        assertEquals(4.4, ranked.first().costPer100Km, 1e-9)
+        assertEquals(17.6, ranked.first().consumptionL100, 1e-9)
+    }
+
+    @Test
+    fun `recomendacion incluye electrico con consumo en kwh`() {
+        val vehicle = com.fuelcompare.data.model.Vehicle(id = 1, name = "EV")
+        val electric = com.fuelcompare.data.model.Fuel(
+            id = 1,
+            vehicleId = 1,
+            name = "Eléctrico",
+            type = FuelType.ELECTRIC,
+            referenceConsumption = 17.6
+        )
+        val station = com.fuelcompare.data.model.Station(
+            id = 1,
+            name = "Punto de carga",
+            latitude = 0.0,
+            longitude = 0.0
+        )
+        val prices = listOf(
+            com.fuelcompare.data.model.StationPrice(
+                stationId = 1,
+                fuelType = FuelType.ELECTRIC,
+                pricePerLiter = 0.25
+            )
+        )
+        val rec = RecommendationEngine.recommend(
+            vehicles = listOf(vehicle),
+            fuels = listOf(electric),
+            stations = listOf(station),
+            prices = prices,
+            discounts = emptyList()
+        )
+        assertEquals(0.044, rec.best!!.costPerKm, 1e-9)
+        assertEquals(FuelType.ELECTRIC, rec.best!!.fuelType)
+    }
+
     @Test
     fun `ranking ordena por coste por km`() {
         fun input(name: String, price: Double, consumption: Double) = CostInput(

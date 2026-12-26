@@ -17,7 +17,8 @@ class RouteSortingTest {
         id: Long,
         name: String,
         distanceMeters: Double,
-        costPerKm: Double?
+        costPerKm: Double?,
+        fuelType: com.fuelcompare.data.model.FuelType = com.fuelcompare.data.model.FuelType.GASOLINE_95
     ) = RouteStationRow(
         station = station(id, name),
         distanceMeters = distanceMeters,
@@ -30,11 +31,12 @@ class RouteSortingTest {
                 distanceMeters = distanceMeters,
                 vehicleId = 1,
                 vehicleName = "Coche",
-                fuelName = "Gasolina 95",
-                fuelTypeLabel = "Gasolina 95",
+                fuelName = if (fuelType == com.fuelcompare.data.model.FuelType.ELECTRIC) "Eléctrico" else "Gasolina 95",
+                fuelTypeLabel = if (fuelType == com.fuelcompare.data.model.FuelType.ELECTRIC) "Eléctrico" else "Gasolina 95",
                 pricePerLiter = 1.30,
                 effectivePricePerLiter = 1.30,
-                costPerKm = costPerKm
+                costPerKm = costPerKm,
+                fuelType = fuelType
             )
         )
     )
@@ -68,6 +70,21 @@ class RouteSortingTest {
         val sorted = listOf(cerca, barata).sortedForRoute()
 
         assertEquals(listOf("Barata", "Cerca"), sorted.map { it.station.name })
+    }
+
+    // FC-031: el coste/km eléctrico ordena y desempata igual que el de gasolina.
+    @Test
+    fun `electrico mas barato por km gana y a igual coste desempata por cercania`() {
+        val electricoLejos = row(1, "Carga lejos", distanceMeters = 1_500.0, costPerKm = 0.044, fuelType = com.fuelcompare.data.model.FuelType.ELECTRIC)
+        val electricoCerca = row(2, "Carga cerca", distanceMeters = 100.0, costPerKm = 0.044, fuelType = com.fuelcompare.data.model.FuelType.ELECTRIC)
+        val gasolina = row(3, "Gasolina", distanceMeters = 20.0, costPerKm = 0.080)
+
+        val sorted = listOf(gasolina, electricoLejos, electricoCerca).sortedForRoute()
+
+        assertEquals(
+            listOf("Carga cerca", "Carga lejos", "Gasolina"),
+            sorted.map { it.station.name }
+        )
     }
 
     @Test

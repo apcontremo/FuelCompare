@@ -46,13 +46,14 @@ data class Fuel(
     val vehicleId: Long,
     val name: String,
     val type: FuelType = FuelType.OTHER,
-    /** Consumo obtenido de la fuente de referencia online (IDAE WLTP) u otra (L/100 km). */
+    /** Consumo obtenido de la fuente de referencia online (IDAE WLTP): L/100 km o kWh/100 km según tipo (FC-031). */
     val referenceConsumption: Double? = null,
-    /** Consumo fijado manualmente por el usuario (L/100 km). */
+    /** Consumo fijado manualmente por el usuario: L/100 km o kWh/100 km según tipo (FC-031). */
     val manualConsumption: Double? = null,
-    /** Consumo calculado a partir de repostajes (L/100 km). */
+    /** Consumo calculado a partir de repostajes: L/100 km o kWh/100 km según tipo (FC-031). */
     val calculatedConsumption: Double? = null,
     val activeSource: ConsumptionSource = ConsumptionSource.REFERENCE,
+    /** Capacidad de depósito o batería: L o kWh según tipo (FC-031). */
     val tankCapacityLiters: Double? = null,
     /** Rango de consumos y nº de usuarios de la fuente de referencia. */
     val referenceMin: Double? = null,
@@ -89,13 +90,14 @@ data class Refuel(
     val fuelId: Long,
     /** Epoch millis. */
     val date: Long,
+    /** Energía repostada: litros o kWh según el combustible (FC-031). */
     val liters: Double,
     val amountEuros: Double? = null,
     /** Kilómetros recorridos desde el repostaje anterior. */
     val kilometers: Double,
     val notes: String? = null
 ) {
-    /** Consumo de este repostaje en L/100 km. */
+    /** Consumo de este repostaje en L/100 km o kWh/100 km según el combustible (FC-031). */
     val consumption: Double?
         get() = if (kilometers > 0.0) liters / kilometers * 100.0 else null
 }
@@ -139,6 +141,7 @@ data class StationPrice(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val stationId: Long,
     val fuelType: FuelType,
+    /** Precio por unidad de energía: €/L o €/kWh según fuelType (FC-031). */
     val pricePerLiter: Double,
     val isManual: Boolean = false,
     val updatedAt: Long = System.currentTimeMillis()
@@ -164,7 +167,7 @@ data class Discount(
     /** Estación concreta cuando scope == STATION. */
     val stationId: Long? = null,
     val label: String? = null,
-    /** Descuento lineal en €/L. */
+    /** Descuento lineal en € por unidad de energía (€/L o €/kWh según el combustible; FC-031). */
     val linearPerLiter: Double = 0.0,
     /** Descuento porcentual en tanto por uno (0.10 = 10 %). */
     val percent: Double = 0.0,

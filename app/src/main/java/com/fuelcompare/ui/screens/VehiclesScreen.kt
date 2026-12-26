@@ -52,11 +52,8 @@ import com.fuelcompare.data.remote.ConsumptionReference
 import com.fuelcompare.data.remote.displayLabel
 import com.fuelcompare.domain.derivedVehicleName
 import com.fuelcompare.domain.effectiveVehicleName
+import com.fuelcompare.ui.consumption
 import com.fuelcompare.ui.theme.GlassCard
-
-@Composable
-private fun consumption(l100: Double): String =
-    String.format("%.1f L/100 km", l100)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -97,7 +94,8 @@ private fun ReferencePicker(
                         style = MaterialTheme.typography.bodySmall
                     )
                     else -> results.take(20).forEach { ref ->
-                        val consumptionText = ref.averageL100?.let { consumption(it) } ?: "—"
+                        val consumptionText = ref.averageConsumption
+                            ?.let { consumption(it, ref.fuelType) } ?: "—"
                         TextButton(
                             onClick = { onSelect(ref) }
                         ) {

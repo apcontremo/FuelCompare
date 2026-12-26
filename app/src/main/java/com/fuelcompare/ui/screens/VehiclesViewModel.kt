@@ -58,9 +58,9 @@ class VehiclesViewModel @Inject constructor(
                         vehicleId = vehicleId,
                         name = reference.fuelType.labelEs(),
                         type = reference.fuelType,
-                        referenceConsumption = reference.averageL100,
-                        referenceMin = reference.minL100,
-                        referenceMax = reference.maxL100,
+                        referenceConsumption = reference.averageConsumption,
+                        referenceMin = reference.minConsumption,
+                        referenceMax = reference.maxConsumption,
                         referenceUsers = reference.users,
                         activeSource = ConsumptionSource.REFERENCE,
                         tankCapacityLiters = null

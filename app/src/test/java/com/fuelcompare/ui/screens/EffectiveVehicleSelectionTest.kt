@@ -117,6 +117,23 @@ class EffectiveVehicleSelectionTest {
         assertEquals(VehicleSelection.AllPrices, result)
     }
 
+    // FC-031: un vehículo eléctrico con consumo en kWh/100 km es válido.
+    @Test
+    fun `vehiculo electrico con consumo en kwh se mantiene seleccionado`() {
+        val electricFuel = Fuel(
+            vehicleId = 1,
+            name = "Eléctrico",
+            type = FuelType.ELECTRIC,
+            referenceConsumption = 17.6
+        )
+        val result = effectiveVehicleSelection(
+            selection = VehicleSelection.Single(1),
+            vehicles = listOf(vehicle(1)),
+            fuels = listOf(electricFuel)
+        )
+        assertEquals(VehicleSelection.Single(1), result)
+    }
+
     @Test
     fun `combustible con consumo manual definido cuenta como válido`() {
         val f = Fuel(

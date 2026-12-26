@@ -50,9 +50,11 @@ import com.fuelcompare.data.model.Fuel
 import com.fuelcompare.data.model.FuelType
 import com.fuelcompare.data.model.Refuel
 import com.fuelcompare.ui.consumption
+import com.fuelcompare.ui.consumptionUnit
 import com.fuelcompare.ui.dateLabel
+import com.fuelcompare.ui.energy
+import com.fuelcompare.ui.energyUnit
 import com.fuelcompare.ui.labelEs
-import com.fuelcompare.ui.liters
 import com.fuelcompare.ui.money
 import com.fuelcompare.ui.theme.GlassCard
 import java.text.SimpleDateFormat
@@ -145,8 +147,8 @@ fun VehicleDetailScreen(
                     reference,
                     manual,
                     tank,
-                    referenceMin = selectedReference?.minL100,
-                    referenceMax = selectedReference?.maxL100,
+                    referenceMin = selectedReference?.minConsumption,
+                    referenceMax = selectedReference?.maxConsumption,
                     referenceUsers = selectedReference?.users
                 )
                 showAddFuel = false
@@ -232,7 +234,7 @@ private fun FuelCard(
             val used = fuel.effectiveConsumption
             Spacer(Modifier.height(6.dp))
             Text(
-                used?.let { "Consumo usado: ${consumption(it)}" }
+                used?.let { "Consumo usado: ${consumption(it, fuel.type)}" }
                     ?: "Sin consumo configurado",
                 style = MaterialTheme.typography.titleSmall
             )
@@ -262,16 +264,17 @@ private fun FuelCard(
             Text(
                 buildString {
                     append("Referencia: ")
-                    append(fuel.referenceConsumption?.let(::consumption) ?: "—")
+                    append(fuel.referenceConsumption?.let { consumption(it, fuel.type) } ?: "—")
                     append(" · Manual: ")
-                    append(fuel.manualConsumption?.let(::consumption) ?: "—")
+                    append(fuel.manualConsumption?.let { consumption(it, fuel.type) } ?: "—")
                     append(" · Calculado: ")
-                    append(fuel.calculatedConsumption?.let(::consumption) ?: "—")
+                    append(fuel.calculatedConsumption?.let { consumption(it, fuel.type) } ?: "—")
                 },
                 style = MaterialTheme.typography.bodySmall
             )
             fuel.tankCapacityLiters?.let {
-                Text("Depósito: ${liters(it)}", style = MaterialTheme.typography.bodySmall)
+                val label = if (fuel.type == FuelType.ELECTRIC) "Batería" else "Depósito"
+                Text("$label: ${energy(it, fuel.type)}", style = MaterialTheme.typography.bodySmall)
             }
 
             Spacer(Modifier.height(8.dp))
@@ -299,12 +302,12 @@ private fun FuelCard(
                 ) {
                     Column {
                         Text(
-                            "${dateLabel(refuel.date)} · ${liters(refuel.liters)} · " +
+                            "${dateLabel(refuel.date)} · ${energy(refuel.liters, fuel.type)} · " +
                                 "${refuel.kilometers.toInt()} km",
                             style = MaterialTheme.typography.bodySmall
                         )
                         refuel.consumption?.let {
-                            Text(consumption(it), style = MaterialTheme.typography.bodySmall)
+                            Text(consumption(it, fuel.type), style = MaterialTheme.typography.bodySmall)
                         }
                     }
                     IconButton(onClick = { onDeleteRefuel(refuel) }) {
@@ -364,7 +367,7 @@ private fun AddFuelDialog(
                         reference = it
                         selectedReference = null
                     },
-                    label = { Text("Consumo referencia L/100 km") },
+                    label = { Text("Consumo referencia ${type.consumptionUnit()}") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -413,11 +416,12 @@ private fun AddFuelDialog(
                                     style = MaterialTheme.typography.labelSmall
                                 )
                                 referenceResults.take(8).forEach { ref ->
-                                    val consumptionText = ref.averageL100?.let { consumption(it) } ?: "—"
+                                    val consumptionText = ref.averageConsumption
+                                        ?.let { consumption(it, ref.fuelType) } ?: "—"
                                     TextButton(
                                         onClick = {
                                             selectedReference = ref
-                                            reference = ref.averageL100?.toString() ?: ""
+                                            reference = ref.averageConsumption?.toString() ?: ""
                                             type = ref.fuelType
                                             showReferenceSearch = false
                                         }
@@ -439,13 +443,18 @@ private fun AddFuelDialog(
                 OutlinedTextField(
                     value = manual,
                     onValueChange = { manual = it },
-                    label = { Text("Consumo manual L/100 km") },
+                    label = { Text("Consumo manual ${type.consumptionUnit()}") },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 OutlinedTextField(
                     value = tank,
                     onValueChange = { tank = it },
-                    label = { Text("Depósito (L, opcional)") },
+                    label = {
+                        Text(
+                            if (type == FuelType.ELECTRIC) "Batería (${type.energyUnit()}, opcional)"
+                            else "Depósito (${type.energyUnit()}, opcional)"
+                        )
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
             }
@@ -494,7 +503,9 @@ private fun AddRefuelDialog(
                 OutlinedTextField(
                     value = litersText,
                     onValueChange = { litersText = it },
-                    label = { Text("Litros*") },
+                    label = {
+                        Text(if (fuel.type == FuelType.ELECTRIC) "${fuel.type.energyUnit()}*" else "Litros*")
+                    },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 OutlinedTextField(
@@ -510,7 +521,8 @@ private fun AddRefuelDialog(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 Text(
-                    "El consumo se calcula automáticamente: (litros / km) × 100",
+                    "El consumo se calcula automáticamente: " +
+                        "(${if (fuel.type == FuelType.ELECTRIC) "kWh" else "litros"} / km) × 100",
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -554,13 +566,13 @@ private fun EditManualDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Referencia: " + (fuel.referenceConsumption?.let(::consumption) ?: "—"),
+                    "Referencia: " + (fuel.referenceConsumption?.let { consumption(it, fuel.type) } ?: "—"),
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(
                     value = value,
                     onValueChange = { value = it },
-                    label = { Text("L/100 km") },
+                    label = { Text(fuel.type.consumptionUnit()) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
             }

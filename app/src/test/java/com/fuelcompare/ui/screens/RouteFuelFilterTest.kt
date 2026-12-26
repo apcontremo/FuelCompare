@@ -22,7 +22,8 @@ class RouteFuelFilterTest {
         stationName: String,
         fuelName: String,
         fuelTypeLabel: String,
-        costPerKm: Double
+        costPerKm: Double,
+        fuelType: FuelType = FuelType.GASOLINE_95
     ) = HomeFuelOption(
         stationId = stationId,
         stationName = stationName,
@@ -35,7 +36,8 @@ class RouteFuelFilterTest {
         fuelTypeLabel = fuelTypeLabel,
         pricePerLiter = 1.20,
         effectivePricePerLiter = 1.20,
-        costPerKm = costPerKm
+        costPerKm = costPerKm,
+        fuelType = fuelType
     )
 
     @Test
@@ -127,6 +129,44 @@ class RouteFuelFilterTest {
         assertEquals(
             listOf(FuelType.DIESEL_A, FuelType.GLP, FuelType.GASOLINE_95),
             fuelTypesForVehicle(fuels, null)
+        )
+    }
+
+    // FC-031: un vehículo eléctrico expone su combustible en kWh y se filtra como tal.
+    @Test
+    fun `filtra estaciones y opciones del combustible electrico`() {
+        val rows = listOf(
+            RouteStationRow(
+                station = station(1, "Carga y gasolina"),
+                distanceMeters = 10.0,
+                options = listOf(
+                    option(1, "Carga y gasolina", "Eléctrico", "Eléctrico", 0.044, FuelType.ELECTRIC),
+                    option(1, "Carga y gasolina", "Gasolina 95", "Gasolina 95", 0.08)
+                )
+            ),
+            RouteStationRow(
+                station = station(2, "Solo gasolina"),
+                distanceMeters = 20.0,
+                options = listOf(option(2, "Solo gasolina", "Gasolina 95", "Gasolina 95", 0.07))
+            )
+        )
+
+        val filtered = filterRouteStationsByFuel(rows, FuelType.ELECTRIC)
+
+        assertEquals(listOf("Carga y gasolina"), filtered.map { it.station.name })
+        assertEquals(listOf(FuelType.ELECTRIC), filtered.single().options.map { it.fuelType })
+    }
+
+    @Test
+    fun `disponibles por vehiculo incluyen electrico`() {
+        val fuels = listOf(
+            Fuel(id = 1, vehicleId = 1, name = "Eléctrico", type = FuelType.ELECTRIC),
+            Fuel(id = 2, vehicleId = 1, name = "Gasolina 95", type = FuelType.GASOLINE_95)
+        )
+
+        assertEquals(
+            listOf(FuelType.ELECTRIC, FuelType.GASOLINE_95),
+            fuelTypesForVehicle(fuels, 1L)
         )
     }
 

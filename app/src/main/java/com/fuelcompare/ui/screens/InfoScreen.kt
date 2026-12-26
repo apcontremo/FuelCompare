@@ -38,6 +38,7 @@ import java.time.LocalDate
  * FC-023: pantalla informativa (antes "Ajustes"). No hay ajustes editables:
  * muestra las fuentes de datos y créditos de la app.
  * FC-026: añade exportar/importar copia de seguridad portable PC-a-PC.
+ * FC-031: aviso sobre la ausencia de precios de recarga eléctrica en la fuente oficial.
  */
 @Composable
 fun InfoScreen(
@@ -81,6 +82,31 @@ fun InfoScreen(
                 InfoRow("Geocodificación", "Photon · CartoCiudad · Nominatim")
                 InfoRow("Consumos de referencia", "Búsqueda online en la base de datos IDAE (coches.idae.es); la referencia elegida se guarda en tu vehículo")
                 InfoRow("Funcionamiento", "Sin backend propio, servicios gratuitos")
+            }
+        }
+
+        // FC-031: explicar por qué no hay precios de recarga eléctrica oficiales.
+        Spacer(Modifier.height(16.dp))
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = MaterialTheme.colorScheme.error
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    "Aviso: coche eléctrico",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "La fuente oficial de precios (Geoportal del Ministerio de Industria) " +
+                        "solo publica precios de carburantes (€/L); no ofrece tarifas de " +
+                        "recarga eléctrica (€/kWh) ni existe una fuente abierta equivalente " +
+                        "con cobertura fiable. Por eso la app calcula el consumo eléctrico en " +
+                        "kWh/100 km (manual o de referencia IDAE), pero no muestra precios " +
+                        "oficiales de recarga eléctrica.",
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
 

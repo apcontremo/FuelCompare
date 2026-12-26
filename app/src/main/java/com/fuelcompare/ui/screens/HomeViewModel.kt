@@ -13,6 +13,7 @@ import com.fuelcompare.data.repository.FuelRepository
 import com.fuelcompare.data.repository.SettingsRepository
 import com.fuelcompare.data.repository.StationRepository
 import com.fuelcompare.domain.BreakEven
+import com.fuelcompare.domain.CostEngine
 import com.fuelcompare.domain.CostLine
 import com.fuelcompare.domain.CostOption
 import com.fuelcompare.domain.PricingEngine
@@ -58,7 +59,9 @@ data class HomeFuelOption(
     /** true si la opción es la más barata para algún rango de litros. */
     val onCheapestEnvelope: Boolean = false,
     /** true si es la más barata con los litros seleccionados (total con desplazamiento). */
-    val cheapestNow: Boolean = false
+    val cheapestNow: Boolean = false,
+    /** FC-031: tipo real de la opción para mostrar L o kWh según corresponda. */
+    val fuelType: FuelType = FuelType.GASOLINE_95
 )
 
 /** Fila de gasolinera con sus opciones de combustible. */
@@ -426,7 +429,7 @@ class HomeViewModel @Inject constructor(
                         val fuel = fuelsByVehicle[v.id]?.firstOrNull { f -> f.type == fuelType }
                             ?.effectiveConsumption
                         if (fuel != null && fuel > 0.0) {
-                            effectivePrice / 100.0 * fuel
+                            CostEngine.costPerKm(effectivePrice, fuel)
                         } else null
                     }
                     options += HomeFuelOption(
@@ -442,7 +445,8 @@ class HomeViewModel @Inject constructor(
                         pricePerLiter = price.pricePerLiter,
                         effectivePricePerLiter = effectivePrice,
                         costPerKm = costPerKm,
-                        isBest = false
+                        isBest = false,
+                        fuelType = fuelType
                     )
                 }
             } else {
@@ -476,7 +480,7 @@ class HomeViewModel @Inject constructor(
                             percent = percentSum
                         )
 
-                        val costPerKm = effectivePrice / 100.0 * consumption
+                        val costPerKm = CostEngine.costPerKm(effectivePrice, consumption)
                         options += HomeFuelOption(
                             stationId = station.id,
                             stationName = station.name,
@@ -490,7 +494,8 @@ class HomeViewModel @Inject constructor(
                             pricePerLiter = price,
                             effectivePricePerLiter = effectivePrice,
                             costPerKm = costPerKm,
-                            isBest = false
+                            isBest = false,
+                            fuelType = actualFuelType
                         )
                     }
                 }
@@ -670,7 +675,8 @@ class HomeViewModel @Inject constructor(
                 fuelTypeLabel = price.fuelType.labelEs(),
                 pricePerLiter = price.pricePerLiter,
                 effectivePricePerLiter = effectivePrice,
-                costPerKm = consumption?.let { effectivePrice / 100.0 * it }
+                costPerKm = consumption?.let { CostEngine.costPerKm(effectivePrice, it) },
+                fuelType = price.fuelType
             )
         }.sortedWith(compareBy({ it.costPerKm ?: Double.MAX_VALUE }, { it.pricePerLiter }))
     }

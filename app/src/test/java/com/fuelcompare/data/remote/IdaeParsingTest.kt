@@ -75,17 +75,17 @@ class IdaeParsingTest {
         val rows = IdaeParsing.parseListRows(sampleListado)
         assertEquals(2, rows.size)
         assertEquals("438082", rows[0].id)
-        assertEquals(4.2, rows[0].minL100!!, 0.0001)
-        assertEquals(5.1, rows[0].maxL100!!, 0.0001)
-        assertNull(rows[1].minL100)
-        assertNull(rows[1].maxL100)
+        assertEquals(4.2, rows[0].minConsumption!!, 0.0001)
+        assertEquals(5.1, rows[0].maxConsumption!!, 0.0001)
+        assertNull(rows[1].minConsumption)
+        assertNull(rows[1].maxConsumption)
     }
 
     @Test
     fun `parsea detalle con motorizacion y consumo medio`() {
         val detail = IdaeParsing.parseDetail(sampleDetail)!!
         assertEquals(FuelType.DIESEL_A, detail.fuelType)
-        assertEquals(4.65, detail.averageL100!!, 0.0001)
+        assertEquals(4.65, detail.averageConsumption!!, 0.0001)
         assertEquals(
             "Peugeot 208 5P Active BlueHDi 100 S&S 5vel MAN",
             IdaeParsing.collapseDuplicateTokens(detail.title!!)
@@ -93,10 +93,32 @@ class IdaeParsingTest {
     }
 
     @Test
-    fun `electrico no usa el consumo como litros por 100 km`() {
+    fun `electrico conserva el consumo electrico en kwh por 100 km`() {
         val detail = IdaeParsing.parseDetail(sampleElectricDetail)!!
         assertEquals(FuelType.ELECTRIC, detail.fuelType)
-        assertNull(detail.averageL100)
+        assertEquals(17.6, detail.averageConsumption!!, 0.0001)
+    }
+
+    @Test
+    fun `electrico ignora un consumo que no este en kwh`() {
+        val detailJson = """
+            {"titulo":"Peugeot Nuevo 208 5P Active Eléctrico 136",
+             "cuerpo":"<table><tr><td>Motorización</td><td>Eléctricos puros</td></tr><tr><td>Consumo eléctrico</td><td>17,60 litros/100 kms</td></tr></table>"}
+        """.trimIndent()
+        val detail = IdaeParsing.parseDetail(detailJson)!!
+        assertEquals(FuelType.ELECTRIC, detail.fuelType)
+        assertNull(detail.averageConsumption)
+    }
+
+    @Test
+    fun `no electrico no toma el consumo electrico en kwh como litros`() {
+        val detailJson = """
+            {"titulo":"Peugeot 208 1.2 PureTech",
+             "cuerpo":"<table><tr><td>Motorización</td><td>Gasolina</td></tr><tr><td>Consumo eléctrico</td><td>17,60 kWh/100km</td></tr></table>"}
+        """.trimIndent()
+        val detail = IdaeParsing.parseDetail(detailJson)!!
+        assertEquals(FuelType.GASOLINE_95, detail.fuelType)
+        assertNull(detail.averageConsumption)
     }
 
     @Test

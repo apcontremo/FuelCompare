@@ -51,9 +51,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.fuelcompare.data.model.FavoriteRoute
 import com.fuelcompare.data.model.Station
 import com.fuelcompare.domain.RouteDetour
+import com.fuelcompare.ui.consumptionUnit
+import com.fuelcompare.ui.energyUnit
 import com.fuelcompare.ui.labelEs
 import com.fuelcompare.ui.theme.GlassCard
-import com.fuelcompare.ui.pricePerLiter
+import com.fuelcompare.ui.pricePerUnit
 import com.fuelcompare.utils.AppLogger
 import android.content.Context
 import android.content.pm.PackageManager
@@ -836,14 +838,15 @@ private fun StationRouteCard(
                             }
                             if (estimatedLiters != null && distanceToStation != null) {
                                 Text(
-                                    "≈ ${format(estimatedLiters, 1)} L · " +
+                                    "≈ ${format(estimatedLiters, 1)} ${option.fuelType.energyUnit()} · " +
                                         "${formatDistance(distanceToStation)} desde el origen",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 )
                                 Text(
-                                    "Consumo estimado ${format(consumption, 1)} L/100 km",
+                                    "Consumo estimado ${format(consumption, 1)} " +
+                                        option.fuelType.consumptionUnit(),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -860,7 +863,7 @@ private fun StationRouteCard(
                                 } else 0.0
                                 Text(
                                     "Desvío: ${format(detourCost, 2)} € · " +
-                                        "${format(detourLiters, 2)} L",
+                                        "${format(detourLiters, 2)} ${option.fuelType.energyUnit()}",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -870,21 +873,21 @@ private fun StationRouteCard(
                         Column(horizontalAlignment = Alignment.End) {
                             if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
                                 Text(
-                                    pricePerLiter(option.pricePerLiter),
+                                    pricePerUnit(option.pricePerLiter, option.fuelType),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
                                     )
                                 )
                                 Text(
-                                    pricePerLiter(option.effectivePricePerLiter),
+                                    pricePerUnit(option.effectivePricePerLiter, option.fuelType),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.primary
                                     )
                                 )
                             } else {
                                 Text(
-                                    pricePerLiter(option.pricePerLiter),
+                                    pricePerUnit(option.pricePerLiter, option.fuelType),
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -1034,14 +1037,15 @@ private fun addStationMarker(
     marker.position = org.osmdroid.util.GeoPoint(row.station.latitude, row.station.longitude)
     val bestOption = row.options.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }
     val priceText = if (bestOption != null) {
-        "${bestOption.fuelTypeLabel} ${pricePerLiter(bestOption.pricePerLiter)}"
+        "${bestOption.fuelTypeLabel} ${pricePerUnit(bestOption.pricePerLiter, bestOption.fuelType)}"
     } else {
         row.station.brand ?: "Gasolinera"
     }
     marker.title = "${row.station.name} — $priceText"
     marker.snippet = if (bestOption != null) {
         val cost = bestOption.costPerKm?.let { " · ${format(it, 4)} €/km" }.orEmpty()
-        "${bestOption.fuelName} · ${pricePerLiter(bestOption.pricePerLiter)}$cost"
+        "${bestOption.fuelName} · " +
+            "${pricePerUnit(bestOption.pricePerLiter, bestOption.fuelType)}$cost"
     } else {
         row.station.brand ?: "Gasolinera"
     }
