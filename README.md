@@ -36,7 +36,7 @@ APK compilado (debug): `app/build/outputs/apk/debug/app-debug.apk` (lo genera
   Valhalla y gasolineras del corredor con litros o kWh y €/km, lista/mapa y
   distancia desde el origen de cada estación (con paradas, sobre la ruta
   completa).
-- **Vehículos**: alta, listado, favorito y detalle con combustibles y repostajes.
+- **Vehículos**: alta, listado, favorito y detalle con combustibles y repostajes. Al crear un vehículo sin referencia elegida, se toma la primera coincidencia de la base IDAE y se crea su combustible por defecto.
 - **Descuentos**: alta, activación y borrado de descuentos por marca/estación.
 - **Info**: fuentes, créditos, nota de privacidad (sin cuenta, servidores
   propios, nube ni cookies de seguimiento) y copia de seguridad JSON

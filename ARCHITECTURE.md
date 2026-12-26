@@ -127,7 +127,10 @@ eléctrico` solo si está en kWh para eléctricos (sin rango WLTP del listado); 
 consumo eléctrico también puede introducirse manualmente o calcularse desde
 repostajes. La interfaz `ConsumptionReferenceSource` permite sustituir la
 fuente sin tocar dominio ni UI, y hay cachés en memoria (búsquedas 5 min,
-sesión y modelos) para no repetir peticiones.
+sesión y modelos) para no repetir peticiones. Si se crea un vehículo sin
+elegir una referencia, `VehiclesViewModel.addVehicle` toma la primera
+coincidencia por marca/modelo/año y crea el vehículo desde ella, añadiendo el
+combustible por defecto con `fuelFromReference`.
 
 ## Interfaz
 

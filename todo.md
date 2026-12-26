@@ -16,7 +16,7 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-035**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-037**.
 
 ## Pendientes (por prioridad)
 
@@ -72,6 +72,27 @@ Alcance mínimo:
   revisión visual en el dispositivo con al menos español e inglés y las lenguas
   locales incluidas.
 
+### FC-036 — Descuento de estación concreta en Ofertas
+
+En la pantalla Ofertas (descuentos), al crear/activar un descuento de ámbito
+`STATION` se necesita el id de la estación concreta, pero el diálogo actual
+solo permite escribir ese id. Cambiar el campo por un buscador de estaciones
+de servicio, similar a los POI usados como origen/destino: buscar la estación
+por nombre entre las existentes en la BD local (`StationRepository.allStations()`)
+y seleccionarla, de modo que `Discount.stationId` se rellena con el id real.
+
+Alcance mínimo:
+- En `AddDiscountDialog`, cuando el ámbito sea `Estación`, sustituir el campo
+  "ID de estación" por un selector de búsqueda de estaciones (lista de
+  estaciones con nombre).
+- Usar `StationRepository.allStations()` para obtener las estaciones; si se
+  añade filtro por texto, filtrar por nombre.
+- Al elegir una estación, rellenar `stationId` con `station.id`.
+- Validar que el ámbito `STATION` tiene una estación seleccionada antes de
+  guardar.
+- Mantener el ámbito `BRAND` sin cambio.
+- Tests del selector y de la creación del descuento.
+
 ## Historial
 
-El último ticket cerrado es **FC-034** (nota de privacidad en Info: sin cuenta, servidores propios ni nube; datos locales sin réplica y sin cookies de seguimiento). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-035** (creación de vehículo desde referencia con combustible por defecto). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.

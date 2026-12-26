@@ -21,6 +21,23 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+// FC-035: al crear el vehículo desde una referencia se añade su combustible
+// por defecto: tipo, consumo y rango de la referencia elegida.
+internal fun fuelFromReference(vehicleId: Long, reference: ConsumptionReference): Fuel = Fuel(
+    vehicleId = vehicleId,
+    name = reference.fuelType.labelEs(),
+    type = reference.fuelType,
+    referenceConsumption = reference.averageConsumption,
+    referenceMin = reference.minConsumption,
+    referenceMax = reference.maxConsumption,
+    referenceUsers = reference.users,
+    activeSource = ConsumptionSource.REFERENCE,
+    tankCapacityLiters = null
+)
+
+/** Devuelve la primera referencia de la lista (la que se usa como combustible por defecto). */
+internal fun defaultReference(results: List<ConsumptionReference>): ConsumptionReference? = results.firstOrNull()
+
 @HiltViewModel
 class VehiclesViewModel @Inject constructor(
     private val repository: FuelRepository,
@@ -43,30 +60,44 @@ class VehiclesViewModel @Inject constructor(
 
     /**
      * Crea un vehículo y, si se proporciona una referencia, también su combustible.
+     * Si no se pasa referencia, se busca la primera coincidencia en la base de
+     * datos (marca/modelo/año) y, si existe, se crea desde ella con su combustible
+     * por defecto (FC-035).
      * FC-019: si el nombre viene vacío se deriva de marca+modelo.
      */
     fun addVehicle(name: String, brand: String, model: String, year: Int?, reference: ConsumptionReference? = null) {
-        val finalName = effectiveVehicleName(name, brand, model)
-        if (finalName.isBlank()) return
         viewModelScope.launch {
+            // FC-035: si no se ha elegido una referencia, se busca la primera
+            // coincidencia en la base de datos (p. ej. un Focus de 1999 cuyo
+            // combustible por defecto es diésel) y el vehículo se crea desde ella.
+            val ref = reference ?: findReferenceByFields(brand, model, year)
+            val resolvedBrand = ref?.brand ?: brand.trim()
+            val resolvedModel = ref?.model ?: model.trim()
+            val resolvedYear = ref?.year ?: year
+            val finalName = effectiveVehicleName(name, resolvedBrand, resolvedModel)
+            if (finalName.isBlank()) return@launch
             val vehicleId = repository.addVehicle(
-                Vehicle(name = finalName, brand = brand.trim(), model = model.trim(), year = year)
+                Vehicle(name = finalName, brand = resolvedBrand, model = resolvedModel, year = resolvedYear)
             )
-            if (reference != null) {
-                repository.addFuel(
-                    Fuel(
-                        vehicleId = vehicleId,
-                        name = reference.fuelType.labelEs(),
-                        type = reference.fuelType,
-                        referenceConsumption = reference.averageConsumption,
-                        referenceMin = reference.minConsumption,
-                        referenceMax = reference.maxConsumption,
-                        referenceUsers = reference.users,
-                        activeSource = ConsumptionSource.REFERENCE,
-                        tankCapacityLiters = null
-                    )
-                )
+            if (ref != null) {
+                repository.addFuel(fuelFromReference(vehicleId, ref))
             }
+        }
+    }
+
+    /** Busca la primera referencia que coincida con marca/modelo/año; null si no hay. */
+    private suspend fun findReferenceByFields(
+        brand: String?,
+        model: String?,
+        year: Int?
+    ): ConsumptionReference? {
+        if (brand.isNullOrBlank() || model.isNullOrBlank()) return null
+        val query = listOfNotNull(brand, model, year?.toString()).joinToString(" ").trim()
+        if (query.isBlank()) return null
+        return try {
+            defaultReference(referenceSource.search(query))
+        } catch (e: Exception) {
+            null
         }
     }
 
