@@ -163,7 +163,7 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
-1. **FC-028, FC-032 y FC-033 (pendientes en `todo.md`):** revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches); exportación directa de móvil a móvil reutilizando el formato JSON, la validación y la deduplicación de FC-026; y multiidioma siguiendo el idioma del dispositivo (castellano base, inglés inicial, tests actuales en castellano). Siguiente número libre de ticket: **FC-034**.
+1. **FC-028, FC-032 y FC-033 (pendientes en `todo.md`):** revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches); exportación directa de móvil a móvil reutilizando el formato JSON, la validación y la deduplicación de FC-026; y multiidioma siguiendo el idioma del dispositivo (castellano base, inglés inicial, lenguas locales de España con locale en Android, tests actuales en castellano). Siguiente número libre de ticket: **FC-034**.
 
 ---
 
