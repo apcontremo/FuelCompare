@@ -39,6 +39,7 @@ import java.time.LocalDate
  * muestra las fuentes de datos y créditos de la app.
  * FC-026: añade exportar/importar copia de seguridad portable PC-a-PC.
  * FC-031: aviso sobre la ausencia de precios de recarga eléctrica en la fuente oficial.
+ * FC-034: nota de privacidad (sin cuenta, servidores propios ni nube; sin cookies de seguimiento).
  */
 @Composable
 fun InfoScreen(
@@ -82,6 +83,38 @@ fun InfoScreen(
                 InfoRow("Geocodificación", "Photon · CartoCiudad · Nominatim")
                 InfoRow("Consumos de referencia", "Búsqueda online en la base de datos IDAE (coches.idae.es); la referencia elegida se guarda en tu vehículo")
                 InfoRow("Funcionamiento", "Sin backend propio, servicios gratuitos")
+            }
+        }
+
+        // FC-034: nota de privacidad: sin cuenta, servidores propios ni nube.
+        Spacer(Modifier.height(16.dp))
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = MaterialTheme.colorScheme.primary
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    "Privacidad: tus datos son tuyos",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "FuelCompare no requiere cuenta ni tiene servidores propios. " +
+                        "Vehículos, combustibles, repostajes, favoritos, rutas, descuentos " +
+                        "y ajustes se guardan solo en este dispositivo, en la base de datos " +
+                        "local de la app, y no se replican en ninguna nube. Las copias de " +
+                        "seguridad son archivos que tú exportas e importas manualmente.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "No se usan cookies, cakes ni cucos de seguimiento o publicidad, ni " +
+                        "cookies persistentes de terceros. Las únicas cookies técnicas son la " +
+                        "sesión temporal que IDAE necesita para sus búsquedas, mantenida solo " +
+                        "en memoria y sin rastrear al usuario.",
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
         }
 

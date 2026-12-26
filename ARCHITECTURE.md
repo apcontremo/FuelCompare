@@ -157,6 +157,16 @@ Access Framework (`CreateDocument`/`OpenDocument`, `application/json`).
   vehículo→ruta y estación→descuento. La lectura del archivo se limita a 10 MB.
 - Ausencia de transferencia directa móvil a móvil: pendiente en **FC-032** (`todo.md`).
 
+### Privacidad (FC-034)
+La pantalla **Info** incluye la tarjeta "Privacidad: tus datos son tuyos": la
+app no requiere cuenta ni tiene backend/servidores propios; vehículos,
+combustibles, repostajes, favoritos, rutas, descuentos y ajustes viven solo en
+la base de datos Room del dispositivo y no se replican en ninguna nube. Las
+copias de seguridad son archivos que el usuario exporta/importa manualmente
+(SAF). No hay cookies, cakes ni cucos de seguimiento o publicidad ni cookies
+persistentes de terceros; las únicas cookies técnicas son la sesión temporal
+que IDAE necesita para sus búsquedas, mantenida solo en memoria.
+
 ## Estado actual (esqueleto funcional)
 
 - [x] Proyecto Gradle + Hilt + Room + Compose compilando
@@ -175,6 +185,7 @@ Access Framework (`CreateDocument`/`OpenDocument`, `application/json`).
 - [x] Mapas en Hoy y Ruta (OSMDroid)
 - [x] Búsqueda online de consumos de referencia en IDAE (FC-007), sin catálogo local; la referencia elegida se guarda en Room con el vehículo
 - [x] Coche eléctrico: consumo en kWh/100 km (IDAE o manual), coste/km, desvío, ranking, unidades kWh/€/kWh y aviso de ausencia de precios oficiales de recarga en Info (FC-031)
+- [x] Nota de privacidad en Info: sin cuenta, servidores propios ni nube; datos locales y sin cookies de seguimiento (FC-034)
 - [x] Interfaz "cristal": foto de carretera de fondo, tema oscuro translúcido y tarjetas `GlassCard`
 - [x] Tests JUnit del núcleo (+ GeoBox, parsing decimales, ordenación de ruta)
 - [x] Gasolineras integradas en "Hoy" como pantalla de gasolineras (FC-003 descartada como pantalla dedicada; el buscador por nombre también consulta estaciones fuera del radio)

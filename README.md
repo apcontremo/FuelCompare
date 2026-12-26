@@ -38,8 +38,9 @@ APK compilado (debug): `app/build/outputs/apk/debug/app-debug.apk` (lo genera
   completa).
 - **Vehículos**: alta, listado, favorito y detalle con combustibles y repostajes.
 - **Descuentos**: alta, activación y borrado de descuentos por marca/estación.
-- **Info**: fuentes, créditos y copia de seguridad JSON (exportar/importar datos
-  entre dispositivos vía archivo portable).
+- **Info**: fuentes, créditos, nota de privacidad (sin cuenta, servidores
+  propios, nube ni cookies de seguimiento) y copia de seguridad JSON
+  (exportar/importar datos entre dispositivos vía archivo portable).
 
 ## Coche eléctrico
 
