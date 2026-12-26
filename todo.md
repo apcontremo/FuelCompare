@@ -16,7 +16,7 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-033**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-034**.
 
 ## Pendientes (por prioridad)
 
@@ -43,6 +43,26 @@ Alcance mínimo:
   deduplicación de FC-026.
 - Mantener la exportación/importación PC-a-PC actual como alternativa.
 - Tests de transferencia/deduplicación y verificación entre dos dispositivos.
+
+### FC-033 — Multiidioma siguiendo el idioma del dispositivo
+
+Permitir que la interfaz use el idioma del dispositivo, sin selector de idioma
+dentro de la app. El castellano es el idioma base y el inglés la primera
+traducción; la estructura debe permitir añadir más idiomas después.
+
+Alcance mínimo:
+- Extraer a recursos de Android (`strings.xml`, plurales y formatos) los textos
+  visibles de Compose: pantallas, diálogos, navegación, rótulos del mapa,
+  accesibilidad, Toasts y mensajes de error/aviso.
+- Traducir también los mensajes visibles generados en ViewModels, dominio y
+  repositorios, sin cambiar el formato JSON de backup, los nombres persistidos
+  de enums ni el esquema de la base de datos.
+- Adaptar el formato de números, fechas y unidades al idioma del dispositivo,
+  manteniendo los datos y valores guardados intactos. Los nombres de
+  estaciones/direcciones y el contenido del usuario no se traducen.
+- Mantener los tests unitarios actuales sobre la versión en castellano, sin
+  cambiarlos por otros idiomas; verificar compilación, tests en castellano y
+  revisión visual en el dispositivo con al menos español e inglés.
 
 ## Historial
 
