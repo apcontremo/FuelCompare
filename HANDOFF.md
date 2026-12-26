@@ -92,7 +92,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 ### 🎫 Tickets
 
-Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-034**.
+Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-035**.
 
 Al cerrar un ticket (solo con confirmación explícita del usuario; si no se
 valida, la entrada debe permanecer en `todo.md`):
@@ -163,7 +163,7 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
-1. **FC-028, FC-032 y FC-033 (pendientes en `todo.md`):** revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches); exportación directa de móvil a móvil reutilizando el formato JSON, la validación y la deduplicación de FC-026; y multiidioma siguiendo el idioma del dispositivo (castellano base, inglés inicial, lenguas locales de España con locale en Android, tests actuales en castellano). Siguiente número libre de ticket: **FC-034**.
+1. **FC-028, FC-032, FC-033 y FC-034 (pendientes en `todo.md`):** revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches); exportación directa de móvil a móvil reutilizando el formato JSON, la validación y la deduplicación de FC-026; multiidioma siguiendo el idioma del dispositivo (castellano base, inglés inicial, lenguas locales de España con locale en Android, tests actuales en castellano); y nota de privacidad en Info (sin cuenta, servidores propios ni nube; sin cookies de seguimiento). Siguiente número libre de ticket: **FC-035**.
 
 ---
 

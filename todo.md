@@ -16,7 +16,7 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-034**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-035**.
 
 ## Pendientes (por prioridad)
 
@@ -71,6 +71,26 @@ Alcance mínimo:
   cambiarlos por otros idiomas; verificar compilación, tests en castellano y
   revisión visual en el dispositivo con al menos español e inglés y las lenguas
   locales incluidas.
+
+### FC-034 — Info: nota de privacidad (sin cuenta, servidores ni nube)
+
+Añadir en la pantalla Info una nota informativa, visible y fácil de entender,
+que indique que la app no requiere cuenta, no tiene servidores propios y los
+datos son propios de la app en el dispositivo, sin replicarse en ninguna nube.
+Debe indicar también que no se usan cookies, cakes ni cucos.
+
+Alcance mínimo:
+- Añadir una tarjeta o nota en `InfoScreen` con ese mensaje, en tono
+  informativo y coherente con el estilo visual existente.
+- Aclarar que vehículos, combustibles, repostajes, favoritos, rutas,
+  descuentos y ajustes viven solo en la base de datos local, que las copias de
+  seguridad son archivos que el usuario exporta/importa manualmente y que no
+  hay sincronización ni backend propio.
+- Precisar que las cookies, cakes y cucos son de seguimiento/publicidad: no
+  existen cookies persistentes ni de terceros; las cookies técnicas de sesión
+  con IDAE son temporales, solo en memoria y no rastrean al usuario.
+- Mantener el texto preparado para su extracción a recursos en FC-033 y
+  verificar compilación y visualización en dispositivo.
 
 ## Historial
 
