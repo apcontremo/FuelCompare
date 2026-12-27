@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +43,7 @@ import java.time.LocalDate
  * FC-026: añade exportar/importar copia de seguridad portable PC-a-PC.
  * FC-031: aviso sobre la ausencia de precios de recarga eléctrica en la fuente oficial.
  * FC-034: nota de privacidad (sin cuenta, servidores propios ni nube; sin cookies de seguimiento).
+ * FC-032: transferencia directa móvil-a-móvil por la red local.
  */
 // FC-033: textos de información, avisos y copia de seguridad localizados.
 @Composable
@@ -50,8 +52,18 @@ fun InfoScreen(
     viewModel: InfoViewModel = hiltViewModel()
 ) {
     val state by viewModel.state.collectAsState()
+    val transferState by viewModel.transferState.collectAsState()
+    val backupControlsEnabled = !state.busy &&
+        !transferState.sending &&
+        !transferState.discovering &&
+        !transferState.receiving
     var includeDiscounts by remember { mutableStateOf(true) }
     var includeSettings by remember { mutableStateOf(true) }
+
+    // FC-032: no dejar el servidor temporal ni la búsqueda NSD activos al salir.
+    DisposableEffect(viewModel) {
+        onDispose { viewModel.onScreenDisposed() }
+    }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -169,7 +181,7 @@ fun InfoScreen(
                     Checkbox(
                         checked = includeDiscounts,
                         onCheckedChange = { includeDiscounts = it },
-                        enabled = !state.busy
+                        enabled = backupControlsEnabled
                     )
                     Text(stringResource(R.string.include_discounts), modifier = Modifier.weight(1f))
                 }
@@ -177,7 +189,7 @@ fun InfoScreen(
                     Checkbox(
                         checked = includeSettings,
                         onCheckedChange = { includeSettings = it },
-                        enabled = !state.busy
+                        enabled = backupControlsEnabled
                     )
                     Text(stringResource(R.string.include_settings), modifier = Modifier.weight(1f))
                 }
@@ -192,12 +204,12 @@ fun InfoScreen(
                                 "fuelcompare-backup-${LocalDate.now()}.json"
                             )
                         },
-                        enabled = !state.busy,
+                        enabled = backupControlsEnabled,
                         modifier = Modifier.weight(1f)
                     ) { Text(stringResource(R.string.export)) }
                     OutlinedButton(
                         onClick = { openDocumentLauncher.launch(arrayOf("*/*")) },
-                        enabled = !state.busy,
+                        enabled = backupControlsEnabled,
                         modifier = Modifier.weight(1f)
                     ) { Text(stringResource(R.string.import_label)) }
                 }
@@ -226,6 +238,21 @@ fun InfoScreen(
                 }
             }
         }
+
+        // FC-032: transferencia directa entre móviles por la red local.
+        Spacer(Modifier.height(16.dp))
+        Text(stringResource(R.string.transfer_title), style = MaterialTheme.typography.headlineSmall)
+        Spacer(Modifier.height(8.dp))
+        BackupTransferCard(
+            state = transferState,
+            backupBusy = state.busy,
+            onStartSend = { viewModel.startSendTransfer(includeDiscounts, includeSettings) },
+            onStopSend = viewModel::stopSendTransfer,
+            onStartDiscovery = viewModel::startReceiveDiscovery,
+            onStopDiscovery = viewModel::stopReceiveDiscovery,
+            onReceiveDevice = viewModel::receiveFromDevice,
+            onReceiveManual = viewModel::receiveFromManual
+        )
     }
 }
 

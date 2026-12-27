@@ -27,10 +27,16 @@ import com.fuelcompare.data.model.FuelType
 import com.fuelcompare.data.model.Refuel
 import com.fuelcompare.data.model.Station
 import com.fuelcompare.data.model.Vehicle
+import com.fuelcompare.data.transfer.BackupTransferClient
+import com.fuelcompare.data.transfer.BackupTransferEndpoint
+import com.fuelcompare.data.transfer.BackupTransferServer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import java.net.InetAddress
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -569,6 +575,77 @@ class BackupRepositoryTest {
         assertEquals(listOf("Fav"), minimal.stations.map { it.name })
         assertTrue(minimal.discounts.isEmpty())
         assertNull(minimal.settings)
+    }
+
+    @Test
+    fun `transfiere la copia por red local e importa deduplicando`() = runBlocking {
+        val source = Store()
+        val vehicleId = source.vehicles.insert(
+            Vehicle(name = "Coche", brand = "Seat", model = "Ibiza", isFavorite = true)
+        )
+        val fuelId = source.fuels.insert(
+            Fuel(
+                vehicleId = vehicleId,
+                name = "95",
+                type = FuelType.GASOLINE_95,
+                manualConsumption = 6.5,
+                activeSource = ConsumptionSource.MANUAL
+            )
+        )
+        source.refuels.insert(
+            Refuel(fuelId = fuelId, date = 1000L, liters = 30.0, kilometers = 450.0)
+        )
+        source.routes.insert(
+            FavoriteRoute(
+                name = "Madrid → Toledo",
+                originText = "Madrid",
+                destinationText = "Toledo",
+                selectedVehicleId = vehicleId
+            )
+        )
+
+        val json = BackupCodec.encode(source.repo().exportData(), "2026-12-26T00:00:00Z")
+        val served = CountDownLatch(1)
+        val server = BackupTransferServer(
+            payload = json.toByteArray(Charsets.UTF_8),
+            token = "654321",
+            bindAddress = InetAddress.getByName("127.0.0.1"),
+            onServed = { served.countDown() }
+        )
+        try {
+            val port = server.start()
+            val received = BackupTransferClient(2_000, 2_000).fetch(
+                BackupTransferEndpoint("127.0.0.1", port, "654321")
+            )
+            assertTrue(served.await(2, TimeUnit.SECONDS))
+
+            val decoded = BackupCodec.decode(String(received, Charsets.UTF_8))
+            assertTrue(decoded is BackupDecodeResult.Success)
+            val data = (decoded as BackupDecodeResult.Success).data
+
+            val dest = Store()
+            val destRepo = dest.repo()
+            val first = destRepo.importData(data)
+            assertEquals(1, first.vehiclesAdded)
+            assertEquals(1, first.fuelsAdded)
+            assertEquals(1, first.refuelsAdded)
+            assertEquals(1, first.routesAdded)
+
+            val second = destRepo.importData(data)
+            assertEquals(0, second.vehiclesAdded)
+            assertEquals(1, second.vehiclesExisting)
+            assertEquals(0, second.fuelsAdded)
+            assertEquals(1, second.fuelsExisting)
+            assertEquals(0, second.refuelsAdded)
+            assertEquals(0, second.routesAdded)
+            assertEquals(1, second.routesExisting)
+            assertEquals(1, dest.vehicles.rows.size)
+            assertEquals(1, dest.fuels.rows.size)
+            assertEquals(1, dest.refuels.rows.size)
+            assertEquals(1, dest.routes.rows.size)
+        } finally {
+            server.stop()
+        }
     }
 
     @Test

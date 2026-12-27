@@ -1,5 +1,7 @@
 # FuelCompare — TODO (features futuras y pendientes)
 
+Versión actual de la app: **1.0** (versionCode 2).
+
 Este archivo lista las funcionalidades futuras y pendientes de implementar.
 Cuando una tarea se implementa, se **borra de aquí** y se documenta en `HANDOFF.md`
 (estado real del proyecto) y, si aplica, en `ARCHITECTURE.md` / `README.md`.
@@ -16,7 +18,7 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-038**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-039**.
 
 ## Pendientes (por prioridad)
 
@@ -29,21 +31,28 @@ se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
 - Cuando aparece más de un coche (selección de vehículo en Hoy/Ruta: preselección,
   filtros y cálculo por vehículo).
 
-### FC-032 — Exportación directa de móvil a móvil
+### FC-038 — Transferencia directa por Bluetooth
 
-Permitir transferir la copia de seguridad directamente entre dos móviles que
-tengan la app instalada, sin ordenador ni servicios exclusivos de Android.
+Añadir Bluetooth (RFCOMM) como transporte alternativo a la transferencia directa
+Wi-Fi/NSD de FC-032, pensado para usar la app fuera de casa sin depender de una
+red Wi-Fi ni de un punto de acceso compartido.
 
-Alcance mínimo:
-- Enviar la copia desde el móvil origen mediante conexión directa o red local
-  (Wi-Fi Direct / Nearby Connections, Quick Share / Bluetooth, punto de acceso
-  local o servidor HTTP temporal), mostrando progreso y errores claros.
-- Recibir en el móvil destino con detección del dispositivo, selección de archivo
-  o código/QR, reutilizando el formato JSON versionado, la validación y la
-  deduplicación de FC-026.
-- Mantener la exportación/importación PC-a-PC actual como alternativa.
-- Tests de transferencia/deduplicación y verificación entre dos dispositivos.
+Alcance:
+- Reutilizar el JSON v1, la validación, la deduplicación de FC-026 y la tarjeta
+  de transferencia de Info, añadiendo Bluetooth como modo de envío/recepción.
+- Permisos de Bluetooth (incluido Android 12+: `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT`
+  y compatibilidad con versiones anteriores), activar Bluetooth y hacer
+  detectable el móvil origen.
+- Descubrir/seleccionar el dispositivo destino, emparejar si es necesario,
+  mostrar progreso y errores claros, y manejar cancelación/desconexión.
+- Mantener Wi-Fi/NSD y la dirección manual como alternativas.
+- Tests del protocolo/transporte y verificación real entre dos móviles; textos
+  en los 6 idiomas y documentación de limitaciones (permisos, emparejamiento,
+  tamaño de la copia y velocidad).
+
+No implementado todavía: queda apuntado para cuando haya disponibilidad para
+desarrollarlo y probarlo entre dos dispositivos.
 
 ## Historial
 
-El último ticket cerrado es **FC-033** (multiidioma según el idioma del dispositivo: castellano base, inglés, catalán/valenciano, gallego, euskera y asturiano). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-032** (transferencia directa móvil a móvil por Wi-Fi local/NSD, incluida en la versión **1.0**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.

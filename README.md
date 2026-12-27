@@ -39,8 +39,10 @@ APK compilado (debug): `app/build/outputs/apk/debug/app-debug.apk` (lo genera
 - **Vehículos**: alta, listado, favorito y detalle con combustibles y repostajes. Al crear un vehículo sin referencia elegida, se toma la primera coincidencia de la base IDAE y se crea su combustible por defecto.
 - **Dctos.**: alta, edición, activación y borrado de descuentos por marca/estación. Los de estación se crean con un buscador de estaciones y, sin etiqueta, se listan como nombre de estación + id.
 - **Info**: fuentes, créditos, nota de privacidad (sin cuenta, servidores
-  propios, nube ni cookies de seguimiento) y copia de seguridad JSON
-  (exportar/importar datos entre dispositivos vía archivo portable).
+  propios, nube ni cookies de seguimiento), copia de seguridad JSON
+  (exportar/importar datos entre dispositivos vía archivo portable) y
+  transferencia directa entre móviles por Wi-Fi local/NSD con código de 6
+  dígitos o dirección manual (FC-032).
 
 ## Idiomas
 

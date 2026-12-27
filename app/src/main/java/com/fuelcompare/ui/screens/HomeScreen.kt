@@ -262,8 +262,16 @@ fun HomeScreen(
             Text(
                 stringResource(
                     R.string.home_summary,
-                    pluralStringResource(R.plurals.home_vehicles_count, state.vehicles.size),
-                    pluralStringResource(R.plurals.home_stations_count, state.stationCount)
+                    pluralStringResource(
+                        R.plurals.home_vehicles_count,
+                        state.vehicles.size,
+                        state.vehicles.size
+                    ),
+                    pluralStringResource(
+                        R.plurals.home_stations_count,
+                        state.stationCount,
+                        state.stationCount
+                    )
                 ),
                 style = MaterialTheme.typography.bodySmall
             )
@@ -323,6 +331,7 @@ fun HomeScreen(
                         Text(
                             pluralStringResource(
                                 R.plurals.search_results_count,
+                                searchResults.size,
                                 searchResults.size
                             ),
                             style = MaterialTheme.typography.labelSmall,

@@ -16,6 +16,7 @@ data/
   ├─ local/     DAOs + FuelDatabase + TransactionRunner (importación atómica, FC-026)
   ├─ cache/     SearchCache (FC-013: cajas Ministerio, rutas y distancias en disco, TTL 1 h/medianoche; FC-029: solo cachea cajas completas y permite completar precios con cachés anteriores)
   ├─ backup/    BackupModels, BackupDto, BackupCodec y BackupTextProvider (FC-026: modelo portable, DTOs JSON y validación de copia de seguridad; FC-033: mensajes localizados con proveedor español por defecto y Android por recursos)
+  ├─ transfer/  BackupTransferProtocol, BackupTransferHttp y BackupNsd (FC-032: transferencia directa móvil a móvil por Wi-Fi local/NSD, servidor HTTP temporal y cliente raw)
   ├─ remote/    Ministerio/Geoportal, Overpass (OSM), Valhalla (rutas), geocodificadores (Photon/CartoCiudad/Nominatim), ReferenceSource (búsqueda online IDAE)
   └─ repository/ FuelRepository, StationRepository (con SearchCache), SettingsRepository, FavoriteRouteRepository, BackupRepository (FC-026)
 di/            módulos Hilt
@@ -188,7 +189,25 @@ Access Framework (`CreateDocument`/`OpenDocument`, `application/json`).
   deduplica vehículos, combustibles, repostajes, estaciones, rutas y descuentos;
   conserva lo existente (completa huecos y favoritos) y remapea las referencias
   vehículo→ruta y estación→descuento. La lectura del archivo se limita a 10 MB.
-- Ausencia de transferencia directa móvil a móvil: pendiente en **FC-032** (`todo.md`).
+
+### Transferencia directa móvil a móvil (FC-032)
+En **Info** (con `InfoViewModel` y `BackupTransferCard`) se envía/recibe la copia
+sin ordenador entre dos móviles con FuelCompare:
+
+- El emisor publica un servicio NSD `_fuelcompare._tcp` (`BackupNsdRegistrar`) y
+  abre un servidor HTTP temporal de una sola descarga (`BackupTransferServer`)
+  con un código aleatorio de 6 dígitos; muestra también la URL manual
+  `http://host:puerto/backup/<código>`.
+- El receptor descubre móviles con `NsdManager` + multicast lock
+  (`BackupNsdDiscovery`), selecciona automáticamente el primero (o el que elija
+  el usuario), pide el código de 6 dígitos y descarga la copia con un cliente
+  `Socket` raw (`BackupTransferClient`), evitando abrir cleartext global.
+- La descarga reutiliza el JSON v1, la validación y la deduplicación de FC-026
+  vía `BackupRepository`. Límite compartido de 10 MB
+  (`BackupTransferProtocol.MAX_BACKUP_BYTES`).
+- Requiere ambos móviles en la misma Wi-Fi sin aislamiento de clientes o en un
+  punto de acceso compartido; el servidor y la búsqueda se detienen al salir de
+  Info (`DisposableEffect` + `onScreenDisposed`). Bluetooth queda para FC-038.
 
 ### Privacidad (FC-034)
 La pantalla **Info** incluye la tarjeta "Privacidad: tus datos son tuyos": la
@@ -221,6 +240,7 @@ que IDAE necesita para sus búsquedas, mantenida solo en memoria.
 - [x] Nota de privacidad en Info: sin cuenta, servidores propios ni nube; datos locales y sin cookies de seguimiento (FC-034)
 - [x] Interfaz "cristal": foto de carretera de fondo, tema oscuro translúcido y tarjetas `GlassCard`
 - [x] Multiidioma según el idioma del dispositivo: castellano base, inglés, catalán/valenciano, gallego, euskera y asturiano con recursos Android; formato numérico/fechas y mensajes de backup localizados (FC-033)
+- [x] Transferencia directa móvil a móvil por Wi-Fi local/NSD: servidor HTTP temporal, código de 6 dígitos, selección automática y dirección manual, reutilizando JSON v1/validación/deduplicación (FC-032)
 - [x] Tests JUnit del núcleo (+ GeoBox, parsing decimales, ordenación de ruta)
 - [x] Gasolineras integradas en "Hoy" como pantalla de gasolineras (FC-003 descartada como pantalla dedicada; el buscador por nombre también consulta estaciones fuera del radio)
 - [ ] Ajustes persistentes (radio, km/mes, corredor) (FC-002)
