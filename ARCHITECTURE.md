@@ -147,10 +147,11 @@ la foto.
 ### Idiomas (FC-033)
 La app sigue el idioma del dispositivo sin selector interno. El castellano es
 el idioma base (`res/values/strings.xml`) y las traducciones están en
-`values-en`, `values-ca` (catalán/valenciano), `values-gl`, `values-eu` y
-`values-b+ast`. La comprobación de `locale_config.xml` de Android 14
-(`android-14.0.0_r1`) confirma soporte para `ast-ES`, `ca-*`, `gl-ES`, `eu-ES`,
-`es-*` y `en-*`, pero no para `oc`; por eso occitan/aranés (`oc-ES`) se
+`values-en`, `values-ca` (catalán/valenciano), `values-gl`, `values-eu`,
+`values-b+ast`, `values-pt` (portugués) y `values-fr` (francés). La
+comprobación de `locale_config.xml` de Android 14 (`android-14.0.0_r1`)
+confirma soporte para `ast-ES`, `ca-*`, `gl-ES`, `eu-ES`, `es-*`, `en-*`,
+`pt-*` y `fr-*`, pero no para `oc`; por eso occitan/aranés (`oc-ES`) se
 descarta sin traducción. Todos los textos visibles (Compose, diálogos,
 navegación, mapa, accesibilidad, Toasts y avisos de ViewModels/dominio/
 repositorios) usan recursos; `Localization.kt` traduce etiquetas automáticas al
@@ -239,7 +240,7 @@ que IDAE necesita para sus búsquedas, mantenida solo en memoria.
 - [x] Coche eléctrico: consumo en kWh/100 km (IDAE o manual), coste/km, desvío, ranking, unidades kWh/€/kWh y aviso de ausencia de precios oficiales de recarga en Info (FC-031)
 - [x] Nota de privacidad en Info: sin cuenta, servidores propios ni nube; datos locales y sin cookies de seguimiento (FC-034)
 - [x] Interfaz "cristal": foto de carretera de fondo, tema oscuro translúcido y tarjetas `GlassCard`
-- [x] Multiidioma según el idioma del dispositivo: castellano base, inglés, catalán/valenciano, gallego, euskera y asturiano con recursos Android; formato numérico/fechas y mensajes de backup localizados (FC-033)
+- [x] Multiidioma según el idioma del dispositivo: castellano base, inglés, catalán/valenciano, gallego, euskera, asturiano, portugués y francés con recursos Android; formato numérico/fechas y mensajes de backup localizados (FC-033)
 - [x] Transferencia directa móvil a móvil por Wi-Fi local/NSD: servidor HTTP temporal, código de 6 dígitos, selección automática y dirección manual, reutilizando JSON v1/validación/deduplicación (FC-032)
 - [x] Tests JUnit del núcleo (+ GeoBox, parsing decimales, ordenación de ruta)
 - [x] Gasolineras integradas en "Hoy" como pantalla de gasolineras (FC-003 descartada como pantalla dedicada; el buscador por nombre también consulta estaciones fuera del radio)

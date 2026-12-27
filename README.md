@@ -47,11 +47,11 @@ APK compilado (debug): `app/build/outputs/apk/debug/app-debug.apk` (lo genera
 ## Idiomas
 
 La app usa el idioma del dispositivo, sin selector interno: castellano base,
-inglés, catalán/valenciano, gallego, euskera y asturiano, según los locales
-soportados por Android (`oc-ES` se descarta porque Android 14 no incluye
-`oc`). Números, fechas, unidades y mensajes de copia de seguridad se adaptan
-al locale sin cambiar los datos guardados; estaciones, direcciones y contenido
-del usuario no se traducen (FC-033).
+inglés, catalán/valenciano, gallego, euskera, asturiano, portugués y francés,
+según los locales soportados por Android (`oc-ES` se descarta porque Android
+14 no incluye `oc`). Números, fechas, unidades y mensajes de copia de
+seguridad se adaptan al locale sin cambiar los datos guardados; estaciones,
+direcciones y contenido del usuario no se traducen (FC-033).
 
 ## Coche eléctrico
 

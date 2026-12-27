@@ -47,8 +47,8 @@ Alcance:
   mostrar progreso y errores claros, y manejar cancelación/desconexión.
 - Mantener Wi-Fi/NSD y la dirección manual como alternativas.
 - Tests del protocolo/transporte y verificación real entre dos móviles; textos
-  en los 6 idiomas y documentación de limitaciones (permisos, emparejamiento,
-  tamaño de la copia y velocidad).
+  en los 8 idiomas disponibles y documentación de limitaciones (permisos,
+  emparejamiento, tamaño de la copia y velocidad).
 
 No implementado todavía: queda apuntado para cuando haya disponibilidad para
 desarrollarlo y probarlo entre dos dispositivos.
