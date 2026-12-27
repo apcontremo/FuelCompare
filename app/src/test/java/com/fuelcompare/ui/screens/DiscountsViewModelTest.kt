@@ -10,6 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // FC-036: buscador de estaciones para descuentos de ámbito STATION.
+// FC-037: edición de descuentos y formato de sus valores.
 class DiscountsViewModelTest {
 
     private fun station(
@@ -164,5 +165,31 @@ class DiscountsViewModelTest {
         )
 
         assertEquals("Repsol", discountTitle(discount, null))
+    }
+
+    @Test
+    fun `buildDiscount conserva id y estado activo al editar`() {
+        val discount = buildDiscount(
+            scope = DiscountScope.STATION,
+            brand = null,
+            stationId = 42L,
+            label = null,
+            linearPerLiter = 0.05,
+            percent = 0.0,
+            id = 7L,
+            active = false
+        )
+
+        assertEquals(7L, discount?.id)
+        assertEquals(42L, discount?.stationId)
+        assertFalse(discount?.active ?: true)
+    }
+
+    @Test
+    fun `formatDiscountInput formatea los valores de edición sin decimales innecesarios`() {
+        assertEquals("10", formatDiscountInput(10.000000000000002))
+        assertEquals("5.5", formatDiscountInput(5.5))
+        assertEquals("", formatDiscountInput(0.0))
+        assertEquals("", formatDiscountInput(null))
     }
 }

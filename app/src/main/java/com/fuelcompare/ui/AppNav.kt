@@ -37,7 +37,8 @@ private val destinations = listOf(
     Dest("vehicles", "Vehículos", Icons.Default.DirectionsCar),
     Dest("route", "Ruta", Icons.Default.Map),
     // FC-022: "Descuentos" no cabe en el ancho de una pestaña y partía en dos líneas.
-    Dest("discounts", "Ofertas", Icons.Default.LocalOffer),
+    // FC-037: "Ofertas" se confundía con otra pantalla; se usa "Dctos.".
+    Dest("discounts", "Dctos.", Icons.Default.LocalOffer),
     // FC-023: la antigua pantalla "Ajustes" era informativa; ahora es "Info".
     Dest("info", "Info", Icons.Default.Info)
 )

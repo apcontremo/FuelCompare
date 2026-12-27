@@ -41,25 +41,40 @@ internal fun discountStationId(scope: DiscountScope, selectedStationId: Long?): 
     selectedStationId.takeIf { scope == DiscountScope.STATION }
 
 // FC-036: construye el descuento validando que STATION tenga estación seleccionada.
+// FC-037: conserva id y active al editar un descuento existente.
 internal fun buildDiscount(
     scope: DiscountScope,
     brand: String?,
     stationId: Long?,
     label: String?,
     linearPerLiter: Double,
-    percent: Double
+    percent: Double,
+    id: Long = 0L,
+    active: Boolean = true
 ): Discount? {
     val resolvedStationId = discountStationId(scope, stationId)
     if (scope == DiscountScope.STATION && resolvedStationId == null) return null
     return Discount(
+        id = id,
         scope = scope,
         brand = brand?.trim()?.takeIf { it.isNotBlank() },
         stationId = resolvedStationId,
         label = label?.trim()?.takeIf { it.isNotBlank() },
         linearPerLiter = linearPerLiter,
         percent = percent,
-        active = true
+        active = active
     )
+}
+
+// FC-037: formatea un valor del formulario (cts/L o %) sin decimales innecesarios.
+internal fun formatDiscountInput(value: Double?): String {
+    if (value == null || value <= 0.0) return ""
+    val rounded = kotlin.math.round(value * 100.0) / 100.0
+    return if (rounded == rounded.toLong().toDouble()) {
+        rounded.toLong().toString()
+    } else {
+        rounded.toString()
+    }
 }
 
 // FC-036: el botón Guardar exige una estación en ámbito STATION y algún descuento > 0.
@@ -101,15 +116,20 @@ class DiscountsViewModel @Inject constructor(
         }
     }
 
+    // FC-037: si id != 0 actualiza el descuento existente conservando su estado activo.
     fun saveDiscount(
         scope: DiscountScope,
         brand: String?,
         stationId: Long?,
         label: String?,
         linearPerLiter: Double,
-        percent: Double
+        percent: Double,
+        id: Long = 0L,
+        active: Boolean = true
     ) {
-        val discount = buildDiscount(scope, brand, stationId, label, linearPerLiter, percent)
+        val discount = buildDiscount(
+            scope, brand, stationId, label, linearPerLiter, percent, id, active
+        )
         if (discount == null) {
             _state.value = _state.value.copy(error = "Selecciona una estación para el descuento")
             return
@@ -120,7 +140,7 @@ class DiscountsViewModel @Inject constructor(
                 repository.saveDiscount(discount)
                 _state.value = _state.value.copy(
                     loading = false,
-                    message = "Descuento guardado"
+                    message = if (id == 0L) "Descuento guardado" else "Descuento actualizado"
                 )
             } catch (e: Exception) {
                 _state.value = _state.value.copy(

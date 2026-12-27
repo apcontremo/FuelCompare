@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FloatingActionButton
@@ -49,6 +50,7 @@ import com.fuelcompare.ui.theme.GlassCard
 import java.util.Locale
 
 // FC-004: pantalla de descuentos (alta, activación y borrado).
+// FC-037: edición de un descuento existente reutilizando el diálogo de alta.
 @Composable
 fun DiscountsScreen(
     padding: PaddingValues,
@@ -58,6 +60,7 @@ fun DiscountsScreen(
     val stations by viewModel.stations.collectAsState()
     val stationsById = remember(stations) { stations.associateBy { it.id } }
     var showAddDialog by remember { mutableStateOf(false) }
+    var editingDiscount by remember { mutableStateOf<Discount?>(null) }
 
     // FC-036: carga las estaciones para mostrar su nombre en el listado.
     LaunchedEffect(Unit) { viewModel.loadStations() }
@@ -87,6 +90,10 @@ fun DiscountsScreen(
                             discount = discount,
                             stationName = discount.stationId?.let { stationsById[it]?.name },
                             onToggle = { viewModel.toggleActive(discount) },
+                            onEdit = {
+                                editingDiscount = discount
+                                showAddDialog = true
+                            },
                             onDelete = { viewModel.deleteDiscount(discount) }
                         )
                     }
@@ -95,7 +102,10 @@ fun DiscountsScreen(
         }
 
         FloatingActionButton(
-            onClick = { showAddDialog = true },
+            onClick = {
+                editingDiscount = null
+                showAddDialog = true
+            },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
         ) {
             Icon(Icons.Default.Add, contentDescription = "Añadir descuento")
@@ -103,13 +113,23 @@ fun DiscountsScreen(
     }
 
     if (showAddDialog) {
-        AddDiscountDialog(
+        DiscountEditorDialog(
+            editing = editingDiscount,
+            initialStation = editingDiscount?.stationId?.let { stationsById[it] },
             stations = stations,
             onLoadStations = { viewModel.loadStations() },
-            onDismiss = { showAddDialog = false },
-            onConfirm = { scope, brand, stationId, label, linear, percent ->
-                viewModel.saveDiscount(scope, brand, stationId, label, linear, percent)
+            onDismiss = {
                 showAddDialog = false
+                editingDiscount = null
+            },
+            onConfirm = { scope, brand, stationId, label, linear, percent ->
+                viewModel.saveDiscount(
+                    scope, brand, stationId, label, linear, percent,
+                    id = editingDiscount?.id ?: 0L,
+                    active = editingDiscount?.active ?: true
+                )
+                showAddDialog = false
+                editingDiscount = null
             }
         )
     }
@@ -141,6 +161,7 @@ private fun DiscountCard(
     discount: Discount,
     stationName: String?,
     onToggle: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     GlassCard(Modifier.fillMaxWidth()) {
@@ -185,6 +206,9 @@ private fun DiscountCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Switch(checked = discount.active, onCheckedChange = { onToggle() })
+                    IconButton(onClick = onEdit) {
+                        Icon(Icons.Default.Edit, contentDescription = "Editar")
+                    }
                     IconButton(onClick = onDelete) {
                         Icon(Icons.Default.Delete, contentDescription = "Eliminar")
                     }
@@ -198,25 +222,43 @@ private fun parseNullableDouble(raw: String): Double? =
     raw.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
 
 @Composable
-private fun AddDiscountDialog(
+private fun DiscountEditorDialog(
+    editing: Discount?,
+    initialStation: Station?,
     stations: List<Station>,
     onLoadStations: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: (DiscountScope, String?, Long?, String?, Double, Double) -> Unit
 ) {
-    var scope by remember { mutableStateOf(DiscountScope.BRAND) }
-    var brand by remember { mutableStateOf("") }
-    var stationQuery by remember { mutableStateOf("") }
-    var selectedStation by remember { mutableStateOf<Station?>(null) }
-    var label by remember { mutableStateOf("") }
-    var linearText by remember { mutableStateOf("") }
-    var percentText by remember { mutableStateOf("") }
+    var scope by remember(editing) { mutableStateOf(editing?.scope ?: DiscountScope.BRAND) }
+    var brand by remember(editing) { mutableStateOf(editing?.brand.orEmpty()) }
+    var stationQuery by remember(editing) { mutableStateOf(initialStation?.name.orEmpty()) }
+    var selectedStation by remember(editing) { mutableStateOf(initialStation) }
+    var label by remember(editing) { mutableStateOf(editing?.label.orEmpty()) }
+    var linearText by remember(editing) {
+        mutableStateOf(formatDiscountInput(editing?.linearPerLiter?.times(100.0)))
+    }
+    var percentText by remember(editing) {
+        mutableStateOf(formatDiscountInput(editing?.percent?.times(100.0)))
+    }
 
     LaunchedEffect(Unit) { onLoadStations() }
 
+    // FC-037: si las estaciones llegan después de abrir la edición, selecciona
+    // la estación guardada para no perder el descuento de estación.
+    LaunchedEffect(stations, editing) {
+        if (selectedStation == null && editing?.scope == DiscountScope.STATION) {
+            val station = editing.stationId?.let { id -> stations.firstOrNull { it.id == id } }
+            if (station != null) {
+                selectedStation = station
+                if (stationQuery.isBlank()) stationQuery = station.name
+            }
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Añadir descuento") },
+        title = { Text(if (editing != null) "Editar descuento" else "Añadir descuento") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
