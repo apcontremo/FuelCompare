@@ -143,6 +143,15 @@ las gasolineras de Hoy y Ruta). La barra inferior, los diálogos y los campos
 mantienen fondos oscuros semitransparentes para que el texto sea legible sobre
 la foto.
 
+### Descuentos de estación (FC-036)
+En **Ofertas**, el diálogo de alta de un descuento `STATION` usa un buscador
+sobre las estaciones locales (`StationRepository.allStations()`), con filtro
+por nombre, marca, población o dirección, y guarda en `Discount.stationId` el
+id real de la estación elegida; no se puede guardar un descuento `STATION` sin
+estación seleccionada. En el listado, si el descuento no tiene etiqueta, el
+título muestra el nombre de la estación seguido de su id (p. ej.
+`REPSOL #1376`), sin población para no repetir nombres de municipio.
+
 ### Copia de seguridad (FC-026)
 En **Info** (con `InfoViewModel`) se exporta/importa un JSON legible con cabecera
 `format: "fuelcompare-backup"`, `version: 1` y `exported_at` usando Storage
@@ -184,7 +193,7 @@ que IDAE necesita para sus búsquedas, mantenida solo en memoria.
 - [x] Pantalla de ruta origen/destino + corredor (Valhalla)
 - [x] Rutas favoritas: guardar, recargar y borrar desde Ruta (FC-025)
 - [x] Ruta: selección de combustibles por vehículo y precios resistentes a 503 parcial (FC-029)
-- [x] Gestión de descuentos en UI
+- [x] Gestión de descuentos en UI (FC-036: buscador de estaciones para descuentos de estación y título con nombre + id)
 - [x] Mapas en Hoy y Ruta (OSMDroid)
 - [x] Búsqueda online de consumos de referencia en IDAE (FC-007), sin catálogo local; la referencia elegida se guarda en Room con el vehículo
 - [x] Coche eléctrico: consumo en kWh/100 km (IDAE o manual), coste/km, desvío, ranking, unidades kWh/€/kWh y aviso de ausencia de precios oficiales de recarga en Info (FC-031)

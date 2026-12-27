@@ -1,5 +1,8 @@
 package com.fuelcompare.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,6 +32,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.fuelcompare.data.model.Discount
 import com.fuelcompare.data.model.DiscountScope
+import com.fuelcompare.data.model.Station
 import com.fuelcompare.ui.theme.GlassCard
 import java.util.Locale
 
@@ -50,7 +55,12 @@ fun DiscountsScreen(
     viewModel: DiscountsViewModel = hiltViewModel()
 ) {
     val discounts by viewModel.discounts.collectAsState()
+    val stations by viewModel.stations.collectAsState()
+    val stationsById = remember(stations) { stations.associateBy { it.id } }
     var showAddDialog by remember { mutableStateOf(false) }
+
+    // FC-036: carga las estaciones para mostrar su nombre en el listado.
+    LaunchedEffect(Unit) { viewModel.loadStations() }
 
     Box(Modifier.fillMaxSize().padding(padding)) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
@@ -75,6 +85,7 @@ fun DiscountsScreen(
                     items(discounts, key = { it.id }) { discount ->
                         DiscountCard(
                             discount = discount,
+                            stationName = discount.stationId?.let { stationsById[it]?.name },
                             onToggle = { viewModel.toggleActive(discount) },
                             onDelete = { viewModel.deleteDiscount(discount) }
                         )
@@ -93,6 +104,8 @@ fun DiscountsScreen(
 
     if (showAddDialog) {
         AddDiscountDialog(
+            stations = stations,
+            onLoadStations = { viewModel.loadStations() },
             onDismiss = { showAddDialog = false },
             onConfirm = { scope, brand, stationId, label, linear, percent ->
                 viewModel.saveDiscount(scope, brand, stationId, label, linear, percent)
@@ -102,9 +115,31 @@ fun DiscountsScreen(
     }
 }
 
+// FC-036: título del descuento en el listado. Si no hay etiqueta, para una
+// estación se usa el nombre de la estación seguido de su id (sin población,
+// para no repetir "Repsol Madrid" entre decenas de gasolineras).
+internal fun discountTitle(discount: Discount, stationName: String?): String {
+    val label = discount.label?.takeIf { it.isNotBlank() }
+    if (label != null) return label
+    return when (discount.scope) {
+        DiscountScope.BRAND -> discount.brand?.takeIf { it.isNotBlank() } ?: "Descuento"
+        DiscountScope.STATION -> {
+            val name = stationName?.takeIf { it.isNotBlank() }
+            val id = discount.stationId
+            when {
+                name != null && id != null -> "$name #$id"
+                name != null -> name
+                id != null -> "Estación #$id"
+                else -> "Descuento"
+            }
+        }
+    }
+}
+
 @Composable
 private fun DiscountCard(
     discount: Discount,
+    stationName: String?,
     onToggle: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -117,16 +152,20 @@ private fun DiscountCard(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        discount.label ?: (discount.brand ?: "Descuento"),
+                        discountTitle(discount, stationName),
                         style = MaterialTheme.typography.titleMedium
                     )
-                    Text(
-                        when (discount.scope) {
-                            DiscountScope.BRAND -> "Marca: ${discount.brand ?: "—"}"
-                            DiscountScope.STATION -> "Estación #${discount.stationId ?: "—"}"
-                        },
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                    val subtitle = when (discount.scope) {
+                        DiscountScope.BRAND -> "Marca: ${discount.brand ?: "—"}"
+                        DiscountScope.STATION -> if (discount.label.isNullOrBlank()) {
+                            null
+                        } else {
+                            "Estación #${discount.stationId ?: "—"}"
+                        }
+                    }
+                    if (subtitle != null) {
+                        Text(subtitle, style = MaterialTheme.typography.bodySmall)
+                    }
                     Spacer(Modifier.height(4.dp))
                     if (discount.linearPerLiter > 0) {
                         Text(
@@ -160,21 +199,29 @@ private fun parseNullableDouble(raw: String): Double? =
 
 @Composable
 private fun AddDiscountDialog(
+    stations: List<Station>,
+    onLoadStations: () -> Unit,
     onDismiss: () -> Unit,
     onConfirm: (DiscountScope, String?, Long?, String?, Double, Double) -> Unit
 ) {
     var scope by remember { mutableStateOf(DiscountScope.BRAND) }
     var brand by remember { mutableStateOf("") }
-    var stationIdText by remember { mutableStateOf("") }
+    var stationQuery by remember { mutableStateOf("") }
+    var selectedStation by remember { mutableStateOf<Station?>(null) }
     var label by remember { mutableStateOf("") }
     var linearText by remember { mutableStateOf("") }
     var percentText by remember { mutableStateOf("") }
+
+    LaunchedEffect(Unit) { onLoadStations() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Añadir descuento") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text("Ámbito", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
@@ -195,11 +242,84 @@ private fun AddDiscountDialog(
                         label = { Text("Marca (ej. Repsol, Carrefour)") }
                     )
                 } else {
+                    // FC-036: buscador de estaciones (nombre/marca/población/dirección)
+                    // en lugar de escribir a mano el id de la estación.
                     OutlinedTextField(
-                        value = stationIdText,
-                        onValueChange = { stationIdText = it.filter(Char::isDigit) },
-                        label = { Text("ID de estación") }
+                        value = stationQuery,
+                        onValueChange = {
+                            stationQuery = it
+                            selectedStation = null
+                        },
+                        label = { Text("Buscar estación de servicio") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
                     )
+                    val matchingStations = filterStationsByName(stations, stationQuery)
+                    val selected = selectedStation
+                    if (selected != null) {
+                        Text(
+                            "Estación seleccionada: ${selected.name}",
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(top = 4.dp)
+                        )
+                        val details = listOfNotNull(selected.brand, selected.town, selected.address)
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · ")
+                        if (details.isNotBlank()) {
+                            Text(
+                                details,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                        }
+                    } else if (stationQuery.isNotBlank()) {
+                        if (matchingStations.isEmpty()) {
+                            Text(
+                                "Sin resultados",
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                        } else {
+                            Text(
+                                "Resultados (${matchingStations.size})",
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(top = 4.dp)
+                            )
+                            Column(Modifier.fillMaxWidth()) {
+                                matchingStations.take(5).forEach { station ->
+                                    Column(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                selectedStation = station
+                                                stationQuery = station.name
+                                            }
+                                            .padding(vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            station.name,
+                                            style = MaterialTheme.typography.bodyMedium
+                                        )
+                                        val details = listOfNotNull(
+                                            station.brand,
+                                            station.town,
+                                            station.address
+                                        )
+                                            .filter { it.isNotBlank() }
+                                            .joinToString(" · ")
+                                        if (details.isNotBlank()) {
+                                            Text(
+                                                details,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 OutlinedTextField(
                     value = label,
@@ -229,12 +349,12 @@ private fun AddDiscountDialog(
             val linearEuros = linearCents / 100.0
             val percent = (parseNullableDouble(percentText) ?: 0.0) / 100.0
             TextButton(
-                enabled = linearCents > 0.0 || percent > 0.0,
+                enabled = canSaveDiscount(scope, selectedStation?.id, linearCents, percent),
                 onClick = {
                     onConfirm(
                         scope,
                         brand.takeIf { scope == DiscountScope.BRAND },
-                        stationIdText.toLongOrNull()?.takeIf { scope == DiscountScope.STATION },
+                        discountStationId(scope, selectedStation?.id),
                         label,
                         linearEuros,
                         percent

@@ -1,4 +1,4 @@
-# FuelCompare — HANDOFF (última actualización: 26/12/2026)
+# FuelCompare — HANDOFF (última actualización: 27/12/2026)
 
 > APK compilada (debug): `app/build/outputs/apk/debug/app-debug.apk`
 
@@ -38,7 +38,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. En eléctricos los consumos, la batería y los repostajes se muestran en kWh/100 km, kWh y €/kWh (FC-031). |
 | **Info** | ✅ | Pantalla "Información y créditos": radio de búsqueda, fuentes de precios, gasolineras, rutas, geocodificación, consumos de referencia y funcionamiento. Antes se llamaba "Ajustes" y no tenía nada editable (FC-023). FC-002 se resolvió sin pantalla de ajustes: radio y corredor se recuerdan automáticamente (`km/mes` sigue sin uso). **Copia de seguridad (FC-026):** exporta/importa vehículos con combustibles y repostajes, gasolineras favoritas, rutas favoritas, descuentos (opcional) y ajustes de radio/corredor (opcional) en JSON portable vía SAF, con resumen de lo importado o errores claros. **Aviso de coche eléctrico (FC-031):** explica que el Geoportal solo publica precios de carburantes (€/L), no tarifas de recarga (€/kWh), y que no hay fuente abierta fiable equivalente; la app calcula consumo eléctrico pero no muestra precios oficiales de recarga. **Nota de privacidad (FC-034):** tarjeta "Privacidad: tus datos son tuyos" con ausencia de cuenta, servidores propios y nube, datos solo en la BD local, copias manuales y sin cookies de seguimiento (solo sesión técnica temporal de IDAE en memoria). |
 | **Gasolineras** | ✅ | Integrada en "Hoy", que actúa como pantalla de gasolineras: lista cercana, búsqueda por nombre, favoritas y mapa. FC-003 descartada: el buscador por nombre consulta la base local y el Ministerio sin limitarse al radio de búsqueda, para consultar precios de una estación concreta. |
-| **Descuentos** | ✅ | `DiscountsScreen` + `DiscountsViewModel`: crear, activar/desactivar y borrar descuentos de marca/estación; se aplican al coste. Sin edición inline. |
+| **Descuentos** | ✅ | `DiscountsScreen` + `DiscountsViewModel`: crear, activar/desactivar y borrar descuentos de marca/estación; se aplican al coste. Sin edición inline. El descuento de estación usa un buscador de estaciones locales (FC-036) y, sin etiqueta, el listado muestra nombre de estación + id. |
 
 ### ✅ Correcciones clave de esta sesión
 
@@ -94,6 +94,8 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 40. **Creación de vehículo desde referencia con combustible por defecto (26/12/2026, FC-035):** `VehiclesViewModel.addVehicle` resuelve la referencia por marca/modelo/año (`findReferenceByFields`) cuando no se pasa una `ConsumptionReference` concreta; si existe, el vehículo se crea desde ella (usa `brand`, `model` y `year` de la referencia) y se añade el combustible por defecto con `fuelFromReference`: nombre del tipo, `type`, `referenceConsumption`, `referenceMin`, `referenceMax`, `referenceUsers` y `activeSource = REFERENCE`. Si no hay coincidencia, el vehículo se crea igualmente sin combustible. Tests nuevos en `VehiclesViewModelTest` (combustible por defecto y selección de la primera referencia). 123 tests y `assembleDebug` en verde.
 
+41. **Descuento de estación con buscador y título con nombre + id (27/12/2026, FC-036):** en Ofertas, `AddDiscountDialog` sustituye el campo manual de "ID de estación" por un buscador sobre `StationRepository.allStations()` (cargado en `DiscountsViewModel.loadStations`), con filtro local `filterStationsByName` por nombre, marca, población o dirección y hasta 5 resultados visibles con sus detalles. Al elegir una estación, `discountStationId` rellena `stationId` con su id real; `buildDiscount` rechaza un descuento `STATION` sin estación y `canSaveDiscount` deshabilita Guardar hasta que haya estación y algún descuento > 0. El ámbito `BRAND` no cambia. En el listado, `discountTitle` usa la etiqueta si existe y, si no, para estación muestra el nombre + id (p. ej. `REPSOL #1376`), sin población, con fallback `Estación #id` mientras no se han cargado las estaciones; se omite la línea secundaria duplicada de estación. Tests nuevos en `DiscountsViewModelTest` (7 del selector/alta y 4 del título); 134 tests y `assembleDebug` en verde. Verificado en dispositivo: búsqueda de "Repsol", selección de estación, Guardar habilitado con descuento y listado mostrando `REPSOL #1376`; descuento de prueba borrado después.
+
 ### 🎫 Tickets
 
 Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-037**.
@@ -138,6 +140,7 @@ Tickets cerrados:
 | FC-031 | Coche eléctrico: consumo kWh/100 km, coste/km y unidades kWh/€/kWh | `Entities.kt`, `ReferenceSource.kt`, `IdaeParsing.kt`, `IdaeOnlineReferenceSource.kt`, `Format.kt`, `VehiclesViewModel.kt`, `VehiclesScreen.kt`, `HomeViewModel.kt`, `HomeScreen.kt`, `RouteViewModel.kt`, `RouteScreen.kt`, `VehicleDetailScreen.kt`, `InfoScreen.kt`, `IdaeParsingTest.kt`, `VehicleReferenceTest.kt`, `CoreEngineTest.kt`, `FormatTest.kt`, `EffectiveVehicleSelectionTest.kt`, `RouteFuelFilterTest.kt`, `RouteSortingTest.kt` |
 | FC-034 | Info: nota de privacidad (sin cuenta, servidores propios ni nube; sin cookies de seguimiento) | `InfoScreen.kt` |
 | FC-035 | Creación de vehículo desde referencia con combustible por defecto | `VehiclesViewModel.kt` (`fuelFromReference`, `defaultReference`, `findReferenceByFields`), `VehiclesViewModelTest.kt` |
+| FC-036 | Descuento de estación: buscador de estaciones y título nombre + id en el listado | `DiscountsScreen.kt`, `DiscountsViewModel.kt` (`filterStationsByName`, `discountStationId`, `buildDiscount`, `canSaveDiscount`, `discountTitle`), `DiscountsViewModelTest.kt` |
 
 ---
 
@@ -169,7 +172,7 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
-1. **FC-028, FC-032, FC-033 y FC-036 (pendientes en `todo.md`):** revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches); exportación directa de móvil a móvil reutilizando el formato JSON, la validación y la deduplicación de FC-026; y multiidioma siguiendo el idioma del dispositivo (castellano base, inglés inicial, lenguas locales de España con locale en Android, tests actuales en castellano). El ticket FC-036 añade el buscador de estación concreta para descuentos de estación en Ofertas. Siguiente número libre de ticket: **FC-037**.
+1. **FC-028, FC-032 y FC-033 (pendientes en `todo.md`):** revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches); exportación directa de móvil a móvil reutilizando el formato JSON, la validación y la deduplicación de FC-026; y multiidioma siguiendo el idioma del dispositivo (castellano base, inglés inicial, lenguas locales de España con locale en Android, tests actuales en castellano). Siguiente número libre de ticket: **FC-037**.
 
 ---
 
@@ -182,7 +185,7 @@ app/src/main/java/com/fuelcompare/ui/screens/
   HomeScreen.kt                + HomeViewModel.kt       (selector coche, opciones combustible, mapa, favoritas; FC-031: unidades y coste/km eléctrico)
   FuelFilter.kt                (FC-029: FuelTypeSelector y fuelTypesForVehicle compartidos Hoy/Ruta; FC-030: effectiveVehicleSelection y fallback a Todos)
   RouteScreen.kt               + RouteViewModel.kt      (ruta origen/destino, corredor, lista/mapa, orden, filtro de combustible FC-029; FC-030: permisos de ubicación y modo Todos sin vehículo; FC-031: unidades y desvío eléctrico)
-  DiscountsScreen.kt           + DiscountsViewModel.kt  (alta/activación/borrado de descuentos)
+  DiscountsScreen.kt           + DiscountsViewModel.kt  (alta/activación/borrado de descuentos; FC-036: buscador de estaciones y título con nombre + id)
   VehiclesScreen.kt            + VehiclesViewModel.kt   (alta/edición/borrado vehículos; FC-031: referencias eléctricas en kWh/100 km)
   VehicleDetailScreen.kt       + VehicleDetailViewModel.kt (combustibles, repostajes, búsqueda referencia; FC-031: batería, consumos y repostajes kWh)
   InfoScreen.kt                + InfoViewModel.kt      (FC-023: informativa y créditos; FC-026: copia de seguridad JSON vía SAF; FC-031: aviso de precios de recarga eléctrica; FC-034: nota de privacidad)
