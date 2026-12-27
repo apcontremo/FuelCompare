@@ -1,7 +1,9 @@
 package com.fuelcompare.ui.screens
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fuelcompare.R
 import com.fuelcompare.data.model.Discount
 import com.fuelcompare.data.model.DiscountScope
 import com.fuelcompare.data.model.Fuel
@@ -22,6 +24,7 @@ import com.fuelcompare.domain.RecommendationEngine
 import com.fuelcompare.ui.labelEs
 import com.fuelcompare.utils.AppLogger
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -100,6 +103,7 @@ data class HomeUiState(
 @HiltViewModel
 // FC-010: preselección del coche favorito al entrar en Hoy.
 class HomeViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val fuelRepository: FuelRepository,
     private val stationRepository: StationRepository,
     private val settingsRepository: SettingsRepository
@@ -206,7 +210,7 @@ class HomeViewModel @Inject constructor(
     fun refresh() {
         if (_state.value.loading) return
         viewModelScope.launch {
-            _state.value = _state.value.copy(loading = true, status = "Cargando datos…", error = null)
+            _state.value = _state.value.copy(loading = true, status = context.getString(R.string.status_loading_data), error = null)
             try {
                 recomputeFromSnapshot()
             } catch (e: Exception) {
@@ -232,7 +236,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             _state.value = _state.value.copy(
                 loading = true,
-                status = "Descargando precios del Ministerio…",
+                status = context.getString(R.string.status_downloading_prices),
                 error = null
             )
             try {
@@ -257,7 +261,7 @@ class HomeViewModel @Inject constructor(
                         }
                     }
                 )
-                _state.value = _state.value.copy(status = "Calculando coste por km…")
+                _state.value = _state.value.copy(status = context.getString(R.string.status_calculating_cost))
 
                 val snapshot = loadSnapshot()
                 val selection = selectionOrDefault(snapshot.vehicles)
@@ -418,7 +422,8 @@ class HomeViewModel @Inject constructor(
                     val effectivePrice = PricingEngine.effectivePrice(
                         pricePerLiter = price.pricePerLiter,
                         linearPerLiter = linearSum,
-                        percent = percentSum
+                        percent = percentSum,
+                        errorMessage = context.getString(R.string.price_negative_error)
                     )
 
                     val bestVehicleForFuel = activeVehicles.firstOrNull { v ->
@@ -477,7 +482,8 @@ class HomeViewModel @Inject constructor(
                         val effectivePrice = PricingEngine.effectivePrice(
                             pricePerLiter = price,
                             linearPerLiter = linearSum,
-                            percent = percentSum
+                            percent = percentSum,
+                            errorMessage = context.getString(R.string.price_negative_error)
                         )
 
                         val costPerKm = CostEngine.costPerKm(effectivePrice, consumption)
@@ -572,9 +578,9 @@ class HomeViewModel @Inject constructor(
         stationCount: Int,
         options: List<HomeFuelOption>
     ): String? = when {
-        vehicleCount == 0 -> "Añade un vehículo para calcular el coste por km."
-        stationCount == 0 -> "Pulsa «Buscar gasolineras cercanas» para cargar precios."
-        options.isEmpty() -> "No hay opciones de combustible para los vehículos seleccionados."
+        vehicleCount == 0 -> context.getString(R.string.message_add_vehicle)
+        stationCount == 0 -> context.getString(R.string.message_search_stations)
+        options.isEmpty() -> context.getString(R.string.message_no_fuel_options)
         else -> null
     }
 
@@ -646,7 +652,8 @@ class HomeViewModel @Inject constructor(
             val effectivePrice = PricingEngine.effectivePrice(
                 pricePerLiter = price.pricePerLiter,
                 linearPerLiter = linearSum,
-                percent = percentSum
+                percent = percentSum,
+                errorMessage = context.getString(R.string.price_negative_error)
             )
             // Preferir el coche seleccionado; si no, cualquiera con ese combustible.
             val vehicleFuel = snapshot.vehicles
@@ -703,14 +710,12 @@ class HomeViewModel @Inject constructor(
         }
     }
 
+    // FC-033: se muestran mensajes localizados y genéricos; no se filtra el
+    // texto de excepciones de clientes remotos que pueda venir en castellano.
     private fun friendlyError(e: Exception): String = when (e) {
-        is SocketTimeoutException ->
-            "El servidor tardó demasiado en responder. Inténtalo de nuevo."
-        is UnknownHostException ->
-            "Sin conexión a internet. Comprueba la red e inténtalo de nuevo."
-        is IOException ->
-            "Error de red: ${e.message ?: e.javaClass.simpleName}"
-        else ->
-            "Error inesperado: ${e.message ?: e.javaClass.simpleName}"
+        is SocketTimeoutException -> context.getString(R.string.error_timeout)
+        is UnknownHostException -> context.getString(R.string.error_no_internet)
+        is IOException -> context.getString(R.string.error_no_internet)
+        else -> context.getString(R.string.error_unexpected, e.javaClass.simpleName)
     }
 }

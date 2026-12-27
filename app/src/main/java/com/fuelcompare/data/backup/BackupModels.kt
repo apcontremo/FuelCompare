@@ -5,6 +5,7 @@ import com.fuelcompare.data.model.DiscountScope
 import com.fuelcompare.data.model.FuelType
 
 // FC-026: modelo portable de copia de seguridad (JSON versionado, válido PC-a-PC).
+// FC-033: el resumen de importación se localiza con `BackupTextProvider`.
 data class BackupData(
     val vehicles: List<BackupVehicle> = emptyList(),
     val stations: List<BackupStation> = emptyList(),
@@ -112,23 +113,61 @@ data class BackupImportSummary(
     val discountsExisting: Int = 0,
     val settingsApplied: Boolean = false
 ) {
-    fun toMessage(): String = buildList {
+    fun toMessage(
+        textProvider: BackupTextProvider = SpanishBackupTextProvider
+    ): String = buildList {
         if (vehiclesAdded + vehiclesExisting > 0) {
-            add("Vehículos: $vehiclesAdded nuevos, $vehiclesExisting ya existían")
+            add(
+                textProvider.text(
+                    BackupTextKey.SUMMARY_VEHICLES,
+                    vehiclesAdded,
+                    vehiclesExisting
+                )
+            )
         }
         if (fuelsAdded + fuelsExisting > 0) {
-            add("Combustibles: $fuelsAdded nuevos, $fuelsExisting ya existían")
+            add(
+                textProvider.text(
+                    BackupTextKey.SUMMARY_FUELS,
+                    fuelsAdded,
+                    fuelsExisting
+                )
+            )
         }
-        if (refuelsAdded > 0) add("Repostajes: $refuelsAdded nuevos")
+        if (refuelsAdded > 0) {
+            add(textProvider.text(BackupTextKey.SUMMARY_REFUELS, refuelsAdded))
+        }
         if (stationsAdded + stationsExisting > 0) {
-            add("Estaciones: $stationsAdded nuevas, $stationsExisting ya existían")
+            add(
+                textProvider.text(
+                    BackupTextKey.SUMMARY_STATIONS,
+                    stationsAdded,
+                    stationsExisting
+                )
+            )
         }
         if (routesAdded + routesExisting > 0) {
-            add("Rutas favoritas: $routesAdded nuevas, $routesExisting ya existían")
+            add(
+                textProvider.text(
+                    BackupTextKey.SUMMARY_ROUTES,
+                    routesAdded,
+                    routesExisting
+                )
+            )
         }
         if (discountsAdded + discountsExisting > 0) {
-            add("Descuentos: $discountsAdded nuevos, $discountsExisting ya existían")
+            add(
+                textProvider.text(
+                    BackupTextKey.SUMMARY_DISCOUNTS,
+                    discountsAdded,
+                    discountsExisting
+                )
+            )
         }
-        if (settingsApplied) add("Ajustes: radio y corredor aplicados")
-    }.joinToString("\n").ifBlank { "La copia no contiene datos que importar." }
+        if (settingsApplied) {
+            add(textProvider.text(BackupTextKey.SUMMARY_SETTINGS))
+        }
+    }.joinToString("\n").ifBlank {
+        textProvider.text(BackupTextKey.SUMMARY_EMPTY)
+    }
 }

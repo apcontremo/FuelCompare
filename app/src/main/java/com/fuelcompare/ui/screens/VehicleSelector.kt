@@ -26,11 +26,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.fuelcompare.R
 import com.fuelcompare.data.model.Vehicle
 
 // FC-029: modo de selección de vehículo compartido entre "Hoy" y "Ruta".
+// FC-033: etiquetas visibles del selector localizadas con recursos.
 sealed class VehicleSelection {
     object AllVehicles : VehicleSelection()   // "Mis coches" → todos los coches y sus combustibles
     object AllPrices : VehicleSelection()     // "Todos" → todas las estaciones y precios sin filtrar
@@ -59,7 +62,7 @@ internal fun VehicleSelector(
 
     Column(modifier.fillMaxWidth()) {
         Text(
-            "Vehículo para el cálculo",
+            stringResource(R.string.vehicle_selector_title),
             style = MaterialTheme.typography.labelMedium
         )
         Spacer(Modifier.height(4.dp))
@@ -70,12 +73,12 @@ internal fun VehicleSelector(
             FilterChip(
                 selected = selection == VehicleSelection.AllVehicles,
                 onClick = { onSelect(VehicleSelection.AllVehicles) },
-                label = { Text("Mis coches") }
+                label = { Text(stringResource(R.string.my_cars)) }
             )
             FilterChip(
                 selected = selection == VehicleSelection.AllPrices,
                 onClick = { onSelect(VehicleSelection.AllPrices) },
-                label = { Text("Todos") }
+                label = { Text(stringResource(R.string.common_all_m)) }
             )
         }
         Spacer(Modifier.height(8.dp))
@@ -89,7 +92,7 @@ internal fun VehicleSelector(
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    selectedVehicle?.name ?: "Coche específico",
+                    selectedVehicle?.name ?: stringResource(R.string.specific_car),
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -98,12 +101,12 @@ internal fun VehicleSelector(
                 if (selectedVehicle?.isFavorite == true) {
                     Icon(
                         imageVector = Icons.Default.Star,
-                        contentDescription = "Favorito"
+                        contentDescription = stringResource(R.string.favorite)
                     )
                 }
                 Icon(
                     imageVector = Icons.Default.ArrowDropDown,
-                    contentDescription = "Desplegar"
+                    contentDescription = stringResource(R.string.expand)
                 )
             }
         }
@@ -118,7 +121,7 @@ internal fun VehicleSelector(
             )
         } else if (showVehiclePicker && vehicles.isEmpty()) {
             Text(
-                "Añade un vehículo primero",
+                stringResource(R.string.add_vehicle_first),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -128,7 +131,7 @@ internal fun VehicleSelector(
                     onOpenVehicles()
                 }
             ) {
-                Text("Ir a vehículos")
+                Text(stringResource(R.string.go_to_vehicles))
             }
         }
     }
@@ -147,7 +150,7 @@ private fun VehiclePicker(
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Text(
-            "Selecciona un coche",
+            stringResource(R.string.select_car),
             style = MaterialTheme.typography.labelSmall
         )
         vehicles.forEach { vehicle ->
@@ -180,7 +183,7 @@ private fun VehiclePicker(
                     Spacer(Modifier.width(4.dp))
                     Icon(
                         Icons.Default.Star,
-                        contentDescription = "Favorito",
+                        contentDescription = stringResource(R.string.favorite),
                         tint = MaterialTheme.colorScheme.primary
                     )
                 }

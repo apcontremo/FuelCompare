@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import java.util.Locale
 import org.junit.Test
 
 // FC-036: buscador de estaciones para descuentos de ámbito STATION.
@@ -187,9 +188,15 @@ class DiscountsViewModelTest {
 
     @Test
     fun `formatDiscountInput formatea los valores de edición sin decimales innecesarios`() {
-        assertEquals("10", formatDiscountInput(10.000000000000002))
-        assertEquals("5.5", formatDiscountInput(5.5))
-        assertEquals("", formatDiscountInput(0.0))
-        assertEquals("", formatDiscountInput(null))
+        val previous = Locale.getDefault()
+        try {
+            Locale.setDefault(Locale.forLanguageTag("es-ES"))
+            assertEquals("10", formatDiscountInput(10.000000000000002))
+            assertEquals("5,5", formatDiscountInput(5.5))
+            assertEquals("", formatDiscountInput(0.0))
+            assertEquals("", formatDiscountInput(null))
+        } finally {
+            Locale.setDefault(previous)
+        }
     }
 }

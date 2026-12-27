@@ -97,6 +97,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 41. **Descuento de estación con buscador y título con nombre + id (27/12/2026, FC-036):** en Ofertas, `AddDiscountDialog` sustituye el campo manual de "ID de estación" por un buscador sobre `StationRepository.allStations()` (cargado en `DiscountsViewModel.loadStations`), con filtro local `filterStationsByName` por nombre, marca, población o dirección y hasta 5 resultados visibles con sus detalles. Al elegir una estación, `discountStationId` rellena `stationId` con su id real; `buildDiscount` rechaza un descuento `STATION` sin estación y `canSaveDiscount` deshabilita Guardar hasta que haya estación y algún descuento > 0. El ámbito `BRAND` no cambia. En el listado, `discountTitle` usa la etiqueta si existe y, si no, para estación muestra el nombre + id (p. ej. `REPSOL #1376`), sin población, con fallback `Estación #id` mientras no se han cargado las estaciones; se omite la línea secundaria duplicada de estación. Tests nuevos en `DiscountsViewModelTest` (7 del selector/alta y 4 del título); 134 tests y `assembleDebug` en verde. Verificado en dispositivo: búsqueda de "Repsol", selección de estación, Guardar habilitado con descuento y listado mostrando `REPSOL #1376`; descuento de prueba borrado después.
 
 42. **Edición de descuentos y pestaña "Dctos." (27/12/2026, FC-037):** en `DiscountsScreen`, cada tarjeta de descuento añade un botón de lápiz (`Icons.Default.Edit`) que abre el diálogo `DiscountEditorDialog` en modo edición con el ámbito, marca o estación (buscador FC-036 con la estación ya seleccionada), etiqueta y valores lineal/porcentual precargados; al guardar se conserva `id` y el estado `active` del descuento existente y se actualiza la misma fila en lugar de crear otra. `buildDiscount` acepta `id`/`active` opcionales, `saveDiscount` distingue alta y actualización ("Descuento actualizado") y `formatDiscountInput` formatea los valores precargados (p. ej. 10 cts/L → `10`, 5.5 % → `5.5`). En `AppNav.kt` la pestaña de descuentos pasa de "Ofertas" a **"Dctos."** para evitar confusiones con otra pantalla; el título de la pantalla sigue siendo "Descuentos". Tests nuevos en `DiscountsViewModelTest` (edición conserva id/estado y formato de valores); 136 tests y `assembleDebug` en verde. Verificado en dispositivo: crear descuento de estación de 10 cts/L, abrir edición, cambiarlo a 5 cts/L y comprobar que la misma tarjeta se actualiza sin duplicarse; pestaña "Dctos." visible; descuento de prueba borrado después.
+43. **Multiidioma según el idioma del dispositivo (27/12/2026, FC-033):** sin selector de idioma dentro de la app. Todos los textos visibles (pantallas, diálogos, navegación, rótulos del mapa, accesibilidad, Toasts, errores/avisos y mensajes de ViewModels) se extraen a recursos Android con castellano base en `res/values/strings.xml` (327 recursos: 323 cadenas + 4 plurales) y traducciones en `values-en`, `values-ca` (catalán/valenciano), `values-gl`, `values-eu` y `values-b+ast`. Comprobado sobre `locale_config.xml` de Android 14 (`android-14.0.0_r1`): soporta `ast-ES`, `ca-*`, `gl-ES`, `eu-ES`, `es-*` y `en-*`, pero no incluye `oc`; por eso se descarta occitan/aranés (`oc-ES`) y no se añade traducción. `Localization.kt` centraliza etiquetas localizadas de tipos de combustible, fuentes de consumo y ámbitos; `FuelType.labelEs()`, `ConsumptionSource.labelEs()` y `DiscountScope.labelEs()` siguen siendo las etiquetas estables para filtros, orden, agrupación y persistencia (los nombres automáticos se traducen solo al pintar con `fuelTypeLabel`/`displayFuelName`, conservando alias personalizados). `Format.kt` usa `Locale.getDefault()` para números, fechas y unidades, con edición de fechas y parseo de coma/punto según el locale; los datos guardados no cambian. `BackupTextProvider` (con `SpanishBackupTextProvider` por defecto y `AndroidBackupTextProvider` en la app) localiza los mensajes de validación y resumen de la copia JSON v1 sin alterar el formato, los nombres persistidos de enums ni el esquema de BD (v3). `PricingEngine.effectivePrice`, `PhotonApi`/`OverpassApi` y `FavoriteRouteRepository` reciben mensajes/fallbacks localizados; los errores remotos crudos se sustituyen por avisos genéricos localizados en `HomeViewModel`/`RouteViewModel`. Tests actualizados a locale `es-ES` en `FormatTest` y `DiscountsViewModelTest`; 136 tests y `assembleDebug` en verde. Pendiente: revisión visual en dispositivo con español, inglés y las cuatro lenguas locales cuando el móvil vuelva a estar conectado (ADB no detectaba dispositivo al cerrar).
 
 ### 🎫 Tickets
 
@@ -144,6 +145,7 @@ Tickets cerrados:
 | FC-035 | Creación de vehículo desde referencia con combustible por defecto | `VehiclesViewModel.kt` (`fuelFromReference`, `defaultReference`, `findReferenceByFields`), `VehiclesViewModelTest.kt` |
 | FC-036 | Descuento de estación: buscador de estaciones y título nombre + id en el listado | `DiscountsScreen.kt`, `DiscountsViewModel.kt` (`filterStationsByName`, `discountStationId`, `buildDiscount`, `canSaveDiscount`, `discountTitle`), `DiscountsViewModelTest.kt` |
 | FC-037 | Edición de descuentos desde el listado y pestaña "Dctos." | `DiscountsScreen.kt` (`DiscountEditorDialog`, `DiscountCard`), `DiscountsViewModel.kt` (`buildDiscount`, `saveDiscount`, `formatDiscountInput`), `AppNav.kt`, `DiscountsViewModelTest.kt` |
+| FC-033 | Multiidioma según el idioma del dispositivo (es base, en, ca, gl, eu, ast) | `res/values/strings.xml`, `values-en/`, `values-ca/`, `values-gl/`, `values-eu/`, `values-b+ast/`, `Localization.kt`, `BackupTextProvider.kt`, `Format.kt`, pantallas (`HomeScreen`, `RouteScreen`, `VehiclesScreen`, `VehicleDetailScreen`, `DiscountsScreen`, `InfoScreen`, `AppNav`, `FuelFilter`, `VehicleSelector`) y ViewModels (`Home`, `Route`, `Vehicles`, `VehicleDetail`, `Discounts`, `Info`), `BackupCodec.kt`, `BackupModels.kt`, `PricingEngine.kt`, `PhotonApi.kt`, `OverpassApi.kt`, `FavoriteRouteRepository.kt` |
 
 ---
 
@@ -175,7 +177,8 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
-1. **FC-028, FC-032 y FC-033 (pendientes en `todo.md`):** revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches); exportación directa de móvil a móvil reutilizando el formato JSON, la validación y la deduplicación de FC-026; y multiidioma siguiendo el idioma del dispositivo (castellano base, inglés inicial, lenguas locales de España con locale en Android, tests actuales en castellano). Siguiente número libre de ticket: **FC-038**.
+1. **FC-028 y FC-032 (pendientes en `todo.md`):** revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches) y exportación directa de móvil a móvil reutilizando el formato JSON, la validación y la deduplicación de FC-026. Siguiente número libre de ticket: **FC-038**.
+2. **Pendiente puntual de FC-033:** revisión visual en dispositivo con español, inglés, catalán/valenciano, gallego, euskera y asturiano cuando haya móvil conectado por ADB (el APK compila y los tests pasan).
 
 ---
 
@@ -183,7 +186,15 @@ La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se impl
 
 ```
 app/src/main/java/com/fuelcompare/ui/
-  Format.kt                    (FC-031: unidades L/kWh, consumo L/100 km o kWh/100 km, €/L o €/kWh y energía)
+  Format.kt                    (FC-031: unidades L/kWh, consumo L/100 km o kWh/100 km, €/L o €/kWh y energía; FC-033: formato con Locale del dispositivo y fechas/edición numérica localizadas)
+  Localization.kt              (FC-033: etiquetas localizadas de combustible, fuente de consumo y ámbito; conserva labelEs() como etiqueta estable)
+app/src/main/res/
+  values/strings.xml           (FC-033: castellano base, 327 recursos)
+  values-en/strings.xml        (FC-033: inglés)
+  values-ca/strings.xml        (FC-033: catalán/valenciano)
+  values-gl/strings.xml        (FC-033: gallego)
+  values-eu/strings.xml        (FC-033: euskera)
+  values-b+ast/strings.xml     (FC-033: asturiano; oc-ES descartado por no tener locale en Android 14)
 app/src/main/java/com/fuelcompare/ui/screens/
   HomeScreen.kt                + HomeViewModel.kt       (selector coche, opciones combustible, mapa, favoritas; FC-031: unidades y coste/km eléctrico)
   FuelFilter.kt                (FC-029: FuelTypeSelector y fuelTypesForVehicle compartidos Hoy/Ruta; FC-030: effectiveVehicleSelection y fallback a Todos)
@@ -216,9 +227,10 @@ app/src/main/java/com/fuelcompare/data/remote/
 app/src/main/java/com/fuelcompare/data/cache/
   SearchCache.kt               (FC-013: caché en disco de cajas Ministerio, rutas y distancias Valhalla; TTL 1 h y corte a medianoche; FC-029: solo cachea cajas completas y ofrece fallback de precios anteriores)
 app/src/main/java/com/fuelcompare/data/backup/
-  BackupModels.kt              (FC-026: modelo portable de copia de seguridad)
+  BackupModels.kt              (FC-026: modelo portable de copia de seguridad; FC-033: resumen localizado con BackupTextProvider)
   BackupDto.kt                 (FC-026: DTOs JSON con @SerializedName)
-  BackupCodec.kt               (FC-026: encode/decode JSON v1 y validación con errores claros)
+  BackupCodec.kt               (FC-026: encode/decode JSON v1 y validación con errores claros; FC-033: mensajes vía BackupTextProvider con defaults españoles)
+  BackupTextProvider.kt        (FC-033: claves de mensajes de backup, proveedor español por defecto y proveedor Android con recursos)
 app/src/main/java/com/fuelcompare/data/repository/
   FuelRepository.kt            StationRepository.kt (usa MinistryClient + GeoBox + Valhalla + SearchCache)
   BackupRepository.kt          (FC-026: export/import con deduplicación, remapeo y resumen)

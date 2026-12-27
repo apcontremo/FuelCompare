@@ -1,13 +1,18 @@
 package com.fuelcompare.ui.screens
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fuelcompare.R
 import com.fuelcompare.data.model.Discount
 import com.fuelcompare.data.model.DiscountScope
 import com.fuelcompare.data.model.Station
 import com.fuelcompare.data.repository.FuelRepository
 import com.fuelcompare.data.repository.StationRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.text.DecimalFormatSymbols
+import java.util.Locale
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -67,14 +72,15 @@ internal fun buildDiscount(
 }
 
 // FC-037: formatea un valor del formulario (cts/L o %) sin decimales innecesarios.
+// FC-033: usa el separador decimal del locale del dispositivo.
 internal fun formatDiscountInput(value: Double?): String {
     if (value == null || value <= 0.0) return ""
     val rounded = kotlin.math.round(value * 100.0) / 100.0
-    return if (rounded == rounded.toLong().toDouble()) {
-        rounded.toLong().toString()
-    } else {
-        rounded.toString()
-    }
+    if (rounded == rounded.toLong().toDouble()) return rounded.toLong().toString()
+    val locale = Locale.getDefault()
+    val text = String.format(locale, "%.2f", rounded)
+    val separator = DecimalFormatSymbols.getInstance(locale).decimalSeparator
+    return text.trimEnd('0').trimEnd(separator)
 }
 
 // FC-036: el botón Guardar exige una estación en ámbito STATION y algún descuento > 0.
@@ -90,6 +96,7 @@ internal fun canSaveDiscount(
 // FC-004: CRUD y activación de descuentos por marca/estación.
 // FC-036: carga las estaciones locales para el buscador de descuentos de estación.
 class DiscountsViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val repository: FuelRepository,
     private val stationRepository: StationRepository
 ) : ViewModel() {
@@ -131,7 +138,9 @@ class DiscountsViewModel @Inject constructor(
             scope, brand, stationId, label, linearPerLiter, percent, id, active
         )
         if (discount == null) {
-            _state.value = _state.value.copy(error = "Selecciona una estación para el descuento")
+            _state.value = _state.value.copy(
+                error = context.getString(R.string.discount_select_station_error)
+            )
             return
         }
         viewModelScope.launch {
@@ -140,12 +149,17 @@ class DiscountsViewModel @Inject constructor(
                 repository.saveDiscount(discount)
                 _state.value = _state.value.copy(
                     loading = false,
-                    message = if (id == 0L) "Descuento guardado" else "Descuento actualizado"
+                    message = context.getString(
+                        if (id == 0L) R.string.discount_saved else R.string.discount_updated
+                    )
                 )
             } catch (e: Exception) {
                 _state.value = _state.value.copy(
                     loading = false,
-                    error = "Error: ${e.message}"
+                    error = context.getString(
+                        R.string.common_error_prefix,
+                        e.message ?: context.getString(R.string.common_unknown)
+                    )
                 )
             }
         }
@@ -161,9 +175,14 @@ class DiscountsViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 repository.deleteDiscount(discount)
-                _state.value = _state.value.copy(message = "Descuento eliminado")
+                _state.value = _state.value.copy(message = context.getString(R.string.discount_deleted))
             } catch (e: Exception) {
-                _state.value = _state.value.copy(error = "Error: ${e.message}")
+                _state.value = _state.value.copy(
+                    error = context.getString(
+                        R.string.common_error_prefix,
+                        e.message ?: context.getString(R.string.common_unknown)
+                    )
+                )
             }
         }
     }

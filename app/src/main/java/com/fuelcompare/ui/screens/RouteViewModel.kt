@@ -1,7 +1,9 @@
 package com.fuelcompare.ui.screens
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fuelcompare.R
 import com.fuelcompare.data.model.Discount
 import com.fuelcompare.data.model.DiscountScope
 import com.fuelcompare.data.model.FavoriteRoute
@@ -34,6 +36,7 @@ import com.fuelcompare.domain.RouteDetour
 import com.fuelcompare.ui.labelEs
 import com.fuelcompare.utils.AppLogger
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
@@ -199,6 +202,7 @@ data class RouteUiState(
 // FC-005: cálculo de ruta, corredor y ordenación de estaciones por €/km.
 // FC-015: origen desde ubicación actual (FusedLocation).
 class RouteViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val fuelRepository: FuelRepository,
     private val stationRepository: StationRepository,
     private val settingsRepository: SettingsRepository,
@@ -311,7 +315,7 @@ class RouteViewModel @Inject constructor(
     private suspend fun suggestPlaces(query: String): List<PlaceResult> = coroutineScope {
         val photon = async {
             withTimeoutOrNull(PHOTON_TIMEOUT_MS) {
-                runCatching { photonApi.search(query).toPlaceResults() }.getOrNull()
+                runCatching { photonApi.search(query).toPlaceResults(context.getString(R.string.place_default)) }.getOrNull()
             }
         }
         val cartoCiudad = async {
@@ -347,7 +351,7 @@ class RouteViewModel @Inject constructor(
     private suspend fun geocodePlace(query: String): PlaceResult? {
         val photon = withTimeoutOrNull(PHOTON_TIMEOUT_MS) {
             runCatching {
-                photonApi.search(query, limit = 1).toPlaceResults().firstOrNull()
+                photonApi.search(query, limit = 1).toPlaceResults(context.getString(R.string.place_default)).firstOrNull()
             }.getOrNull()
         }
         if (photon != null) return photon
@@ -413,7 +417,7 @@ class RouteViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     loading = true,
-                    status = "Buscando origen…",
+                    status = context.getString(R.string.status_searching_origin),
                     error = null,
                     activeRoute = null,
                     favoriteNotice = null
@@ -439,7 +443,7 @@ class RouteViewModel @Inject constructor(
                     _state.value = _state.value.copy(
                         loading = false,
                         status = null,
-                        error = "No se encontró origen o destino. Intenta con otra búsqueda."
+                        error = context.getString(R.string.error_origin_destination_not_found)
                     )
                     return@launch
                 }
@@ -447,7 +451,7 @@ class RouteViewModel @Inject constructor(
                     _state.value = _state.value.copy(
                         loading = false,
                         status = null,
-                        error = "No se encontró el punto intermedio. Intenta con otra búsqueda."
+                        error = context.getString(R.string.error_waypoint_not_found)
                     )
                     return@launch
                 }
@@ -492,7 +496,7 @@ class RouteViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     loading = true,
-                    status = "Buscando destino…",
+                    status = context.getString(R.string.status_searching_destination),
                     error = null,
                     activeRoute = null,
                     favoriteNotice = null
@@ -514,7 +518,7 @@ class RouteViewModel @Inject constructor(
                     _state.value = _state.value.copy(
                         loading = false,
                         status = null,
-                        error = "No se encontró el destino. Intenta con otra búsqueda."
+                        error = context.getString(R.string.error_destination_not_found)
                     )
                     return@launch
                 }
@@ -522,13 +526,13 @@ class RouteViewModel @Inject constructor(
                     _state.value = _state.value.copy(
                         loading = false,
                         status = null,
-                        error = "No se encontró el punto intermedio. Intenta con otra búsqueda."
+                        error = context.getString(R.string.error_waypoint_not_found)
                     )
                     return@launch
                 }
 
                 executeRouteCalculation(
-                    originText = "Mi ubicación",
+                    originText = context.getString(R.string.current_location),
                     originLat = originLat,
                     originLon = originLon,
                     destinationText = destinationText,
@@ -561,7 +565,7 @@ class RouteViewModel @Inject constructor(
             _state.update {
                 it.copy(
                     loading = true,
-                    status = "Cargando ruta favorita…",
+                    status = context.getString(R.string.status_loading_favorite),
                     error = null,
                     activeRoute = null,
                     favoriteNotice = null,
@@ -586,7 +590,7 @@ class RouteViewModel @Inject constructor(
                     _state.value = _state.value.copy(
                         loading = false,
                         status = null,
-                        error = "No se encontró origen o destino. Intenta con otra búsqueda."
+                        error = context.getString(R.string.error_origin_destination_not_found)
                     )
                     return@launch
                 }
@@ -594,7 +598,7 @@ class RouteViewModel @Inject constructor(
                     _state.value = _state.value.copy(
                         loading = false,
                         status = null,
-                        error = "No se encontró el punto intermedio. Intenta con otra búsqueda."
+                        error = context.getString(R.string.error_waypoint_not_found)
                     )
                     return@launch
                 }
@@ -634,7 +638,7 @@ class RouteViewModel @Inject constructor(
     fun saveActiveRouteAsFavorite() {
         val draft = _state.value.activeRoute
         if (draft == null) {
-            _state.update { it.copy(favoriteNotice = "Calcula una ruta antes de guardarla.") }
+            _state.update { it.copy(favoriteNotice = context.getString(R.string.favorite_notice_calc_first)) }
             return
         }
         viewModelScope.launch {
@@ -644,12 +648,17 @@ class RouteViewModel @Inject constructor(
                 }
             }
             if (alreadyExists) {
-                _state.update { it.copy(favoriteNotice = "Esa ruta ya está en favoritas.") }
+                _state.update { it.copy(favoriteNotice = context.getString(R.string.favorite_notice_exists)) }
                 return@launch
             }
             val waypoint = draft.waypointText?.trim()?.takeIf { it.isNotEmpty() }
             val favorite = FavoriteRoute(
-                name = favoriteRouteName(draft.originText, draft.destinationText),
+                name = favoriteRouteName(
+                    draft.originText,
+                    draft.destinationText,
+                    originFallback = context.getString(R.string.origin_label),
+                    destinationFallback = context.getString(R.string.destination_label)
+                ),
                 originText = draft.originText,
                 originLat = draft.originLat,
                 originLon = draft.originLon,
@@ -663,7 +672,7 @@ class RouteViewModel @Inject constructor(
                 selectedVehicleId = draft.selectedVehicleId
             )
             withContext(Dispatchers.IO) { favoriteRouteRepository.add(favorite) }
-            _state.update { it.copy(favoriteNotice = "Ruta guardada en favoritas.") }
+            _state.update { it.copy(favoriteNotice = context.getString(R.string.favorite_notice_saved)) }
         }
     }
 
@@ -671,7 +680,7 @@ class RouteViewModel @Inject constructor(
     fun deleteFavoriteRoute(route: FavoriteRoute) {
         viewModelScope.launch {
             withContext(Dispatchers.IO) { favoriteRouteRepository.delete(route) }
-            _state.update { it.copy(favoriteNotice = "Ruta favorita eliminada.") }
+            _state.update { it.copy(favoriteNotice = context.getString(R.string.favorite_notice_deleted)) }
         }
     }
 
@@ -782,7 +791,7 @@ class RouteViewModel @Inject constructor(
         _state.value = _state.value.copy(
             loading = false,
             status = if (withoutFuelOptions) {
-                "Sin precios de combustible para las estaciones de la ruta (Geoportal no disponible)."
+                context.getString(R.string.route_without_prices)
             } else {
                 null
             },
@@ -969,7 +978,8 @@ class RouteViewModel @Inject constructor(
                     val effectivePrice = PricingEngine.effectivePrice(
                         pricePerLiter = price.pricePerLiter,
                         linearPerLiter = linearSum,
-                        percent = percentSum
+                        percent = percentSum,
+                        errorMessage = context.getString(R.string.price_negative_error)
                     )
 
                     val bestVehicleForFuel = activeVehicles.firstOrNull { v ->
@@ -1025,7 +1035,8 @@ class RouteViewModel @Inject constructor(
                         val effectivePrice = PricingEngine.effectivePrice(
                             pricePerLiter = price,
                             linearPerLiter = linearSum,
-                            percent = percentSum
+                            percent = percentSum,
+                            errorMessage = context.getString(R.string.price_negative_error)
                         )
 
                         val costPerKm = CostEngine.costPerKm(effectivePrice, consumption)
@@ -1062,20 +1073,19 @@ class RouteViewModel @Inject constructor(
         }
     }
 
+    // FC-033: mensajes localizados y genéricos, sin filtrar textos de error
+    // en castellano procedentes de clientes remotos.
     private fun friendlyError(e: Exception): String = when (e) {
-        is SocketTimeoutException ->
-            "El servidor tardó demasiado en responder. Inténtalo de nuevo."
-        is UnknownHostException ->
-            "Sin conexión a internet. Comprueba la red e inténtalo de nuevo."
+        is SocketTimeoutException -> context.getString(R.string.error_timeout)
+        is UnknownHostException -> context.getString(R.string.error_no_internet)
         is retrofit2.HttpException ->
-            if (e.code() == 429 || e.code() == 629)
-                "El servicio de búsqueda está ocupado. Espera unos segundos e inténtalo de nuevo."
-            else
-                "Error de red (${e.code()})."
-        is IOException ->
-            "Error de red: ${e.message ?: e.javaClass.simpleName}"
-        else ->
-            "Error inesperado: ${e.message ?: e.javaClass.simpleName}"
+            if (e.code() == 429 || e.code() == 629) {
+                context.getString(R.string.error_busy)
+            } else {
+                context.getString(R.string.error_network_code, e.code())
+            }
+        is IOException -> context.getString(R.string.error_no_internet)
+        else -> context.getString(R.string.error_unexpected, e.javaClass.simpleName)
     }
 
     private companion object {

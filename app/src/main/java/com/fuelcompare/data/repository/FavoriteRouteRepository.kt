@@ -14,10 +14,17 @@ interface FavoriteRouteRepository {
     suspend fun delete(route: FavoriteRoute)
 }
 
+// FC-033: los fallbacks se pueden localizar desde la capa de presentación;
+// los defaults españoles conservan la API y los tests JVM existentes.
 /** Nombre visible de una ruta guardada: "Origen → Destino". */
-internal fun favoriteRouteName(originText: String, destinationText: String): String {
-    val origin = originText.trim().ifBlank { "Origen" }
-    val destination = destinationText.trim().ifBlank { "Destino" }
+internal fun favoriteRouteName(
+    originText: String,
+    destinationText: String,
+    originFallback: String = "Origen",
+    destinationFallback: String = "Destino"
+): String {
+    val origin = originText.trim().ifBlank { originFallback }
+    val destination = destinationText.trim().ifBlank { destinationFallback }
     return "$origin → $destination"
 }
 

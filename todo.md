@@ -44,34 +44,6 @@ Alcance mínimo:
 - Mantener la exportación/importación PC-a-PC actual como alternativa.
 - Tests de transferencia/deduplicación y verificación entre dos dispositivos.
 
-### FC-033 — Multiidioma siguiendo el idioma del dispositivo
-
-Permitir que la interfaz use el idioma del dispositivo, sin selector de idioma
-dentro de la app. El castellano es el idioma base, el inglés la primera
-traducción y deben incluirse las lenguas locales de España para las que Android
-tenga locale/traducción (como mínimo catalán/valenciano `ca`, gallego `gl` y
-vasco `eu`; comprobar antes del cierre si la versión de Android soporta también
-asturiano `ast` y occitan/aranés `oc-ES`). No añadir traducciones para lenguas
-sin locale soportado por Android.
-
-Alcance mínimo:
-- Extraer a recursos de Android (`strings.xml`, plurales y formatos) los textos
-  visibles de Compose: pantallas, diálogos, navegación, rótulos del mapa,
-  accesibilidad, Toasts y mensajes de error/aviso.
-- Incluir traducciones para castellano, inglés y las lenguas locales de España
-  con locale disponible en Android, comprobando el listado de locales de la
-  versión objetivo antes de cerrar el alcance.
-- Traducir también los mensajes visibles generados en ViewModels, dominio y
-  repositorios, sin cambiar el formato JSON de backup, los nombres persistidos
-  de enums ni el esquema de la base de datos.
-- Adaptar el formato de números, fechas y unidades al idioma del dispositivo,
-  manteniendo los datos y valores guardados intactos. Los nombres de
-  estaciones/direcciones y el contenido del usuario no se traducen.
-- Mantener los tests unitarios actuales sobre la versión en castellano, sin
-  cambiarlos por otros idiomas; verificar compilación, tests en castellano y
-  revisión visual en el dispositivo con al menos español e inglés y las lenguas
-  locales incluidas.
-
 ## Historial
 
-El último ticket cerrado es **FC-037** (edición de descuentos desde el listado y pestaña renombrada de Ofertas a Dctos.). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-033** (multiidioma según el idioma del dispositivo: castellano base, inglés, catalán/valenciano, gallego, euskera y asturiano). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.

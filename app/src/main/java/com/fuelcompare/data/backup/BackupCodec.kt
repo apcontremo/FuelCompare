@@ -13,6 +13,8 @@ import java.time.Instant
  * FC-026: codifica y decodifica la copia de seguridad portable.
  * El formato es JSON legible con cabecera `format` + `version` y validación
  * explícita para devolver siempre mensajes de error claros.
+ * FC-033: los mensajes de validación se obtienen de `BackupTextProvider`
+ * (español por defecto en tests y recursos Android en la app).
  */
 object BackupCodec {
     private val gson: Gson = GsonBuilder()
@@ -23,24 +25,27 @@ object BackupCodec {
     fun encode(data: BackupData, exportedAt: String = Instant.now().toString()): String =
         gson.toJson(data.toFileDto(exportedAt))
 
-    fun decode(json: String): BackupDecodeResult {
+    fun decode(
+        json: String,
+        textProvider: BackupTextProvider = SpanishBackupTextProvider
+    ): BackupDecodeResult {
         if (json.isBlank()) {
-            return BackupDecodeResult.Error("El archivo está vacío.")
+            return BackupDecodeResult.Error(textProvider.text(BackupTextKey.FILE_EMPTY))
         }
         val root = try {
             JsonParser.parseString(json)
         } catch (e: Exception) {
-            return BackupDecodeResult.Error("El archivo no contiene JSON válido.")
+            return BackupDecodeResult.Error(textProvider.text(BackupTextKey.INVALID_JSON))
         }
         if (!root.isJsonObject) {
-            return BackupDecodeResult.Error("La copia no tiene el formato esperado de FuelCompare.")
+            return BackupDecodeResult.Error(textProvider.text(BackupTextKey.UNEXPECTED_FORMAT))
         }
         val rootObject = root.asJsonObject
         val format = rootObject.get("format")
             ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
             ?.asString
         if (format != BACKUP_FORMAT) {
-            return BackupDecodeResult.Error("El archivo no es una copia de FuelCompare.")
+            return BackupDecodeResult.Error(textProvider.text(BackupTextKey.NOT_FUELCOMPARE))
         }
         val version = try {
             rootObject.get("version")
@@ -48,75 +53,134 @@ object BackupCodec {
                 ?.asInt
         } catch (e: Exception) {
             null
-        } ?: return BackupDecodeResult.Error("La copia no indica una versión válida.")
+        } ?: return BackupDecodeResult.Error(textProvider.text(BackupTextKey.INVALID_VERSION))
         if (version != BACKUP_FORMAT_VERSION) {
             return BackupDecodeResult.Error(
-                "Versión de copia no soportada: $version. Esta app admite la versión $BACKUP_FORMAT_VERSION."
+                textProvider.text(
+                    BackupTextKey.UNSUPPORTED_VERSION,
+                    version,
+                    BACKUP_FORMAT_VERSION
+                )
             )
         }
         val fileDto = try {
             gson.fromJson(rootObject, BackupFileDto::class.java)
         } catch (e: Exception) {
-            return BackupDecodeResult.Error("El archivo contiene datos con un formato no válido.")
-        } ?: return BackupDecodeResult.Error("La copia no contiene datos.")
+            return BackupDecodeResult.Error(textProvider.text(BackupTextKey.INVALID_DATA_FORMAT))
+        } ?: return BackupDecodeResult.Error(textProvider.text(BackupTextKey.NO_DATA))
         val dataDto = fileDto.data
-            ?: return BackupDecodeResult.Error("La copia no contiene datos.")
-        return validate(dataDto)
+            ?: return BackupDecodeResult.Error(textProvider.text(BackupTextKey.NO_DATA))
+        return validate(dataDto, textProvider)
     }
 
-    private fun validate(data: BackupDataDto): BackupDecodeResult {
+    private fun validate(
+        data: BackupDataDto,
+        textProvider: BackupTextProvider
+    ): BackupDecodeResult {
         val errors = mutableListOf<String>()
 
         val vehicleDtos = data.vehicles.orEmpty()
         var favoriteVehicles = 0
         val vehicles = mutableListOf<BackupVehicle>()
         vehicleDtos.forEachIndexed { vehicleIndex, vehicle ->
-            val vehicleLabel = "Vehículo ${vehicleIndex + 1}"
+            val vehicleLabel = textProvider.text(BackupTextKey.VEHICLE_LABEL, vehicleIndex + 1)
             val name = vehicle.name?.trim().orEmpty()
-            if (name.isBlank()) errors += "$vehicleLabel: falta el nombre."
+            if (name.isBlank()) errors += textProvider.text(BackupTextKey.MISSING_NAME, vehicleLabel)
             if (vehicle.year != null && vehicle.year < 0) {
-                errors += "$vehicleLabel: año no válido."
+                errors += textProvider.text(BackupTextKey.INVALID_YEAR, vehicleLabel)
             }
             if (vehicle.isFavorite == true) favoriteVehicles++
 
             val fuels = mutableListOf<BackupFuel>()
             vehicle.fuels.orEmpty().forEachIndexed { fuelIndex, fuel ->
-                val fuelLabel = "$vehicleLabel, combustible ${fuelIndex + 1}"
+                val fuelLabel = textProvider.text(
+                    BackupTextKey.FUEL_LABEL,
+                    vehicleLabel,
+                    fuelIndex + 1
+                )
                 val fuelName = fuel.name?.trim().orEmpty()
-                if (fuelName.isBlank()) errors += "$fuelLabel: falta el nombre."
+                if (fuelName.isBlank()) errors += textProvider.text(BackupTextKey.MISSING_NAME, fuelLabel)
                 val type = parseEnum<FuelType>(fuel.type)
                 if (type == null) {
-                    errors += "$fuelLabel: tipo de combustible no válido (${fuel.type ?: "vacío"})."
+                    errors += textProvider.text(
+                        BackupTextKey.INVALID_FUEL_TYPE,
+                        fuelLabel,
+                        fuel.type ?: textProvider.text(BackupTextKey.EMPTY_VALUE)
+                    )
                 }
                 val sourceRaw = fuel.activeSource ?: ConsumptionSource.REFERENCE.name
                 val source = parseEnum<ConsumptionSource>(sourceRaw)
                 if (source == null) {
-                    errors += "$fuelLabel: fuente de consumo no válida ($sourceRaw)."
+                    errors += textProvider.text(
+                        BackupTextKey.INVALID_SOURCE,
+                        fuelLabel,
+                        sourceRaw
+                    )
                 }
-                validateNonNegative(fuel.referenceConsumption, "$fuelLabel: consumo de referencia", errors)
-                validateNonNegative(fuel.manualConsumption, "$fuelLabel: consumo manual", errors)
-                validateNonNegative(fuel.calculatedConsumption, "$fuelLabel: consumo calculado", errors)
-                validateNonNegative(fuel.tankCapacityLiters, "$fuelLabel: capacidad del depósito", errors)
-                validateNonNegative(fuel.referenceMin, "$fuelLabel: consumo mínimo", errors)
-                validateNonNegative(fuel.referenceMax, "$fuelLabel: consumo máximo", errors)
-                fuel.referenceUsers?.let { if (it < 0) errors += "$fuelLabel: número de usuarios no válido." }
+                validateNonNegative(
+                    fuel.referenceConsumption,
+                    textProvider.text(BackupTextKey.REFERENCE_CONSUMPTION_LABEL, fuelLabel),
+                    textProvider,
+                    errors
+                )
+                validateNonNegative(
+                    fuel.manualConsumption,
+                    textProvider.text(BackupTextKey.MANUAL_CONSUMPTION_LABEL, fuelLabel),
+                    textProvider,
+                    errors
+                )
+                validateNonNegative(
+                    fuel.calculatedConsumption,
+                    textProvider.text(BackupTextKey.CALCULATED_CONSUMPTION_LABEL, fuelLabel),
+                    textProvider,
+                    errors
+                )
+                validateNonNegative(
+                    fuel.tankCapacityLiters,
+                    textProvider.text(BackupTextKey.TANK_CAPACITY_LABEL, fuelLabel),
+                    textProvider,
+                    errors
+                )
+                validateNonNegative(
+                    fuel.referenceMin,
+                    textProvider.text(BackupTextKey.MIN_CONSUMPTION_LABEL, fuelLabel),
+                    textProvider,
+                    errors
+                )
+                validateNonNegative(
+                    fuel.referenceMax,
+                    textProvider.text(BackupTextKey.MAX_CONSUMPTION_LABEL, fuelLabel),
+                    textProvider,
+                    errors
+                )
+                fuel.referenceUsers?.let {
+                    if (it < 0) {
+                        errors += textProvider.text(BackupTextKey.INVALID_REFERENCE_USERS, fuelLabel)
+                    }
+                }
 
                 val refuels = mutableListOf<BackupRefuel>()
                 fuel.refuels.orEmpty().forEachIndexed { refuelIndex, refuel ->
-                    val refuelLabel = "$fuelLabel, repostaje ${refuelIndex + 1}"
+                    val refuelLabel = textProvider.text(
+                        BackupTextKey.REFUEL_LABEL,
+                        fuelLabel,
+                        refuelIndex + 1
+                    )
                     val date = refuel.date
-                    if (date == null || date < 0) errors += "$refuelLabel: fecha no válida."
+                    if (date == null || date < 0) {
+                        errors += textProvider.text(BackupTextKey.INVALID_DATE, refuelLabel)
+                    }
                     val liters = refuel.liters
                     if (liters == null || !liters.isFinite() || liters <= 0.0) {
-                        errors += "$refuelLabel: los litros deben ser mayores que 0."
+                        errors += textProvider.text(BackupTextKey.LITERS_POSITIVE, refuelLabel)
                     }
                     val kilometers = refuel.kilometers
                     if (kilometers == null || !kilometers.isFinite() || kilometers < 0.0) {
-                        errors += "$refuelLabel: los kilómetros no son válidos."
+                        errors += textProvider.text(BackupTextKey.INVALID_KILOMETERS, refuelLabel)
                     }
                     val amount = refuel.amountEuros
                     if (amount != null && (!amount.isFinite() || amount < 0.0)) {
-                        errors += "$refuelLabel: el importe no es válido."
+                        errors += textProvider.text(BackupTextKey.INVALID_AMOUNT, refuelLabel)
                     }
                     refuels += BackupRefuel(
                         date = date ?: 0L,
@@ -156,21 +220,25 @@ object BackupCodec {
             )
         }
         if (favoriteVehicles > 1) {
-            errors += "La copia tiene más de un vehículo favorito."
+            errors += textProvider.text(BackupTextKey.MULTIPLE_FAVORITES)
         }
 
         val stationDtos = data.stations.orEmpty()
         val stations = mutableListOf<BackupStation>()
         stationDtos.forEachIndexed { index, station ->
-            val label = "Estación ${index + 1}"
+            val label = textProvider.text(BackupTextKey.STATION_LABEL, index + 1)
             val name = station.name?.trim().orEmpty()
-            if (name.isBlank()) errors += "$label: falta el nombre."
+            if (name.isBlank()) errors += textProvider.text(BackupTextKey.MISSING_NAME, label)
             val latitude = station.latitude
             val longitude = station.longitude
-            if (!isValidLatitude(latitude)) errors += "$label: latitud no válida."
-            if (!isValidLongitude(longitude)) errors += "$label: longitud no válida."
+            if (!isValidLatitude(latitude)) {
+                errors += textProvider.text(BackupTextKey.INVALID_LATITUDE, label)
+            }
+            if (!isValidLongitude(longitude)) {
+                errors += textProvider.text(BackupTextKey.INVALID_LONGITUDE, label)
+            }
             if (station.lastSyncedAt != null && station.lastSyncedAt < 0) {
-                errors += "$label: fecha de sincronización no válida."
+                errors += textProvider.text(BackupTextKey.INVALID_SYNC_DATE, label)
             }
             stations += BackupStation(
                 name = name,
@@ -191,30 +259,51 @@ object BackupCodec {
         val routeDtos = data.favoriteRoutes.orEmpty()
         val routes = mutableListOf<BackupRoute>()
         routeDtos.forEachIndexed { index, route ->
-            val label = "Ruta favorita ${index + 1}"
+            val label = textProvider.text(BackupTextKey.ROUTE_LABEL, index + 1)
             val origin = route.originText?.trim().orEmpty()
             val destination = route.destinationText?.trim().orEmpty()
-            if (origin.isBlank()) errors += "$label: falta el origen."
-            if (destination.isBlank()) errors += "$label: falta el destino."
-            validateCoordinatePair(route.originLat, route.originLon, "$label: coordenadas de origen", errors)
+            if (origin.isBlank()) {
+                errors += textProvider.text(BackupTextKey.MISSING_ORIGIN, label)
+            }
+            if (destination.isBlank()) {
+                errors += textProvider.text(BackupTextKey.MISSING_DESTINATION, label)
+            }
+            validateCoordinatePair(
+                route.originLat,
+                route.originLon,
+                textProvider.text(BackupTextKey.ORIGIN_COORDINATES_LABEL, label),
+                textProvider,
+                errors
+            )
             validateCoordinatePair(
                 route.destinationLat,
                 route.destinationLon,
-                "$label: coordenadas de destino",
+                textProvider.text(BackupTextKey.DESTINATION_COORDINATES_LABEL, label),
+                textProvider,
                 errors
             )
-            validateCoordinatePair(route.waypointLat, route.waypointLon, "$label: coordenadas de parada", errors)
+            validateCoordinatePair(
+                route.waypointLat,
+                route.waypointLon,
+                textProvider.text(BackupTextKey.WAYPOINT_COORDINATES_LABEL, label),
+                textProvider,
+                errors
+            )
             val corridor = route.corridorMeters ?: 2000
-            if (corridor <= 0) errors += "$label: el corredor debe ser mayor que 0."
+            if (corridor <= 0) {
+                errors += textProvider.text(BackupTextKey.INVALID_CORRIDOR, label)
+            }
             val selectedVehicle = route.selectedVehicleIndex
             if (selectedVehicle != null && selectedVehicle !in vehicleDtos.indices) {
-                errors += "$label: el vehículo asociado no existe."
+                errors += textProvider.text(BackupTextKey.MISSING_VEHICLE, label)
             }
             if (route.createdAt != null && route.createdAt < 0) {
-                errors += "$label: fecha de creación no válida."
+                errors += textProvider.text(BackupTextKey.INVALID_CREATED_DATE, label)
             }
+            val originFallback = textProvider.text(BackupTextKey.ORIGIN)
+            val destinationFallback = textProvider.text(BackupTextKey.DESTINATION)
             val name = route.name?.trim()?.takeIf { it.isNotEmpty() }
-                ?: "${origin.ifBlank { "Origen" }} → ${destination.ifBlank { "Destino" }}"
+                ?: "${origin.ifBlank { originFallback }} → ${destination.ifBlank { destinationFallback }}"
             routes += BackupRoute(
                 name = name,
                 originText = origin,
@@ -235,18 +324,24 @@ object BackupCodec {
         val discountDtos = data.discounts.orEmpty()
         val discounts = mutableListOf<BackupDiscount>()
         discountDtos.forEachIndexed { index, discount ->
-            val label = "Descuento ${index + 1}"
+            val label = textProvider.text(BackupTextKey.DISCOUNT_LABEL, index + 1)
             val scope = parseEnum<DiscountScope>(discount.scope)
             if (scope == null) {
-                errors += "$label: ámbito no válido (${discount.scope ?: "vacío"})."
+                errors += textProvider.text(
+                    BackupTextKey.INVALID_SCOPE,
+                    label,
+                    discount.scope ?: textProvider.text(BackupTextKey.EMPTY_VALUE)
+                )
             }
             val brand = discount.brand?.trim()?.takeIf { it.isNotEmpty() }
             val stationIndex = discount.stationIndex
             when (scope) {
-                DiscountScope.BRAND -> if (brand == null) errors += "$label: falta la marca."
+                DiscountScope.BRAND -> if (brand == null) {
+                    errors += textProvider.text(BackupTextKey.MISSING_BRAND, label)
+                }
                 DiscountScope.STATION -> {
                     if (stationIndex == null || stationIndex !in stationDtos.indices) {
-                        errors += "$label: la estación referenciada no existe."
+                        errors += textProvider.text(BackupTextKey.MISSING_STATION_REF, label)
                     }
                 }
                 null -> Unit
@@ -254,10 +349,10 @@ object BackupCodec {
             val linear = discount.linearPerLiter ?: 0.0
             val percent = discount.percent ?: 0.0
             if (!linear.isFinite() || linear < 0.0) {
-                errors += "$label: descuento lineal no válido."
+                errors += textProvider.text(BackupTextKey.INVALID_LINEAR, label)
             }
             if (!percent.isFinite() || percent < 0.0) {
-                errors += "$label: descuento porcentual no válido."
+                errors += textProvider.text(BackupTextKey.INVALID_PERCENT, label)
             }
             if (scope != null) {
                 discounts += BackupDiscount(
@@ -278,12 +373,18 @@ object BackupCodec {
             val radius = settingsDto.radiusKm
             val corridor = settingsDto.corridorMeters
             if (radius != null && radius !in SettingsRepository.ALLOWED_RADIUS_KM) {
-                errors += "Ajustes: radio no válido ($radius). Valores admitidos: " +
-                    SettingsRepository.ALLOWED_RADIUS_KM.sorted().joinToString(", ") + "."
+                errors += textProvider.text(
+                    BackupTextKey.INVALID_SETTING_RADIUS,
+                    radius,
+                    SettingsRepository.ALLOWED_RADIUS_KM.sorted().joinToString(", ")
+                )
             }
             if (corridor != null && corridor !in SettingsRepository.ALLOWED_CORRIDOR_METERS) {
-                errors += "Ajustes: corredor no válido ($corridor). Valores admitidos: " +
-                    SettingsRepository.ALLOWED_CORRIDOR_METERS.sorted().joinToString(", ") + "."
+                errors += textProvider.text(
+                    BackupTextKey.INVALID_SETTING_CORRIDOR,
+                    corridor,
+                    SettingsRepository.ALLOWED_CORRIDOR_METERS.sorted().joinToString(", ")
+                )
             }
             settings = BackupSettings(radiusKm = radius, corridorMeters = corridor)
         }
@@ -302,9 +403,14 @@ object BackupCodec {
         )
     }
 
-    private fun validateNonNegative(value: Double?, label: String, errors: MutableList<String>) {
+    private fun validateNonNegative(
+        value: Double?,
+        label: String,
+        textProvider: BackupTextProvider,
+        errors: MutableList<String>
+    ) {
         if (value != null && (!value.isFinite() || value < 0.0)) {
-            errors += "$label no válido."
+            errors += textProvider.text(BackupTextKey.INVALID_VALUE, label)
         }
     }
 
@@ -312,14 +418,19 @@ object BackupCodec {
         latitude: Double?,
         longitude: Double?,
         label: String,
+        textProvider: BackupTextProvider,
         errors: MutableList<String>
     ) {
         if ((latitude == null) != (longitude == null)) {
-            errors += "$label incompletas."
+            errors += textProvider.text(BackupTextKey.INCOMPLETE_COORDINATES, label)
             return
         }
-        if (latitude != null && !isValidLatitude(latitude)) errors += "$label: latitud no válida."
-        if (longitude != null && !isValidLongitude(longitude)) errors += "$label: longitud no válida."
+        if (latitude != null && !isValidLatitude(latitude)) {
+            errors += textProvider.text(BackupTextKey.INVALID_LATITUDE, label)
+        }
+        if (longitude != null && !isValidLongitude(longitude)) {
+            errors += textProvider.text(BackupTextKey.INVALID_LONGITUDE, label)
+        }
     }
 
     private fun isValidLatitude(value: Double?): Boolean =

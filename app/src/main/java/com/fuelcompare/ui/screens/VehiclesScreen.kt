@@ -44,9 +44,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.fuelcompare.R
 import com.fuelcompare.data.model.Vehicle
 import com.fuelcompare.data.remote.ConsumptionReference
 import com.fuelcompare.data.remote.displayLabel
@@ -68,7 +70,7 @@ private fun ReferencePicker(
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {},
-        title = { Text("Seleccionar vehículo de referencia") },
+        title = { Text(stringResource(R.string.select_reference_vehicle)) },
         text = {
             Column(
                 modifier = Modifier
@@ -77,12 +79,12 @@ private fun ReferencePicker(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    "Resultados online para '$query'",
+                    stringResource(R.string.results_online_for, query),
                     style = MaterialTheme.typography.labelSmall
                 )
                 when {
                     loading -> Text(
-                        "Buscando en la base de datos del IDAE…",
+                        stringResource(R.string.searching_idae),
                         style = MaterialTheme.typography.bodySmall
                     )
                     error != null -> Text(
@@ -90,7 +92,7 @@ private fun ReferencePicker(
                         style = MaterialTheme.typography.bodySmall
                     )
                     results.isEmpty() -> Text(
-                        "No se encontraron resultados para '$query'. Prueba con marca y modelo (p. ej. Peugeot 208).",
+                        stringResource(R.string.no_reference_results, query),
                         style = MaterialTheme.typography.bodySmall
                     )
                     else -> results.take(20).forEach { ref ->
@@ -109,7 +111,7 @@ private fun ReferencePicker(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 }
@@ -137,7 +139,13 @@ private fun VehicleEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isEditing) "Editar vehículo" else "Añadir vehículo") },
+        title = {
+            Text(
+                stringResource(
+                    if (isEditing) R.string.edit_vehicle else R.string.add_vehicle
+                )
+            )
+        },
         text = {
             Column(
                 modifier = Modifier
@@ -148,7 +156,7 @@ private fun VehicleEditorDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { onNameChange(it) },
-                    label = { Text("Nombre (opcional)") },
+                    label = { Text(stringResource(R.string.vehicle_name_optional)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -159,14 +167,14 @@ private fun VehicleEditorDialog(
                     OutlinedTextField(
                         value = brand,
                         onValueChange = { onBrandChange(it) },
-                        label = { Text("Marca*") },
+                        label = { Text(stringResource(R.string.brand_required)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
                     OutlinedTextField(
                         value = model,
                         onValueChange = { onModelChange(it) },
-                        label = { Text("Modelo*") },
+                        label = { Text(stringResource(R.string.model_required)) },
                         singleLine = true,
                         modifier = Modifier.weight(1f)
                     )
@@ -174,14 +182,14 @@ private fun VehicleEditorDialog(
                 OutlinedTextField(
                     value = year,
                     onValueChange = { input -> onYearChange(input.filter(Char::isDigit).take(4)) },
-                    label = { Text("Año") },
+                    label = { Text(stringResource(R.string.year)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier.fillMaxWidth()
                 )
                 if (finalName.isNotBlank()) {
                     Text(
-                        "Se guardará como «$finalName»",
+                        stringResource(R.string.saved_as, finalName),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -197,7 +205,7 @@ private fun VehicleEditorDialog(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(8.dp))
-                    Text("Buscar referencia")
+                    Text(stringResource(R.string.search_reference))
                 }
             }
         },
@@ -205,10 +213,16 @@ private fun VehicleEditorDialog(
             TextButton(
                 enabled = finalName.isNotBlank(),
                 onClick = { onConfirm(name, brand, model, year.toIntOrNull()) }
-            ) { Text(if (isEditing) "Guardar" else "Añadir") }
+            ) {
+                Text(
+                    stringResource(
+                        if (isEditing) R.string.common_save else R.string.common_add
+                    )
+                )
+            }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 }
@@ -245,7 +259,7 @@ private fun VehicleRow(
                 }
                 if (vehicle.isFavorite) {
                     Text(
-                        "Favorito",
+                        stringResource(R.string.favorite),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -258,11 +272,10 @@ private fun VehicleRow(
                 IconButton(onClick = onToggleFavorite) {
                     Icon(
                         imageVector = if (vehicle.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
-                        contentDescription = if (vehicle.isFavorite) {
-                            "Quitar de favorito"
-                        } else {
-                            "Marcar como favorito"
-                        },
+                        contentDescription = stringResource(
+                            if (vehicle.isFavorite) R.string.remove_favorite
+                            else R.string.mark_favorite
+                        ),
                         tint = if (vehicle.isFavorite) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -271,10 +284,10 @@ private fun VehicleRow(
                     )
                 }
                 IconButton(onClick = onEdit) {
-                    Icon(Icons.Default.Edit, contentDescription = "Editar")
+                    Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_edit))
                 }
                 IconButton(onClick = onDelete) {
-                    Icon(Icons.Default.Delete, contentDescription = "Eliminar")
+                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.common_delete))
                 }
             }
         }
@@ -298,10 +311,10 @@ private fun ConfirmDeleteDialog(
                 onClick = {
                     onConfirm()
                 }
-            ) { Text("Eliminar") }
+            ) { Text(stringResource(R.string.common_delete)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 }
@@ -309,6 +322,7 @@ private fun ConfirmDeleteDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 // FC-010: marcar un coche como favorito desde la lista.
+// FC-033: textos, diálogos y avisos de vehículos localizados con recursos.
 fun VehiclesScreen(
     padding: PaddingValues,
     onOpenVehicle: (Long) -> Unit,
@@ -334,10 +348,10 @@ fun VehiclesScreen(
 
     Box(Modifier.fillMaxSize().padding(padding)) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
-            Text("Vehículos", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.vehicles_title), style = MaterialTheme.typography.headlineSmall)
             if (vehicles.isEmpty()) {
                 Text(
-                    "Todavía no has añadido ningún vehículo.",
+                    stringResource(R.string.vehicles_empty),
                     modifier = Modifier.padding(top = 16.dp)
                 )
             } else {
@@ -380,7 +394,7 @@ fun VehiclesScreen(
             },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Añadir vehículo")
+            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_vehicle))
         }
     }
 
@@ -460,8 +474,8 @@ fun VehiclesScreen(
 
     deleteVehicle?.let { vehicle ->
         ConfirmDeleteDialog(
-            title = "Eliminar vehículo",
-            message = "¿Eliminar \"${vehicle.name}\" y todos sus combustibles y repostajes?",
+            title = stringResource(R.string.delete_vehicle),
+            message = stringResource(R.string.delete_vehicle_confirm, vehicle.name),
             onConfirm = {
                 viewModel.deleteVehicle(vehicle)
                 deleteVehicle = null

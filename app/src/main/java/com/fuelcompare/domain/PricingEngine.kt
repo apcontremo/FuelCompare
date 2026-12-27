@@ -16,9 +16,11 @@ object PricingEngine {
     fun effectivePrice(
         pricePerLiter: Double,
         linearPerLiter: Double = 0.0,
-        percent: Double = 0.0
+        percent: Double = 0.0,
+        errorMessage: String = "El precio no puede ser negativo"
     ): Double {
-        require(pricePerLiter >= 0.0) { "El precio no puede ser negativo" }
+        // FC-033: el ViewModel puede pasar el mensaje ya localizado.
+        require(pricePerLiter >= 0.0) { errorMessage }
         val safePercent = percent.coerceIn(0.0, 1.0)
         val safeLinear = linearPerLiter.coerceAtLeast(0.0)
         return (pricePerLiter * (1.0 - safePercent) - safeLinear).coerceAtLeast(0.0)

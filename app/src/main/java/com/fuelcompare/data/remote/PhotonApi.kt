@@ -51,7 +51,9 @@ data class PlaceResult(
     val displayName: String
 )
 
-fun PhotonResponse.toPlaceResults(): List<PlaceResult> =
+// FC-033: el fallback vacío se localiza desde quien llama; por defecto se
+// mantiene el texto español para los tests JVM y llamadas existentes.
+fun PhotonResponse.toPlaceResults(fallbackName: String = "Lugar"): List<PlaceResult> =
     features.mapNotNull { feature ->
         val coordinates = feature.geometry?.coordinates ?: return@mapNotNull null
         if (coordinates.size < 2) return@mapNotNull null
@@ -76,7 +78,7 @@ fun PhotonResponse.toPlaceResults(): List<PlaceResult> =
             .filter { it.isNotBlank() }
             .distinct()
             .joinToString(", ")
-            .ifBlank { "Lugar" }
+            .ifBlank { fallbackName }
 
         PlaceResult(
             latitude = coordinates[1],

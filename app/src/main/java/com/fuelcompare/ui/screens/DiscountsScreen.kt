@@ -41,16 +41,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.fuelcompare.R
 import com.fuelcompare.data.model.Discount
 import com.fuelcompare.data.model.DiscountScope
 import com.fuelcompare.data.model.Station
+import com.fuelcompare.ui.discountScopeLabel
+import com.fuelcompare.ui.parseLocalizedDouble
 import com.fuelcompare.ui.theme.GlassCard
 import java.util.Locale
 
 // FC-004: pantalla de descuentos (alta, activación y borrado).
 // FC-037: edición de un descuento existente reutilizando el diálogo de alta.
+// FC-033: textos visibles y títulos de descuento localizados con recursos.
 @Composable
 fun DiscountsScreen(
     padding: PaddingValues,
@@ -67,17 +73,17 @@ fun DiscountsScreen(
 
     Box(Modifier.fillMaxSize().padding(padding)) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
-            Text("Descuentos", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.discounts_title), style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(8.dp))
             Text(
-                "Descuentos por marca o estación. Se aplican automáticamente al calcular el coste por km.",
+                stringResource(R.string.discounts_subtitle),
                 style = MaterialTheme.typography.bodySmall
             )
             Spacer(Modifier.height(12.dp))
 
             if (discounts.isEmpty()) {
                 Text(
-                    "No hay descuentos configurados.",
+                    stringResource(R.string.no_discounts),
                     modifier = Modifier.padding(top = 16.dp)
                 )
             } else {
@@ -108,7 +114,7 @@ fun DiscountsScreen(
             },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Añadir descuento")
+            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_discount))
         }
     }
 
@@ -138,19 +144,24 @@ fun DiscountsScreen(
 // FC-036: título del descuento en el listado. Si no hay etiqueta, para una
 // estación se usa el nombre de la estación seguido de su id (sin población,
 // para no repetir "Repsol Madrid" entre decenas de gasolineras).
-internal fun discountTitle(discount: Discount, stationName: String?): String {
+internal fun discountTitle(
+    discount: Discount,
+    stationName: String?,
+    fallbackDiscount: String = "Descuento",
+    stationFallback: String = "Estación"
+): String {
     val label = discount.label?.takeIf { it.isNotBlank() }
     if (label != null) return label
     return when (discount.scope) {
-        DiscountScope.BRAND -> discount.brand?.takeIf { it.isNotBlank() } ?: "Descuento"
+        DiscountScope.BRAND -> discount.brand?.takeIf { it.isNotBlank() } ?: fallbackDiscount
         DiscountScope.STATION -> {
             val name = stationName?.takeIf { it.isNotBlank() }
             val id = discount.stationId
             when {
                 name != null && id != null -> "$name #$id"
                 name != null -> name
-                id != null -> "Estación #$id"
-                else -> "Descuento"
+                id != null -> "$stationFallback #$id"
+                else -> fallbackDiscount
             }
         }
     }
@@ -173,15 +184,20 @@ private fun DiscountCard(
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        discountTitle(discount, stationName),
+                        discountTitle(
+                            discount,
+                            stationName,
+                            fallbackDiscount = stringResource(R.string.discount_default),
+                            stationFallback = stringResource(R.string.station_default)
+                        ),
                         style = MaterialTheme.typography.titleMedium
                     )
                     val subtitle = when (discount.scope) {
-                        DiscountScope.BRAND -> "Marca: ${discount.brand ?: "—"}"
+                        DiscountScope.BRAND -> stringResource(R.string.brand_subtitle, discount.brand ?: "—")
                         DiscountScope.STATION -> if (discount.label.isNullOrBlank()) {
                             null
                         } else {
-                            "Estación #${discount.stationId ?: "—"}"
+                            stringResource(R.string.station_id, (discount.stationId ?: "—").toString())
                         }
                     }
                     if (subtitle != null) {
@@ -190,13 +206,19 @@ private fun DiscountCard(
                     Spacer(Modifier.height(4.dp))
                     if (discount.linearPerLiter > 0) {
                         Text(
-                            "Lineal: ${String.format(Locale.US, "%.0f", discount.linearPerLiter * 100)} cts/L",
+                            stringResource(
+                                R.string.linear_prefix,
+                                String.format(Locale.getDefault(), "%.0f", discount.linearPerLiter * 100)
+                            ),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                     if (discount.percent > 0) {
                         Text(
-                            "Porcentual: ${String.format(Locale.US, "%.1f", discount.percent * 100)} %",
+                            stringResource(
+                                R.string.percent_prefix,
+                                String.format(Locale.getDefault(), "%.1f", discount.percent * 100)
+                            ),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -207,10 +229,10 @@ private fun DiscountCard(
                 ) {
                     Switch(checked = discount.active, onCheckedChange = { onToggle() })
                     IconButton(onClick = onEdit) {
-                        Icon(Icons.Default.Edit, contentDescription = "Editar")
+                        Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.common_edit))
                     }
                     IconButton(onClick = onDelete) {
-                        Icon(Icons.Default.Delete, contentDescription = "Eliminar")
+                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.common_delete))
                     }
                 }
             }
@@ -219,7 +241,7 @@ private fun DiscountCard(
 }
 
 private fun parseNullableDouble(raw: String): Double? =
-    raw.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
+    parseLocalizedDouble(raw)?.takeIf { it > 0.0 }
 
 @Composable
 private fun DiscountEditorDialog(
@@ -258,30 +280,36 @@ private fun DiscountEditorDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (editing != null) "Editar descuento" else "Añadir descuento") },
+        title = {
+            Text(
+                stringResource(
+                    if (editing != null) R.string.edit_discount else R.string.add_discount
+                )
+            )
+        },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Ámbito", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.scope_label), style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = scope == DiscountScope.BRAND,
                         onClick = { scope = DiscountScope.BRAND },
-                        label = { Text("Marca") }
+                        label = { Text(discountScopeLabel(DiscountScope.BRAND)) }
                     )
                     FilterChip(
                         selected = scope == DiscountScope.STATION,
                         onClick = { scope = DiscountScope.STATION },
-                        label = { Text("Estación") }
+                        label = { Text(discountScopeLabel(DiscountScope.STATION)) }
                     )
                 }
                 if (scope == DiscountScope.BRAND) {
                     OutlinedTextField(
                         value = brand,
                         onValueChange = { brand = it },
-                        label = { Text("Marca (ej. Repsol, Carrefour)") }
+                        label = { Text(stringResource(R.string.brand_example)) }
                     )
                 } else {
                     // FC-036: buscador de estaciones (nombre/marca/población/dirección)
@@ -292,7 +320,7 @@ private fun DiscountEditorDialog(
                             stationQuery = it
                             selectedStation = null
                         },
-                        label = { Text("Buscar estación de servicio") },
+                        label = { Text(stringResource(R.string.search_station)) },
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true
                     )
@@ -300,7 +328,7 @@ private fun DiscountEditorDialog(
                     val selected = selectedStation
                     if (selected != null) {
                         Text(
-                            "Estación seleccionada: ${selected.name}",
+                            stringResource(R.string.selected_station, selected.name),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(top = 4.dp)
                         )
@@ -318,13 +346,17 @@ private fun DiscountEditorDialog(
                     } else if (stationQuery.isNotBlank()) {
                         if (matchingStations.isEmpty()) {
                             Text(
-                                "Sin resultados",
+                                stringResource(R.string.no_results),
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(top = 4.dp)
                             )
                         } else {
                             Text(
-                                "Resultados (${matchingStations.size})",
+                                pluralStringResource(
+                                    R.plurals.search_results_count,
+                                    matchingStations.size,
+                                    matchingStations.size
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 modifier = Modifier.padding(top = 4.dp)
                             )
@@ -366,22 +398,22 @@ private fun DiscountEditorDialog(
                 OutlinedTextField(
                     value = label,
                     onValueChange = { label = it },
-                    label = { Text("Etiqueta (opcional)") }
+                    label = { Text(stringResource(R.string.label_optional)) }
                 )
                 OutlinedTextField(
                     value = linearText,
                     onValueChange = { linearText = it },
-                    label = { Text("Descuento lineal (cts/L)") },
+                    label = { Text(stringResource(R.string.linear_discount)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 OutlinedTextField(
                     value = percentText,
                     onValueChange = { percentText = it },
-                    label = { Text("Descuento porcentual (%)") },
+                    label = { Text(stringResource(R.string.percent_discount)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 Text(
-                    "Al menos uno de los dos descuentos debe ser mayor que 0.",
+                    stringResource(R.string.at_least_one_discount),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -402,10 +434,10 @@ private fun DiscountEditorDialog(
                         percent
                     )
                 }
-            ) { Text("Guardar") }
+            ) { Text(stringResource(R.string.common_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 }

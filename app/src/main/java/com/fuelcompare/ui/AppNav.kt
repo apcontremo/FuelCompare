@@ -1,5 +1,6 @@
 package com.fuelcompare.ui
 
+import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Home
@@ -14,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -23,6 +25,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.fuelcompare.R
 import com.fuelcompare.ui.screens.DiscountsScreen
 import com.fuelcompare.ui.screens.HomeScreen
 import com.fuelcompare.ui.screens.InfoScreen
@@ -30,17 +33,22 @@ import com.fuelcompare.ui.screens.RouteScreen
 import com.fuelcompare.ui.screens.VehicleDetailScreen
 import com.fuelcompare.ui.screens.VehiclesScreen
 
-private data class Dest(val route: String, val label: String, val icon: ImageVector)
+private data class Dest(
+    val route: String,
+    @StringRes val labelRes: Int,
+    val icon: ImageVector
+)
 
 private val destinations = listOf(
-    Dest("home", "Hoy", Icons.Default.Home),
-    Dest("vehicles", "Vehículos", Icons.Default.DirectionsCar),
-    Dest("route", "Ruta", Icons.Default.Map),
+    Dest("home", R.string.nav_home, Icons.Default.Home),
+    Dest("vehicles", R.string.nav_vehicles, Icons.Default.DirectionsCar),
+    Dest("route", R.string.nav_route, Icons.Default.Map),
     // FC-022: "Descuentos" no cabe en el ancho de una pestaña y partía en dos líneas.
     // FC-037: "Ofertas" se confundía con otra pantalla; se usa "Dctos.".
-    Dest("discounts", "Dctos.", Icons.Default.LocalOffer),
+    // FC-033: los rótulos se resuelven con recursos según el idioma del dispositivo.
+    Dest("discounts", R.string.nav_discounts, Icons.Default.LocalOffer),
     // FC-023: la antigua pantalla "Ajustes" era informativa; ahora es "Info".
-    Dest("info", "Info", Icons.Default.Info)
+    Dest("info", R.string.nav_info, Icons.Default.Info)
 )
 
 @Composable
@@ -57,6 +65,7 @@ fun AppNav() {
                 tonalElevation = 0.dp
             ) {
                 destinations.forEach { dest ->
+                    val label = stringResource(dest.labelRes)
                     NavigationBarItem(
                         selected = current == dest.route,
                         onClick = {
@@ -66,8 +75,8 @@ fun AppNav() {
                                 restoreState = true
                             }
                         },
-                        icon = { Icon(dest.icon, contentDescription = dest.label) },
-                        label = { Text(dest.label, maxLines = 1, softWrap = false) }
+                        icon = { Icon(dest.icon, contentDescription = label) },
+                        label = { Text(label, maxLines = 1, softWrap = false) }
                     )
                 }
             }

@@ -29,8 +29,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.fuelcompare.R
 import com.fuelcompare.ui.theme.GlassCard
 import java.time.LocalDate
 
@@ -41,6 +43,7 @@ import java.time.LocalDate
  * FC-031: aviso sobre la ausencia de precios de recarga eléctrica en la fuente oficial.
  * FC-034: nota de privacidad (sin cuenta, servidores propios ni nube; sin cookies de seguimiento).
  */
+// FC-033: textos de información, avisos y copia de seguridad localizados.
 @Composable
 fun InfoScreen(
     padding: PaddingValues,
@@ -72,17 +75,38 @@ fun InfoScreen(
             .verticalScroll(rememberScrollState())
             .padding(16.dp)
     ) {
-        Text("Información y créditos", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.info_title), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(16.dp))
         GlassCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
-                InfoRow("Radio de búsqueda", "Se recuerda el último elegido en Hoy (10 km por defecto)")
-                InfoRow("Fuente de precios", "Ministerio de Industria (Geoportal)")
-                InfoRow("Gasolineras", "OpenStreetMap / Overpass")
-                InfoRow("Rutas", "Valhalla")
-                InfoRow("Geocodificación", "Photon · CartoCiudad · Nominatim")
-                InfoRow("Consumos de referencia", "Búsqueda online en la base de datos IDAE (coches.idae.es); la referencia elegida se guarda en tu vehículo")
-                InfoRow("Funcionamiento", "Sin backend propio, servicios gratuitos")
+                InfoRow(
+                    stringResource(R.string.info_search_radius_title),
+                    stringResource(R.string.info_search_radius_value)
+                )
+                InfoRow(
+                    stringResource(R.string.info_price_source_title),
+                    stringResource(R.string.info_price_source_value)
+                )
+                InfoRow(
+                    stringResource(R.string.info_stations_title),
+                    stringResource(R.string.info_stations_value)
+                )
+                InfoRow(
+                    stringResource(R.string.info_routes_title),
+                    stringResource(R.string.info_routes_value)
+                )
+                InfoRow(
+                    stringResource(R.string.info_geocoding_title),
+                    stringResource(R.string.info_geocoding_value)
+                )
+                InfoRow(
+                    stringResource(R.string.info_reference_title),
+                    stringResource(R.string.info_reference_value)
+                )
+                InfoRow(
+                    stringResource(R.string.info_how_title),
+                    stringResource(R.string.info_how_value)
+                )
             }
         }
 
@@ -94,25 +118,18 @@ fun InfoScreen(
         ) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    "Privacidad: tus datos son tuyos",
+                    stringResource(R.string.privacy_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "FuelCompare no requiere cuenta ni tiene servidores propios. " +
-                        "Vehículos, combustibles, repostajes, favoritos, rutas, descuentos " +
-                        "y ajustes se guardan solo en este dispositivo, en la base de datos " +
-                        "local de la app, y no se replican en ninguna nube. Las copias de " +
-                        "seguridad son archivos que tú exportas e importas manualmente.",
+                    stringResource(R.string.privacy_body_1),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "No se usan cookies, cakes ni cucos de seguimiento o publicidad, ni " +
-                        "cookies persistentes de terceros. Las únicas cookies técnicas son la " +
-                        "sesión temporal que IDAE necesita para sus búsquedas, mantenida solo " +
-                        "en memoria y sin rastrear al usuario.",
+                    stringResource(R.string.privacy_body_2),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -126,30 +143,25 @@ fun InfoScreen(
         ) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    "Aviso: coche eléctrico",
+                    stringResource(R.string.electric_notice_title),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.error
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    "La fuente oficial de precios (Geoportal del Ministerio de Industria) " +
-                        "solo publica precios de carburantes (€/L); no ofrece tarifas de " +
-                        "recarga eléctrica (€/kWh) ni existe una fuente abierta equivalente " +
-                        "con cobertura fiable. Por eso la app calcula el consumo eléctrico en " +
-                        "kWh/100 km (manual o de referencia IDAE), pero no muestra precios " +
-                        "oficiales de recarga eléctrica.",
+                    stringResource(R.string.electric_notice_body),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
         }
 
         Spacer(Modifier.height(16.dp))
-        Text("Copia de seguridad", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.backup_title), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
         GlassCard(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Text(
-                    "Exporta tus vehículos, combustibles, repostajes, rutas y gasolineras favoritas a un archivo JSON que puedes guardar en un ordenador y abrir después en otro móvil.",
+                    stringResource(R.string.backup_description),
                     style = MaterialTheme.typography.bodySmall
                 )
                 Spacer(Modifier.height(8.dp))
@@ -159,7 +171,7 @@ fun InfoScreen(
                         onCheckedChange = { includeDiscounts = it },
                         enabled = !state.busy
                     )
-                    Text("Incluir descuentos", modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.include_discounts), modifier = Modifier.weight(1f))
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
@@ -167,7 +179,7 @@ fun InfoScreen(
                         onCheckedChange = { includeSettings = it },
                         enabled = !state.busy
                     )
-                    Text("Incluir ajustes (radio y corredor)", modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.include_settings), modifier = Modifier.weight(1f))
                 }
                 Spacer(Modifier.height(8.dp))
                 Row(
@@ -182,12 +194,12 @@ fun InfoScreen(
                         },
                         enabled = !state.busy,
                         modifier = Modifier.weight(1f)
-                    ) { Text("Exportar") }
+                    ) { Text(stringResource(R.string.export)) }
                     OutlinedButton(
                         onClick = { openDocumentLauncher.launch(arrayOf("*/*")) },
                         enabled = !state.busy,
                         modifier = Modifier.weight(1f)
-                    ) { Text("Importar") }
+                    ) { Text(stringResource(R.string.import_label)) }
                 }
                 if (state.busy) {
                     Spacer(Modifier.height(12.dp))

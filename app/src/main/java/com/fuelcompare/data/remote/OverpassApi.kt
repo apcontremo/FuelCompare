@@ -44,11 +44,13 @@ data class OsmStation(
     val address: String?
 )
 
-fun OverpassElement.toOsmStation(): OsmStation? {
+// FC-033: el fallback se puede localizar en la capa de presentación, con el
+// texto español como valor por defecto para conservar la API existente.
+fun OverpassElement.toOsmStation(fallbackName: String = "Gasolinera"): OsmStation? {
     val lat = lat ?: center?.lat ?: return null
     val lon = lon ?: center?.lon ?: return null
     val tags = tags.orEmpty()
-    val name = tags["name"] ?: tags["brand"] ?: tags["operator"] ?: "Gasolinera"
+    val name = tags["name"] ?: tags["brand"] ?: tags["operator"] ?: fallbackName
     val street = listOfNotNull(tags["addr:street"], tags["addr:housenumber"])
         .joinToString(" ")
         .takeIf { it.isNotBlank() }

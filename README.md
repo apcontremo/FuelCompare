@@ -42,6 +42,15 @@ APK compilado (debug): `app/build/outputs/apk/debug/app-debug.apk` (lo genera
   propios, nube ni cookies de seguimiento) y copia de seguridad JSON
   (exportar/importar datos entre dispositivos vía archivo portable).
 
+## Idiomas
+
+La app usa el idioma del dispositivo, sin selector interno: castellano base,
+inglés, catalán/valenciano, gallego, euskera y asturiano, según los locales
+soportados por Android (`oc-ES` se descarta porque Android 14 no incluye
+`oc`). Números, fechas, unidades y mensajes de copia de seguridad se adaptan
+al locale sin cambiar los datos guardados; estaciones, direcciones y contenido
+del usuario no se traducen (FC-033).
+
 ## Coche eléctrico
 
 Calcula el consumo en kWh/100 km (manual o referencia IDAE), el coste/km y las

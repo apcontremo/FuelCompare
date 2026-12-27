@@ -11,14 +11,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import com.fuelcompare.R
 import com.fuelcompare.data.model.Fuel
 import com.fuelcompare.data.model.FuelType
 import com.fuelcompare.data.model.Vehicle
 import com.fuelcompare.ui.labelEs
+import com.fuelcompare.ui.fuelTypeLabel
 
 // FC-029: selector de combustible y combustibles disponibles por vehículo,
 // compartidos entre "Hoy" y "Ruta" para usar la misma mecánica en ambas.
+// FC-033: las etiquetas visibles del selector se localizan con recursos.
 
 /**
  * FC-030: sin vehículos (o con un vehículo sin combustibles con consumo)
@@ -65,7 +69,7 @@ internal fun FuelTypeSelector(
 ) {
     Column(modifier.fillMaxWidth()) {
         Text(
-            "Combustible para el cálculo",
+            stringResource(R.string.fuel_selector_title),
             style = MaterialTheme.typography.labelMedium
         )
         Spacer(Modifier.height(4.dp))
@@ -76,13 +80,13 @@ internal fun FuelTypeSelector(
             FilterChip(
                 selected = selectedFuelType == null,
                 onClick = { onSelect(null) },
-                label = { Text("Todos") }
+                label = { Text(stringResource(R.string.common_all_m)) }
             )
             availableFuelTypes.forEach { fuelType ->
                 FilterChip(
                     selected = selectedFuelType == fuelType,
                     onClick = { onSelect(fuelType) },
-                    label = { Text(fuelType.labelEs()) }
+                    label = { Text(fuelTypeLabel(fuelType)) }
                 )
             }
         }

@@ -38,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import com.fuelcompare.R
 import com.fuelcompare.data.model.FuelType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -53,6 +54,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -66,8 +69,10 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.viewinterop.AndroidView
+import com.fuelcompare.ui.displayFuelName
 import com.fuelcompare.ui.theme.GlassCard
 import com.fuelcompare.ui.energyUnit
+import com.fuelcompare.ui.fuelTypeLabel
 import com.fuelcompare.ui.labelEs
 import com.fuelcompare.ui.pricePerUnit
 import com.fuelcompare.ui.priceUnit
@@ -121,13 +126,13 @@ fun HomeScreen(
                             if (last != null) {
                                 viewModel.searchNearby(last.latitude, last.longitude, currentRadiusKm)
                             } else {
-                                locationError = "No se ha podido obtener tu ubicación. Activa el GPS."
+                                locationError = context.getString(R.string.location_error_no_gps)
                             }
                         }
                     }
                 }
                 .addOnFailureListener { error ->
-                    locationError = "Error de ubicación: ${error.message ?: "desconocido"}"
+                    locationError = context.getString(R.string.common_error_prefix, error.message ?: context.getString(R.string.common_unknown))
                 }
         } catch (e: SecurityException) {
             // FC-030: solo hay permiso aproximado; usar la última posición.
@@ -135,7 +140,7 @@ fun HomeScreen(
                 if (last != null) {
                     viewModel.searchNearby(last.latitude, last.longitude, currentRadiusKm)
                 } else {
-                    locationError = "No se ha podido obtener tu ubicación. Activa el GPS."
+                    locationError = context.getString(R.string.location_error_no_gps)
                 }
             }
         }
@@ -145,7 +150,7 @@ fun HomeScreen(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) searchHere()
-        else locationError = "Permiso de ubicación denegado. Actívalo en los ajustes de la app."
+        else locationError = context.getString(R.string.location_permission_denied)
     }
 
     fun searchWithPermission() {
@@ -179,7 +184,7 @@ fun HomeScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("¿Qué me sale más barato hoy?", style = MaterialTheme.typography.headlineSmall)
+            Text(stringResource(R.string.home_title), style = MaterialTheme.typography.headlineSmall)
         }
 
         // Selector de vehículo (compartido con Ruta)
@@ -206,11 +211,10 @@ fun HomeScreen(
 
         // Modo coste total con desplazamiento
         item {
-            val quantityUnit =
-                if (state.selectedFuelType == FuelType.ELECTRIC) "kWh" else "L"
+            val quantityUnit = (state.selectedFuelType ?: FuelType.GASOLINE_95).energyUnit()
             Column(Modifier.fillMaxWidth()) {
                 Text(
-                    "Coste total con desplazamiento",
+                    stringResource(R.string.total_cost_mode_title),
                     style = MaterialTheme.typography.labelMedium
                 )
                 Spacer(Modifier.height(4.dp))
@@ -221,18 +225,18 @@ fun HomeScreen(
                     FilterChip(
                         selected = !state.totalCostMode,
                         onClick = { viewModel.setTotalCostMode(false) },
-                        label = { Text("Solo precio/$quantityUnit") }
+                        label = { Text(stringResource(R.string.only_price_per_unit, quantityUnit)) }
                     )
                     FilterChip(
                         selected = state.totalCostMode,
                         onClick = { viewModel.setTotalCostMode(true) },
-                        label = { Text("Incluir desplazamiento") }
+                        label = { Text(stringResource(R.string.include_travel)) }
                     )
                 }
                 if (state.totalCostMode) {
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Cantidad para el repostaje ($quantityUnit)",
+                        stringResource(R.string.refuel_quantity, quantityUnit),
                         style = MaterialTheme.typography.labelMedium.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -256,7 +260,11 @@ fun HomeScreen(
         // Resumen
         item {
             Text(
-                "${state.vehicles.size} vehículo(s) · ${state.stationCount} gasolinera(s)",
+                stringResource(
+                    R.string.home_summary,
+                    pluralStringResource(R.plurals.home_vehicles_count, state.vehicles.size),
+                    pluralStringResource(R.plurals.home_stations_count, state.stationCount)
+                ),
                 style = MaterialTheme.typography.bodySmall
             )
         }
@@ -285,7 +293,7 @@ fun HomeScreen(
                 onClick = {
                     viewModel.toggleFavoritesFilter()
                 },
-                label = { Text("⭐ Solo favoritas") }
+                label = { Text(stringResource(R.string.favorites_only_chip)) }
             )
         }
 
@@ -306,14 +314,17 @@ fun HomeScreen(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    label = { Text("Buscar gasolinera por nombre") },
+                    label = { Text(stringResource(R.string.search_station_by_name)) },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
                 if (searchQuery.isNotBlank()) {
                     if (searchResults.isNotEmpty()) {
                         Text(
-                            "Resultados (${searchResults.size})",
+                            pluralStringResource(
+                                R.plurals.search_results_count,
+                                searchResults.size
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(top = 4.dp)
                         )
@@ -351,7 +362,7 @@ fun HomeScreen(
                                         ) {
                                             Icon(
                                                 imageVector = if (station.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
-                                                contentDescription = "Favorita",
+                                                contentDescription = stringResource(R.string.favorite),
                                                 tint = if (station.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
@@ -359,7 +370,7 @@ fun HomeScreen(
                                     // FC-012: precios y €/km como en la lista de cercanas.
                                     if (result.options.isEmpty()) {
                                         Text(
-                                            "Sin precios disponibles",
+                                            stringResource(R.string.no_prices_available),
                                             style = MaterialTheme.typography.bodySmall.copy(
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             ),
@@ -377,8 +388,9 @@ fun HomeScreen(
                                             val costText = option.costPerKm
                                                 ?.let { " · ${format(it, 4)} €/km" }
                                                 .orEmpty()
+                                            val optionFuelLabel = fuelTypeLabel(option.fuelType)
                                             Text(
-                                                "${option.fuelTypeLabel} · $priceText$costText",
+                                                "$optionFuelLabel · $priceText$costText",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
@@ -391,7 +403,7 @@ fun HomeScreen(
                         }
                     } else {
                         Text(
-                            "No se encontraron gasolineras con ese nombre.",
+                            stringResource(R.string.no_stations_found),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.padding(top = 4.dp)
                         )
@@ -406,8 +418,8 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    if (state.loading) "Buscando…"
-                    else "Buscar gasolineras cercanas ($radiusKm km)"
+                    if (state.loading) stringResource(R.string.searching)
+                    else stringResource(R.string.search_nearby, radiusKm)
                 )
             }
         }
@@ -419,7 +431,7 @@ fun HomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
-                    Text(state.status ?: "Cargando…", style = MaterialTheme.typography.bodyMedium)
+                    Text(state.status ?: stringResource(R.string.loading), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -501,7 +513,7 @@ fun HomeScreen(
                 RecommendationCard(
                     stationName = bestOption.stationName,
                     stationBrand = bestOption.stationBrand,
-                    vehicleName = bestOption.vehicleName ?: "Vehículo",
+                    vehicleName = bestOption.vehicleName ?: stringResource(R.string.vehicle_default),
                     fuelName = bestOption.fuelName,
                     pricePerLiter = bestOption.pricePerLiter,
                     effectivePricePerLiter = bestOption.effectivePricePerLiter,
@@ -531,12 +543,12 @@ fun HomeScreen(
                     FilterChip(
                         selected = !showMap,
                         onClick = { showMap = false },
-                        label = { Text("Lista") }
+                        label = { Text(stringResource(R.string.list)) }
                     )
                     FilterChip(
                         selected = showMap,
                         onClick = { showMap = true },
-                        label = { Text("Mapa") }
+                        label = { Text(stringResource(R.string.map)) }
                     )
                 }
             }
@@ -551,9 +563,9 @@ fun HomeScreen(
                 } else {
                     topNearby
                 }
-                // Filtro por combustible en el mapa
-                val fuelTypes = mapStations.flatMap { it.options.map { o -> o.fuelTypeLabel } }.distinct().sorted()
-                var mapFuelFilter by remember { mutableStateOf<String?>(null) }
+                // Filtro por combustible en el mapa (FuelType?)
+                val fuelTypes = mapStations.flatMap { it.options.map { o -> o.fuelType } }.distinct().sorted()
+                var mapFuelFilter by remember { mutableStateOf<FuelType?>(null) }
                 Column(Modifier.fillMaxWidth()) {
                     Row(
                         Modifier.fillMaxWidth(),
@@ -562,13 +574,13 @@ fun HomeScreen(
                         FilterChip(
                             selected = mapFuelFilter == null,
                             onClick = { mapFuelFilter = null },
-                            label = { Text("Todos") }
+                            label = { Text(stringResource(R.string.common_all_m)) }
                         )
                         fuelTypes.forEach { ft ->
                             FilterChip(
                                 selected = mapFuelFilter == ft,
                                 onClick = { mapFuelFilter = ft },
-                                label = { Text(ft) }
+                                label = { Text(fuelTypeLabel(ft)) }
                             )
                         }
                     }
@@ -576,7 +588,7 @@ fun HomeScreen(
                     if (state.selectedFuelType != null) {
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            "Más baratas",
+                            stringResource(R.string.cheapest),
                             style = MaterialTheme.typography.labelMedium.copy(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -588,13 +600,13 @@ fun HomeScreen(
                             FilterChip(
                                 selected = cheapestFilter == null,
                                 onClick = { cheapestFilter = null },
-                                label = { Text("Todas") }
+                                label = { Text(stringResource(R.string.common_all_f)) }
                             )
                             listOf(3, 5).forEach { n ->
                                 FilterChip(
                                     selected = cheapestFilter == n,
                                     onClick = { cheapestFilter = n },
-                                    label = { Text("$n más baratas") }
+                                    label = { Text(stringResource(R.string.n_cheapest, n)) }
                                 )
                             }
                         }
@@ -602,7 +614,7 @@ fun HomeScreen(
                     Spacer(Modifier.height(8.dp))
                     if (mapStations.isEmpty()) {
                         Text(
-                            "No hay gasolineras con este combustible en este radio.",
+                            stringResource(R.string.no_stations_in_radius),
                             style = MaterialTheme.typography.bodyMedium
                         )
                     } else {
@@ -620,12 +632,12 @@ fun HomeScreen(
         } else if (topNearby.isNotEmpty()) {
             item {
                 Text(
-                    "Gasolineras cercanas (${topNearby.size})" +
-                        if (state.showFavoritesOnly) " (solo favoritas)" else "",
+                    stringResource(R.string.nearby_stations, topNearby.size) +
+                        if (state.showFavoritesOnly) stringResource(R.string.nearby_stations_favorites_suffix) else "",
                     style = MaterialTheme.typography.titleMedium
                 )
                 Text(
-                    "Opciones de combustible por vehículo · verde = más económica de la estación",
+                    stringResource(R.string.stations_options_legend),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -641,7 +653,7 @@ fun HomeScreen(
         } else if (state.showFavoritesOnly) {
             item {
                 Text(
-                    "No tienes gasolineras favoritas en este radio.",
+                    stringResource(R.string.no_favorite_stations),
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
@@ -662,16 +674,15 @@ fun HomeScreen(
 @Composable
 private fun StationMapView(
     stations: List<HomeStationRow>,
-    fuelFilter: String? = null,
+    fuelFilter: FuelType? = null,
     totalCostMode: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     // Filtrar estaciones por combustible si se selecciona un filtro
     val filteredStations = if (fuelFilter != null) {
-        stations.filter { row -> row.options.any { it.fuelTypeLabel == fuelFilter } }
+        stations.filter { row -> row.options.any { it.fuelType == fuelFilter } }
     } else {
         stations
     }
@@ -696,6 +707,34 @@ private fun StationMapView(
     // para no pisar el zoom/desplazamiento manual del usuario en cada recomposición.
     val stationIds = filteredStations.map { it.station.id }
 
+    // Datos localizados por fila (etiquetas de combustible, nombres automáticos y textos del InfoWindow).
+    val stationEntries = filteredStations.map { row ->
+        val bestOption = if (row.options.isNotEmpty()) {
+            row.options.minByOrNull { o ->
+                if (totalCostMode) o.totalCostWithDetour ?: Double.MAX_VALUE else o.costPerKm ?: Double.MAX_VALUE
+            }
+        } else null
+        val priceText = if (bestOption != null) {
+            "${fuelTypeLabel(bestOption.fuelType)} ${pricePerUnit(bestOption.pricePerLiter, bestOption.fuelType)}"
+        } else {
+            row.station.brand ?: stringResource(R.string.station_default_name)
+        }
+        val detailText = when {
+            bestOption == null -> row.station.brand ?: stringResource(R.string.station_default_name)
+            bestOption.costPerKm != null ->
+                "${format(bestOption.costPerKm, 4)} €/km"
+            else -> stringResource(R.string.all_prices)
+        }
+        StationMapEntry(
+            row = row,
+            bestOption = bestOption,
+            priceText = priceText,
+            detailText = detailText,
+            fuelType = bestOption?.let { fuelTypeLabel(it.fuelType) } ?: "",
+            vehicle = bestOption?.vehicleName ?: ""
+        )
+    }
+
     AndroidView(
         factory = { ctx ->
             Configuration.getInstance().userAgentValue = "FuelCompare/1.0"
@@ -712,8 +751,8 @@ private fun StationMapView(
 
             val holder = StationMapHolder(StationInfoWindow(mapView))
             mapView.tag = holder
-            for (row in filteredStations) {
-                addStationMarker(mapView, row, greenThreshold, yellowThreshold, totalCostMode, holder.infoWindow)
+            for (entry in stationEntries) {
+                addStationMarker(mapView, entry, greenThreshold, yellowThreshold, totalCostMode, holder.infoWindow)
             }
 
             mapView
@@ -726,8 +765,8 @@ private fun StationMapView(
             // no quede un InfoWindow huérfano al cambiar de filtro.
             holder.infoWindow.close()
             mapView.overlays.clear()
-            for (row in filteredStations) {
-                addStationMarker(mapView, row, greenThreshold, yellowThreshold, totalCostMode, holder.infoWindow)
+            for (entry in stationEntries) {
+                addStationMarker(mapView, entry, greenThreshold, yellowThreshold, totalCostMode, holder.infoWindow)
             }
             // Encuadrar todas las estaciones cuando cambia el conjunto, esperando
             // a que el mapa tenga tamaño (igual que en la pantalla Ruta).
@@ -761,6 +800,16 @@ private data class StationInfoData(
     val vehicle: String,
     val price: String,
     val detail: String
+)
+
+/** Datos localizados de una estación para el marcador del mapa de Hoy (FC-033). */
+private data class StationMapEntry(
+    val row: HomeStationRow,
+    val bestOption: HomeFuelOption?,
+    val priceText: String,
+    val detailText: String,
+    val fuelType: String,
+    val vehicle: String
 )
 
 /**
@@ -804,21 +853,16 @@ private fun fitStationsOnMap(
 
 private fun addStationMarker(
     mapView: MapView,
-    row: HomeStationRow,
+    entry: StationMapEntry,
     greenThreshold: Double,
     yellowThreshold: Double,
     totalCostMode: Boolean = false,
     sharedInfoWindow: StationInfoWindow
 ) {
     val marker = Marker(mapView)
-    marker.position = GeoPoint(row.station.latitude, row.station.longitude)
+    marker.position = GeoPoint(entry.row.station.latitude, entry.row.station.longitude)
 
-    val bestOption = if (row.options.isNotEmpty()) {
-        row.options.minByOrNull { o ->
-            if (totalCostMode) o.totalCostWithDetour ?: Double.MAX_VALUE else o.costPerKm ?: Double.MAX_VALUE
-        }
-    } else null
-
+    val bestOption = entry.bestOption
     val cost = if (totalCostMode) bestOption?.totalCostWithDetour else bestOption?.costPerKm
     val color = when {
         cost == null -> android.graphics.Color.GRAY
@@ -827,28 +871,17 @@ private fun addStationMarker(
         else -> android.graphics.Color.parseColor("#F44336") // rojo
     }
 
-    val priceText = if (bestOption != null) {
-        "${bestOption.fuelTypeLabel} ${pricePerUnit(bestOption.pricePerLiter, bestOption.fuelType)}"
-    } else {
-        row.station.brand ?: "Gasolinera"
-    }
-
-    marker.title = row.station.name
+    marker.title = entry.row.station.name
     // FC-025: el precio ya va en la línea destacada; aquí solo el coste por km.
-    val detailText = when {
-        bestOption == null -> row.station.brand ?: "Gasolinera"
-        bestOption.costPerKm != null ->
-            "${format(bestOption.costPerKm ?: 0.0, 4)} €/km"
-        else -> "Todos los precios"
-    }
+    val detailText = entry.detailText
 
     // FC-024: los datos se cargan en el InfoWindow compartido al pulsar el marcador;
     // así el rótulo anterior se cierra y no queda tapado por el nuevo.
     marker.relatedObject = StationInfoData(
-        title = row.station.name,
-        fuelType = bestOption?.fuelTypeLabel ?: "",
-        vehicle = bestOption?.vehicleName ?: "",
-        price = priceText,
+        title = entry.row.station.name,
+        fuelType = entry.fuelType,
+        vehicle = entry.vehicle,
+        price = entry.priceText,
         detail = detailText
     )
     marker.infoWindow = sharedInfoWindow
@@ -903,13 +936,17 @@ private fun RecommendationCard(
     GlassCard(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                "La opción más económica por km",
+                stringResource(R.string.recommendation_title),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "$fuelName en $stationName",
+                stringResource(
+                    R.string.recommendation_fuel_at_station,
+                    displayFuelName(fuelName, fuelType),
+                    stationName
+                ),
                 style = MaterialTheme.typography.titleLarge
             )
             Text(
@@ -921,18 +958,18 @@ private fun RecommendationCard(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Metric("Coste/km", format(costPerKm, 3) + " €", highlight = true)
-                Metric("Por 100 km", format(costPerKm * 100.0, 2) + " €")
-                Metric("Precio/${fuelType.energyUnit()}", format(pricePerLiter, 3) + " €")
+                Metric(stringResource(R.string.metric_cost_per_km), format(costPerKm, 3) + " €", highlight = true)
+                Metric(stringResource(R.string.metric_per_100_km), format(costPerKm * 100.0, 2) + " €")
+                Metric(stringResource(R.string.metric_price_per_unit, fuelType.energyUnit()), format(pricePerLiter, 3) + " €")
             }
             if (state.totalCostMode && totalCostWithDetour != null) {
                 Spacer(Modifier.height(10.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(8.dp))
                 val unit = fuelType.energyUnit()
-                val action = if (fuelType == FuelType.ELECTRIC) "Recarga" else "Repostaje"
+                val action = if (fuelType == FuelType.ELECTRIC) stringResource(R.string.recharge_action) else stringResource(R.string.refuel_action)
                 Text(
-                    "$action de ${state.selectedLiters} $unit",
+                    stringResource(R.string.action_of_quantity, action, state.selectedLiters, unit),
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -944,16 +981,23 @@ private fun RecommendationCard(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Metric("Combustible", format(fuelCost, 2) + " €")
-                    Metric("Desplazamiento", format(detourCost, 2) + " €")
-                    Metric("Total", format(totalCostWithDetour, 2) + " €")
+                    Metric(stringResource(R.string.metric_fuel), format(fuelCost, 2) + " €")
+                    Metric(stringResource(R.string.metric_travel), format(detourCost, 2) + " €")
+                    Metric(stringResource(R.string.metric_total), format(totalCostWithDetour, 2) + " €")
                 }
                 Spacer(Modifier.height(4.dp))
-                val discountNote = if (effectivePricePerLiter < pricePerLiter - 0.001) " (con descuento)" else ""
+                val discountNote = if (effectivePricePerLiter < pricePerLiter - 0.001) stringResource(R.string.discount_suffix) else ""
                 Text(
-                    "${state.selectedLiters} $unit × ${format(effectivePricePerLiter, 3)} ${fuelType.priceUnit()}$discountNote · " +
-                        "ida y vuelta ${formatDistance(distanceMeters * 2.0)} × " +
-                        "${format(costPerKm, 4)} €/km",
+                    stringResource(
+                        R.string.price_breakdown,
+                        state.selectedLiters,
+                        unit,
+                        format(effectivePricePerLiter, 3),
+                        fuelType.priceUnit(),
+                        discountNote,
+                        formatDistance(distanceMeters * 2.0),
+                        format(costPerKm, 4)
+                    ),
                     style = MaterialTheme.typography.bodySmall.copy(
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -991,13 +1035,13 @@ private fun RecommendationCard(
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("a ${formatDistance(distanceMeters)}")
+                    Text(stringResource(R.string.distance_away, formatDistance(distanceMeters)))
                     Spacer(Modifier.width(4.dp))
-                    Icon(Icons.Default.Navigation, contentDescription = "Navegar")
+                    Icon(Icons.Default.Navigation, contentDescription = stringResource(R.string.common_navigate))
                 }
             } else {
                 Text(
-                    "Distancia: ${formatDistance(distanceMeters)}",
+                    stringResource(R.string.common_distance, formatDistance(distanceMeters)),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -1009,9 +1053,9 @@ private fun RecommendationCard(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     if (state.totalCostMode) {
-                        "Otras opciones · mejor para el repostaje seleccionado"
+                        stringResource(R.string.other_options_refuel)
                     } else {
-                        "Otras opciones · mejor €/km"
+                        stringResource(R.string.other_options_cost)
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1034,7 +1078,7 @@ private fun RecommendationCard(
                                     Text(medal, style = MaterialTheme.typography.bodyMedium)
                                 }
                                 Text(
-                                    option.fuelTypeLabel,
+                                    fuelTypeLabel(option.fuelType),
                                     style = if (index < 3) MaterialTheme.typography.bodyMedium
                                     else MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1042,7 +1086,7 @@ private fun RecommendationCard(
                                 )
                             }
                             Text(
-                                option.vehicleName ?: "Sin vehículo",
+                                option.vehicleName ?: stringResource(R.string.no_vehicle),
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1072,13 +1116,13 @@ private fun RecommendationCard(
                                     },
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
-                                    Text("a ${formatDistance(optionDist)}")
+                                    Text(stringResource(R.string.distance_away, formatDistance(optionDist)))
                                     Spacer(Modifier.width(4.dp))
-                                    Icon(Icons.Default.Navigation, contentDescription = "Navegar")
+                                    Icon(Icons.Default.Navigation, contentDescription = stringResource(R.string.common_navigate))
                                 }
                             } else {
                                 Text(
-                                    "Distancia: ${formatDistance(optionDist)}",
+                                    stringResource(R.string.common_distance, formatDistance(optionDist)),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1135,7 +1179,7 @@ private fun RecommendationCard(
                             if (state.totalCostMode) {
                                 option.totalCostWithDetour?.let { total ->
                                     Text(
-                                        "Total ${format(total, 2)} €",
+                                        stringResource(R.string.total_amount, "${format(total, 2)} €"),
                                         style = MaterialTheme.typography.bodySmall.copy(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -1243,7 +1287,7 @@ private fun NearbyStationCard(
                     ) {
                         Icon(
                             imageVector = if (row.station.isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
-                            contentDescription = if (row.station.isFavorite) "Quitar de favoritas" else "Añadir a favoritas",
+                            contentDescription = if (row.station.isFavorite) stringResource(R.string.favorite_station_remove) else stringResource(R.string.favorite_station_add),
                             tint = if (row.station.isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
@@ -1261,9 +1305,9 @@ private fun NearbyStationCard(
                         }
                     }
                 ) {
-                    Text("a ${formatDistance(row.distanceMeters)}")
+                    Text(stringResource(R.string.distance_away, formatDistance(row.distanceMeters)))
                     Spacer(Modifier.width(4.dp))
-                    Icon(Icons.Default.Navigation, contentDescription = "Navegar")
+                    Icon(Icons.Default.Navigation, contentDescription = stringResource(R.string.common_navigate))
                 }
             }
             row.station.address?.takeIf { it.isNotBlank() }?.let { address ->
@@ -1277,7 +1321,7 @@ private fun NearbyStationCard(
             }
             Spacer(Modifier.height(6.dp))
             if (row.options.isEmpty()) {
-                Text("Sin opciones de combustible", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.no_fuel_options), style = MaterialTheme.typography.bodySmall)
             } else {
                 // El criterio principal es siempre el coste por km; el total con
                 // desplazamiento se muestra solo como información adicional.
@@ -1319,11 +1363,11 @@ private fun NearbyStationCard(
                         }
                         Column(Modifier.weight(1f)) {
                             Text(
-                                option.fuelName,
+                                displayFuelName(option.fuelName, option.fuelType),
                                 style = textStyle
                             )
                             Text(
-                                option.vehicleName ?: "Sin vehículo",
+                                option.vehicleName ?: stringResource(R.string.no_vehicle),
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -1383,11 +1427,15 @@ private fun NearbyStationCard(
                             if (totalCostMode && total != null) {
                                 val fuelCost = option.effectivePricePerLiter * selectedLiters
                                 val detourCost = (total - fuelCost).coerceAtLeast(0.0)
-                                val energyLabel = if (option.fuelType == FuelType.ELECTRIC) "energía" else "combustible"
+                                val energyLabel = if (option.fuelType == FuelType.ELECTRIC) stringResource(R.string.energy_word) else stringResource(R.string.fuel_word)
                                 Text(
-                                    "${format(total, 2)} € total = " +
-                                        "${format(fuelCost, 2)} € $energyLabel + " +
-                                        "${format(detourCost, 2)} € desplazamiento",
+                                    stringResource(
+                                        R.string.total_with_travel_line,
+                                        "${format(total, 2)} €",
+                                        "${format(fuelCost, 2)} €",
+                                        energyLabel,
+                                        "${format(detourCost, 2)} €"
+                                    ),
                                     style = MaterialTheme.typography.bodySmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1434,7 +1482,7 @@ private fun InfoCard(
             if (showVehiclesAction) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = onOpenVehicles) {
-                    Text("Ir a vehículos y añadir combustible")
+                    Text(stringResource(R.string.go_to_vehicles_add_fuel))
                 }
             }
         }
@@ -1451,25 +1499,26 @@ private fun ErrorCard(message: String, onRetry: () -> Unit) {
                 color = MaterialTheme.colorScheme.error
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = onRetry) { Text("Reintentar") }
+            OutlinedButton(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
         }
     }
 }
 
 private fun formatDistance(meters: Double): String =
     if (meters < 1000.0) "${meters.toInt()} m"
-    else String.format(Locale.US, "%.1f km", meters / 1000.0)
+    else String.format(Locale.getDefault(), "%.1f km", meters / 1000.0)
 
 private fun format(value: Double, decimals: Int): String =
-    String.format(Locale.US, "%.${decimals}f", value)
+    String.format(Locale.getDefault(), "%.${decimals}f", value)
 
 /** Texto del tramo de cantidad (L o kWh) en el que una opción es la más barata. */
+@Composable
 private fun breakEvenHintText(from: Double?, to: Double?, fuelType: FuelType): String? {
     val unit = fuelType.energyUnit()
     return when {
-        from == null && to != null -> "Más barata hasta ${formatLiters(to)} $unit"
-        from != null && to == null -> "Más barata desde ${formatLiters(from)} $unit"
-        from != null && to != null -> "Más barata de ${formatLiters(from)} a ${formatLiters(to)} $unit"
+        from == null && to != null -> stringResource(R.string.break_even_until, formatLiters(to), unit)
+        from != null && to == null -> stringResource(R.string.break_even_from, formatLiters(from), unit)
+        from != null && to != null -> stringResource(R.string.break_even_range, formatLiters(from), formatLiters(to), unit)
         else -> null
     }
 }
@@ -1509,6 +1558,7 @@ private fun breakEvenCounterpart(
 }
 
 /** Aviso de punto de equilibrio con el nombre de la estación contraria. */
+@Composable
 private fun breakEvenHintWithCounterpart(
     vehicleId: Long?,
     fuelName: String,
@@ -1521,7 +1571,7 @@ private fun breakEvenHintWithCounterpart(
     if (from != null && to != null) return base
     val other = breakEvenCounterpart(vehicleId, fuelName, from, to, stations) ?: return base
     val where = "${other.stationName} (${formatDistance(other.distanceMeters ?: 0.0)})"
-    return if (from == null) "$base · después, $where" else "$base · antes, $where"
+    return if (from == null) stringResource(R.string.break_even_after, base, where) else stringResource(R.string.break_even_before, base, where)
 }
 
 /** Litros sin decimales cuando son enteros y con un decimal en caso contrario. */
@@ -1529,5 +1579,5 @@ private fun formatLiters(value: Double): String =
     if (kotlin.math.abs(value - kotlin.math.round(value)) < 0.05) {
         kotlin.math.round(value).toInt().toString()
     } else {
-        String.format(Locale.US, "%.1f", value)
+        String.format(Locale.getDefault(), "%.1f", value)
     }

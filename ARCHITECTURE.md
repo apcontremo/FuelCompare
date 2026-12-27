@@ -15,7 +15,7 @@ data/
   ├─ model/     entidades Room
   ├─ local/     DAOs + FuelDatabase + TransactionRunner (importación atómica, FC-026)
   ├─ cache/     SearchCache (FC-013: cajas Ministerio, rutas y distancias en disco, TTL 1 h/medianoche; FC-029: solo cachea cajas completas y permite completar precios con cachés anteriores)
-  ├─ backup/    BackupModels, BackupDto y BackupCodec (FC-026: modelo portable, DTOs JSON y validación de copia de seguridad)
+  ├─ backup/    BackupModels, BackupDto, BackupCodec y BackupTextProvider (FC-026: modelo portable, DTOs JSON y validación de copia de seguridad; FC-033: mensajes localizados con proveedor español por defecto y Android por recursos)
   ├─ remote/    Ministerio/Geoportal, Overpass (OSM), Valhalla (rutas), geocodificadores (Photon/CartoCiudad/Nominatim), ReferenceSource (búsqueda online IDAE)
   └─ repository/ FuelRepository, StationRepository (con SearchCache), SettingsRepository, FavoriteRouteRepository, BackupRepository (FC-026)
 di/            módulos Hilt
@@ -143,6 +143,24 @@ las gasolineras de Hoy y Ruta). La barra inferior, los diálogos y los campos
 mantienen fondos oscuros semitransparentes para que el texto sea legible sobre
 la foto.
 
+### Idiomas (FC-033)
+La app sigue el idioma del dispositivo sin selector interno. El castellano es
+el idioma base (`res/values/strings.xml`) y las traducciones están en
+`values-en`, `values-ca` (catalán/valenciano), `values-gl`, `values-eu` y
+`values-b+ast`. La comprobación de `locale_config.xml` de Android 14
+(`android-14.0.0_r1`) confirma soporte para `ast-ES`, `ca-*`, `gl-ES`, `eu-ES`,
+`es-*` y `en-*`, pero no para `oc`; por eso occitan/aranés (`oc-ES`) se
+descarta sin traducción. Todos los textos visibles (Compose, diálogos,
+navegación, mapa, accesibilidad, Toasts y avisos de ViewModels/dominio/
+repositorios) usan recursos; `Localization.kt` traduce etiquetas automáticas al
+pintar, mientras `FuelType.labelEs()`, `ConsumptionSource.labelEs()` y
+`DiscountScope.labelEs()` siguen siendo etiquetas estables para filtros,
+ordenación y persistencia. `Format.kt` adapta números, fechas y unidades con
+`Locale.getDefault()` sin modificar los datos guardados; los errores remotos
+crudos se sustituyen por avisos genéricos localizados. `BackupTextProvider`
+localiza los mensajes de la copia JSON v1 manteniendo intactos el formato, los
+nombres persistidos de enums y el esquema de BD.
+
 ### Descuentos (FC-036 y FC-037)
 La pestaña inferior se llama **Dctos.** (título de pantalla "Descuentos"). El
 diálogo de alta/edición de un descuento `STATION` usa un buscador sobre las
@@ -202,6 +220,7 @@ que IDAE necesita para sus búsquedas, mantenida solo en memoria.
 - [x] Coche eléctrico: consumo en kWh/100 km (IDAE o manual), coste/km, desvío, ranking, unidades kWh/€/kWh y aviso de ausencia de precios oficiales de recarga en Info (FC-031)
 - [x] Nota de privacidad en Info: sin cuenta, servidores propios ni nube; datos locales y sin cookies de seguimiento (FC-034)
 - [x] Interfaz "cristal": foto de carretera de fondo, tema oscuro translúcido y tarjetas `GlassCard`
+- [x] Multiidioma según el idioma del dispositivo: castellano base, inglés, catalán/valenciano, gallego, euskera y asturiano con recursos Android; formato numérico/fechas y mensajes de backup localizados (FC-033)
 - [x] Tests JUnit del núcleo (+ GeoBox, parsing decimales, ordenación de ruta)
 - [x] Gasolineras integradas en "Hoy" como pantalla de gasolineras (FC-003 descartada como pantalla dedicada; el buscador por nombre también consulta estaciones fuera del radio)
 - [ ] Ajustes persistentes (radio, km/mes, corredor) (FC-002)

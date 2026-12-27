@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fuelcompare.R
+import com.fuelcompare.data.backup.AndroidBackupTextProvider
 import com.fuelcompare.data.backup.BackupCodec
 import com.fuelcompare.data.backup.BackupDecodeResult
 import com.fuelcompare.data.repository.BackupRepository
@@ -25,6 +27,7 @@ data class InfoUiState(
 )
 
 // FC-026: exporta e importa la copia de seguridad en JSON portable vía SAF.
+// FC-033: mensajes y validaciones localizados con recursos y AndroidBackupTextProvider.
 @HiltViewModel
 class InfoViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -44,13 +47,16 @@ class InfoViewModel @Inject constructor(
                 }
                 withContext(Dispatchers.IO) {
                     val output = context.contentResolver.openOutputStream(uri, "wt")
-                        ?: error("No se pudo abrir el archivo de destino.")
+                        ?: error(context.getString(R.string.open_destination_failed))
                     output.use { it.write(json.toByteArray(Charsets.UTF_8)) }
                 }
-                _state.value = InfoUiState(message = "Copia exportada correctamente.")
+                _state.value = InfoUiState(message = context.getString(R.string.export_ok))
             } catch (e: Exception) {
                 _state.value = InfoUiState(
-                    error = "No se pudo exportar: ${e.message ?: "error desconocido"}"
+                    error = context.getString(
+                        R.string.export_failed,
+                        e.message ?: context.getString(R.string.common_unknown)
+                    )
                 )
             }
         }
@@ -70,15 +76,16 @@ class InfoViewModel @Inject constructor(
                             if (read < 0) break
                             total += read
                             if (total > MAX_BACKUP_BYTES) {
-                                error("El archivo supera el tamaño máximo permitido (10 MB).")
+                                error(context.getString(R.string.backup_too_large))
                             }
                             output.write(buffer, 0, read)
                         }
                         output.toByteArray()
-                    } ?: error("No se pudo abrir el archivo seleccionado.")
+                    } ?: error(context.getString(R.string.open_selected_failed))
                     String(bytes, Charsets.UTF_8)
                 }
-                when (val result = BackupCodec.decode(json)) {
+                val textProvider = AndroidBackupTextProvider(context)
+                when (val result = BackupCodec.decode(json, textProvider)) {
                     is BackupDecodeResult.Error -> {
                         _state.value = InfoUiState(error = result.message)
                     }
@@ -88,13 +95,19 @@ class InfoViewModel @Inject constructor(
                             backupRepository.importData(result.data)
                         }
                         _state.value = InfoUiState(
-                            message = "Importación completada:\n${summary.toMessage()}"
+                            message = context.getString(
+                                R.string.import_ok,
+                                summary.toMessage(textProvider)
+                            )
                         )
                     }
                 }
             } catch (e: Exception) {
                 _state.value = InfoUiState(
-                    error = "No se pudo importar: ${e.message ?: "error desconocido"}"
+                    error = context.getString(
+                        R.string.import_failed,
+                        e.message ?: context.getString(R.string.common_unknown)
+                    )
                 )
             }
         }

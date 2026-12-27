@@ -1,7 +1,9 @@
 package com.fuelcompare.ui.screens
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fuelcompare.R
 import com.fuelcompare.data.model.ConsumptionSource
 import com.fuelcompare.data.remote.ConsumptionReference
 import com.fuelcompare.domain.effectiveVehicleName
@@ -11,6 +13,7 @@ import com.fuelcompare.data.repository.FuelRepository
 import com.fuelcompare.data.remote.ConsumptionReferenceSource
 import com.fuelcompare.ui.labelEs
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -38,8 +41,10 @@ internal fun fuelFromReference(vehicleId: Long, reference: ConsumptionReference)
 /** Devuelve la primera referencia de la lista (la que se usa como combustible por defecto). */
 internal fun defaultReference(results: List<ConsumptionReference>): ConsumptionReference? = results.firstOrNull()
 
+// FC-033: mensajes visibles generados con recursos según el idioma del dispositivo.
 @HiltViewModel
 class VehiclesViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val repository: FuelRepository,
     private val referenceSource: ConsumptionReferenceSource
 ) : ViewModel() {
@@ -135,7 +140,7 @@ class VehiclesViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 _referenceResults.value = emptyList()
-                _referenceError.value = "No se pudo consultar la base de datos online (IDAE). Comprueba la conexión."
+                _referenceError.value = context.getString(R.string.reference_search_error)
             } finally {
                 _referenceLoading.value = false
             }

@@ -1,8 +1,10 @@
 package com.fuelcompare.ui.screens
 
+import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fuelcompare.R
 import com.fuelcompare.data.remote.ConsumptionReference
 import com.fuelcompare.data.model.ConsumptionSource
 import com.fuelcompare.data.model.Fuel
@@ -13,6 +15,7 @@ import com.fuelcompare.data.repository.FuelRepository
 import com.fuelcompare.data.remote.ConsumptionReferenceSource
 import com.fuelcompare.ui.labelEs
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -36,8 +39,10 @@ data class VehicleDetailUiState(
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
+// FC-033: mensajes visibles generados con recursos según el idioma del dispositivo.
 @HiltViewModel
 class VehicleDetailViewModel @Inject constructor(
+    @ApplicationContext private val context: Context,
     savedStateHandle: SavedStateHandle,
     private val repository: FuelRepository,
     private val referenceSource: ConsumptionReferenceSource
@@ -185,7 +190,7 @@ class VehicleDetailViewModel @Inject constructor(
                 throw e
             } catch (e: Exception) {
                 _referenceResults.value = emptyList()
-                _referenceError.value = "No se pudo consultar la base de datos online (IDAE). Comprueba la conexión."
+                _referenceError.value = context.getString(R.string.reference_search_error)
             } finally {
                 _referenceLoading.value = false
             }

@@ -44,6 +44,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,9 +52,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.fuelcompare.data.model.FavoriteRoute
 import com.fuelcompare.data.model.Station
 import com.fuelcompare.domain.RouteDetour
+import com.fuelcompare.R
 import com.fuelcompare.ui.consumptionUnit
+import com.fuelcompare.ui.displayFuelName
 import com.fuelcompare.ui.energyUnit
-import com.fuelcompare.ui.labelEs
+import com.fuelcompare.ui.fuelTypeLabel
 import com.fuelcompare.ui.theme.GlassCard
 import com.fuelcompare.ui.pricePerUnit
 import com.fuelcompare.utils.AppLogger
@@ -90,6 +93,7 @@ fun RouteScreen(
     var waypoint by remember { mutableStateOf("") }
     var originLat by remember { mutableStateOf<Double?>(null) }
     var originLon by remember { mutableStateOf<Double?>(null) }
+    val currentLocationLabel = stringResource(R.string.current_location)
 
     // Permiso y obtención de ubicación actual (FC-015)
     var locationPermissionGranted by remember { mutableStateOf(false) }
@@ -99,10 +103,10 @@ fun RouteScreen(
         fun applyLocation(location: android.location.Location) {
             // No pisar un origen que el usuario haya escrito a mano, salvo que
             // pulse explícitamente «Mi ubicación».
-            if (forceUpdate || origin.isBlank() || origin == "Mi ubicación") {
+            if (forceUpdate || origin.isBlank() || origin == currentLocationLabel) {
                 originLat = location.latitude
                 originLon = location.longitude
-                origin = "Mi ubicación"
+                origin = currentLocationLabel
             }
         }
         // FC-016: lastLocation puede ser una posición de hace horas o días.
@@ -209,8 +213,8 @@ fun RouteScreen(
     }
     val displayedStationIds = displayStations.map { it.station.id }
     val noStationsText = state.selectedFuelType?.let { fuelType ->
-        "No hay estaciones de servicio para \"${fuelType.labelEs()}\""
-    } ?: "No hay estaciones de servicio en este corredor."
+        stringResource(R.string.no_stations_for_fuel, fuelTypeLabel(fuelType))
+    } ?: stringResource(R.string.no_stations_corridor)
     // FC-030: sin vehículos útiles se muestran todos los precios ("Todos").
     val effectiveSelection = effectiveVehicleSelection(
         state.vehicleSelection,
@@ -262,7 +266,7 @@ fun RouteScreen(
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp)
             .verticalScroll(rememberScrollState())
     ) {
-        Text("Ruta y gasolineras", style = MaterialTheme.typography.headlineSmall)
+        Text(stringResource(R.string.route_title), style = MaterialTheme.typography.headlineSmall)
 
         // FC-027: estado de la última búsqueda/calculación (p. ej. que la
         // ruta se calculó sin precios de combustible).
@@ -305,7 +309,7 @@ fun RouteScreen(
                 onClick = { showSearchForm = !showSearchForm },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (showSearchForm) "Ocultar búsqueda" else "Mostrar búsqueda")
+                Text(if (showSearchForm) stringResource(R.string.hide_search) else stringResource(R.string.show_search))
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -342,7 +346,7 @@ fun RouteScreen(
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Origen", style = MaterialTheme.typography.labelMedium)
+                Text(stringResource(R.string.origin_label), style = MaterialTheme.typography.labelMedium)
                 if (originLat == null && originLon == null) {
                     TextButton(
                         onClick = { requestCurrentLocationAsOrigin() },
@@ -354,12 +358,12 @@ fun RouteScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Default.LocationOn,
-                                contentDescription = "Usar ubicación actual",
+                                contentDescription = stringResource(R.string.use_current_location),
                                 modifier = Modifier.size(14.dp)
                             )
                             Spacer(Modifier.width(2.dp))
                             Text(
-                                "Ubicación actual",
+                                stringResource(R.string.current_location),
                                 style = MaterialTheme.typography.labelSmall.copy(
                                     color = MaterialTheme.colorScheme.primary
                                 )
@@ -368,7 +372,7 @@ fun RouteScreen(
                     }
                 } else {
                     Text(
-                        "(Ubicación actual)",
+                        stringResource(R.string.current_location_paren),
                         style = MaterialTheme.typography.labelSmall.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -383,7 +387,7 @@ fun RouteScreen(
                     originLon = null
                     viewModel.searchPlaces(it, true)
                 },
-                label = { Text("Ciudad, dirección o estación") },
+                label = { Text(stringResource(R.string.place_hint)) },
                 modifier = Modifier.fillMaxWidth()
             )
             if (state.originResults.isNotEmpty()) {
@@ -407,14 +411,14 @@ fun RouteScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            Text("Destino", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.destination_label), style = MaterialTheme.typography.labelMedium)
             OutlinedTextField(
                 value = destination,
                 onValueChange = {
                     destination = it
                     viewModel.searchPlaces(it, false)
                 },
-                label = { Text("Ciudad, dirección o estación") },
+                label = { Text(stringResource(R.string.place_hint)) },
                 modifier = Modifier.fillMaxWidth()
             )
             if (state.destinationResults.isNotEmpty()) {
@@ -438,14 +442,14 @@ fun RouteScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            Text("Punto intermedio (opcional)", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.waypoint_optional), style = MaterialTheme.typography.labelMedium)
             OutlinedTextField(
                 value = waypoint,
                 onValueChange = {
                     waypoint = it
                     viewModel.searchPlaces(it, false, true)
                 },
-                label = { Text("Ciudad, dirección o estación") },
+                label = { Text(stringResource(R.string.place_hint)) },
                 modifier = Modifier.fillMaxWidth()
             )
             if (state.waypointResults.isNotEmpty()) {
@@ -469,7 +473,7 @@ fun RouteScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            Text("Corredor de búsqueda", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.search_corridor), style = MaterialTheme.typography.labelMedium)
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -514,9 +518,9 @@ fun RouteScreen(
                     && !state.loading,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                if (state.loading) Text("Calculando ruta…")
-                else if (originLat != null && originLon != null) Text("Buscar desde mi ubicación")
-                else Text("Buscar ruta")
+                if (state.loading) Text(stringResource(R.string.calculating_route))
+                else if (originLat != null && originLon != null) Text(stringResource(R.string.search_from_my_location))
+                else Text(stringResource(R.string.search_route))
             }
 
             Spacer(Modifier.height(12.dp))
@@ -539,7 +543,11 @@ fun RouteScreen(
 
         if (hasResults) {
             Text(
-                "Ruta: ${formatDistance(state.routeDistance)} · ${formatDuration(state.routeDuration)}",
+                stringResource(
+                    R.string.route_summary,
+                    formatDistance(state.routeDistance),
+                    formatDuration(state.routeDuration)
+                ),
                 style = MaterialTheme.typography.bodyMedium
             )
 
@@ -556,7 +564,7 @@ fun RouteScreen(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(Modifier.width(6.dp))
-                    Text("Guardar ruta en favoritas")
+                    Text(stringResource(R.string.save_route_favorite))
                 }
             }
 
@@ -570,19 +578,19 @@ fun RouteScreen(
                 FilterChip(
                     selected = !showMap,
                     onClick = { showMap = false },
-                    label = { Text("Lista") }
+                    label = { Text(stringResource(R.string.list)) }
                 )
                 FilterChip(
                     selected = showMap,
                     onClick = { showMap = true },
-                    label = { Text("Mapa") }
+                    label = { Text(stringResource(R.string.map)) }
                 )
             }
 
             Spacer(Modifier.height(8.dp))
 
             // Filtro de número de estaciones más baratas
-            Text("Mostrar las más baratas", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.show_cheapest), style = MaterialTheme.typography.labelMedium)
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -591,7 +599,7 @@ fun RouteScreen(
                     FilterChip(
                         selected = mapStationLimit == limit,
                         onClick = { mapStationLimit = limit },
-                        label = { Text(if (limit == 0) "Todas" else "$limit") }
+                        label = { Text(if (limit == 0) stringResource(R.string.common_all_f) else "$limit") }
                     )
                 }
             }
@@ -599,14 +607,14 @@ fun RouteScreen(
             Spacer(Modifier.height(8.dp))
 
             Text(
-                "Estaciones en el corredor (${displayStations.size} de ${state.stations.size})",
+                stringResource(R.string.stations_in_corridor, displayStations.size, state.stations.size),
                 style = MaterialTheme.typography.titleMedium
             )
 
             Spacer(Modifier.height(4.dp))
 
             Text(
-                "Los servicios de evitación de peajes no están disponibles para España.",
+                stringResource(R.string.tolls_notice),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -677,7 +685,7 @@ private fun FavoriteRoutesCard(
 ) {
     GlassCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
-            Text("Rutas favoritas", style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.favorite_routes_title), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
             routes.forEachIndexed { index, route ->
                 Row(
@@ -703,7 +711,7 @@ private fun FavoriteRoutesCard(
                         )
                         route.waypointText?.takeIf { it.isNotBlank() }?.let { waypoint ->
                             Text(
-                                "Parada: $waypoint",
+                                stringResource(R.string.waypoint_stop, waypoint),
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 ),
@@ -715,7 +723,7 @@ private fun FavoriteRoutesCard(
                     IconButton(onClick = { onDelete(route) }) {
                         Icon(
                             imageVector = Icons.Default.Delete,
-                            contentDescription = "Eliminar ruta favorita"
+                            contentDescription = stringResource(R.string.delete_favorite_route)
                         )
                     }
                 }
@@ -754,7 +762,7 @@ private fun StationRouteCard(
                         Text(subtitle, style = MaterialTheme.typography.bodySmall)
                     }
                     Text(
-                        "a ${formatDistance(row.distanceMeters)} de la ruta",
+                        stringResource(R.string.distance_from_route, formatDistance(row.distanceMeters)),
                         style = MaterialTheme.typography.bodySmall.copy(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -763,13 +771,13 @@ private fun StationRouteCard(
                     // insertando la estación como waypoint en la ruta.
                     when {
                         row.detourLoading -> Text(
-                            "Calculando desvío…",
+                            stringResource(R.string.detour_calculating),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         )
                         row.detourFailed -> Text(
-                            "Desvío no disponible",
+                            stringResource(R.string.detour_unavailable),
                             style = MaterialTheme.typography.labelSmall.copy(
                                 color = MaterialTheme.colorScheme.error
                             )
@@ -777,9 +785,9 @@ private fun StationRouteCard(
                         row.detourMeters != null -> {
                             val extra = row.detourMeters
                             val text = if (extra < 1.0) {
-                                "En ruta · sin desvío"
+                                stringResource(R.string.on_route_no_detour)
                             } else {
-                                "Desvío ida y vuelta: ${formatDistance(extra)}"
+                                stringResource(R.string.round_trip_detour, formatDistance(extra))
                             }
                             Text(
                                 text,
@@ -807,13 +815,13 @@ private fun StationRouteCard(
                 ) {
                     Icon(
                         imageVector = Icons.Default.LocationOn,
-                        contentDescription = "Navegar"
+                        contentDescription = stringResource(R.string.common_navigate)
                     )
                 }
             }
 
             if (row.options.isEmpty()) {
-                Text("Sin opciones de combustible", style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.no_fuel_options), style = MaterialTheme.typography.bodySmall)
             } else {
                 row.options.forEach { option ->
                     Row(
@@ -823,7 +831,7 @@ private fun StationRouteCard(
                     ) {
                         Column {
                             Text(
-                                "${option.fuelName}",
+                                displayFuelName(option.fuelName, option.fuelType),
                                 style = MaterialTheme.typography.bodySmall
                             )
                             // Gasto estimado desde el origen: el conductor decide si
@@ -838,15 +846,22 @@ private fun StationRouteCard(
                             }
                             if (estimatedLiters != null && distanceToStation != null) {
                                 Text(
-                                    "≈ ${format(estimatedLiters, 1)} ${option.fuelType.energyUnit()} · " +
-                                        "${formatDistance(distanceToStation)} desde el origen",
+                                    stringResource(
+                                        R.string.estimated_from_origin,
+                                        format(estimatedLiters, 1),
+                                        option.fuelType.energyUnit(),
+                                        formatDistance(distanceToStation)
+                                    ),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 )
                                 Text(
-                                    "Consumo estimado ${format(consumption, 1)} " +
-                                        option.fuelType.consumptionUnit(),
+                                    stringResource(
+                                        R.string.estimated_consumption,
+                                        format(consumption, 1),
+                                        option.fuelType.consumptionUnit()
+                                    ),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -862,8 +877,12 @@ private fun StationRouteCard(
                                     detourMeters / 1000.0 * consumption / 100.0
                                 } else 0.0
                                 Text(
-                                    "Desvío: ${format(detourCost, 2)} € · " +
-                                        "${format(detourLiters, 2)} ${option.fuelType.energyUnit()}",
+                                    stringResource(
+                                        R.string.detour_cost_line,
+                                        format(detourCost, 2),
+                                        format(detourLiters, 2),
+                                        option.fuelType.energyUnit()
+                                    ),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -919,6 +938,14 @@ private fun RouteMapView(
         ?: stations.firstOrNull()?.station?.let { it.latitude to it.longitude }
         ?: (40.4168 to -3.7038)
 
+    // Textos de los marcadores del mapa, localizados según el idioma del dispositivo.
+    val originTitle = stringResource(R.string.origin_label)
+    val destinationTitle = stringResource(R.string.destination_label)
+    val stationMarkers = mutableListOf<RouteMapStationMarker>()
+    for (row in stations) {
+        stationMarkers.add(routeMapStationMarker(row))
+    }
+
     androidx.compose.ui.viewinterop.AndroidView(
         factory = { ctx ->
             org.osmdroid.config.Configuration.getInstance().userAgentValue = "FuelCompare/1.0"
@@ -936,7 +963,7 @@ private fun RouteMapView(
         },
         update = { mapView ->
             mapView.overlays.clear()
-            addRouteOverlays(mapView, stations, polyline)
+            addRouteOverlays(mapView, stationMarkers, polyline, originTitle, destinationTitle)
 
             // Ajustar el zoom a la ruta solo cuando cambia (no en cada recomposición).
             if (polyline.isNotEmpty() && mapView.tag != polyline) {
@@ -967,8 +994,10 @@ private fun RouteMapView(
 
 private fun addRouteOverlays(
     mapView: org.osmdroid.views.MapView,
-    stations: List<RouteStationRow>,
-    polyline: List<Pair<Double, Double>>
+    stationMarkers: List<RouteMapStationMarker>,
+    polyline: List<Pair<Double, Double>>,
+    originTitle: String,
+    destinationTitle: String
 ) {
     if (polyline.size >= 2) {
         val points = polyline.map { (lat, lon) ->
@@ -994,12 +1023,12 @@ private fun addRouteOverlays(
     }
 
     if (polyline.isNotEmpty()) {
-        addEndpointMarker(mapView, polyline.first(), "Origen", "#4CAF50")
-        addEndpointMarker(mapView, polyline.last(), "Destino", "#F44336")
+        addEndpointMarker(mapView, polyline.first(), originTitle, "#4CAF50")
+        addEndpointMarker(mapView, polyline.last(), destinationTitle, "#F44336")
     }
 
-    for (row in stations) {
-        addStationMarker(mapView, row)
+    for (marker in stationMarkers) {
+        addStationMarker(mapView, marker)
     }
 }
 
@@ -1029,26 +1058,46 @@ private fun addEndpointMarker(
     mapView.overlays.add(marker)
 }
 
+private data class RouteMapStationMarker(
+    val position: Pair<Double, Double>,
+    val title: String,
+    val snippet: String
+)
+
+// FC-033: los textos del marcador de estación se localizan con los helpers.
+@Composable
+private fun routeMapStationMarker(row: RouteStationRow): RouteMapStationMarker {
+    val stationNameFallback = stringResource(R.string.station_default_name)
+    val bestOption = row.options.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }
+    return if (bestOption == null) {
+        val name = row.station.brand?.takeIf { it.isNotBlank() } ?: stationNameFallback
+        RouteMapStationMarker(
+            position = row.station.latitude to row.station.longitude,
+            title = "${row.station.name} — $name",
+            snippet = name
+        )
+    } else {
+        val fuelName = displayFuelName(bestOption.fuelName, bestOption.fuelType)
+        val fuelLabel = fuelTypeLabel(bestOption.fuelType)
+        val priceText = "$fuelLabel ${pricePerUnit(bestOption.pricePerLiter, bestOption.fuelType)}"
+        val cost = bestOption.costPerKm?.let { " · ${format(it, 4)} €/km" }.orEmpty()
+        val snippet = "$fuelName · ${pricePerUnit(bestOption.pricePerLiter, bestOption.fuelType)}$cost"
+        RouteMapStationMarker(
+            position = row.station.latitude to row.station.longitude,
+            title = "${row.station.name} — $priceText",
+            snippet = snippet
+        )
+    }
+}
+
 private fun addStationMarker(
     mapView: org.osmdroid.views.MapView,
-    row: RouteStationRow
+    stationMarker: RouteMapStationMarker
 ) {
     val marker = org.osmdroid.views.overlay.Marker(mapView)
-    marker.position = org.osmdroid.util.GeoPoint(row.station.latitude, row.station.longitude)
-    val bestOption = row.options.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }
-    val priceText = if (bestOption != null) {
-        "${bestOption.fuelTypeLabel} ${pricePerUnit(bestOption.pricePerLiter, bestOption.fuelType)}"
-    } else {
-        row.station.brand ?: "Gasolinera"
-    }
-    marker.title = "${row.station.name} — $priceText"
-    marker.snippet = if (bestOption != null) {
-        val cost = bestOption.costPerKm?.let { " · ${format(it, 4)} €/km" }.orEmpty()
-        "${bestOption.fuelName} · " +
-            "${pricePerUnit(bestOption.pricePerLiter, bestOption.fuelType)}$cost"
-    } else {
-        row.station.brand ?: "Gasolinera"
-    }
+    marker.position = org.osmdroid.util.GeoPoint(stationMarker.position.first, stationMarker.position.second)
+    marker.title = stationMarker.title
+    marker.snippet = stationMarker.snippet
     marker.setAnchor(
         org.osmdroid.views.overlay.Marker.ANCHOR_CENTER,
         org.osmdroid.views.overlay.Marker.ANCHOR_BOTTOM
@@ -1081,11 +1130,11 @@ private fun fitRouteOnMap(
 }
 
 private fun format(value: Double, decimals: Int): String =
-    String.format(Locale.US, "%.${decimals}f", value)
+    String.format(Locale.getDefault(), "%.${decimals}f", value)
 
 private fun formatDistance(meters: Double): String {
     if (meters < 1000.0) return "${meters.toInt()} m"
-    return String.format("%.1f km", meters / 1000.0)
+    return String.format(Locale.getDefault(), "%.1f km", meters / 1000.0)
 }
 
 private fun formatDuration(seconds: Double): String {

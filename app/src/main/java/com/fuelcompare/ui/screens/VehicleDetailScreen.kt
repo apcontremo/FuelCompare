@@ -39,10 +39,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.fuelcompare.R
 import com.fuelcompare.data.remote.ConsumptionReference
 import com.fuelcompare.data.remote.displayLabel
 import com.fuelcompare.data.model.ConsumptionSource
@@ -50,17 +53,21 @@ import com.fuelcompare.data.model.Fuel
 import com.fuelcompare.data.model.FuelType
 import com.fuelcompare.data.model.Refuel
 import com.fuelcompare.ui.consumption
+import com.fuelcompare.ui.consumptionSourceLabel
 import com.fuelcompare.ui.consumptionUnit
 import com.fuelcompare.ui.dateLabel
+import com.fuelcompare.ui.displayFuelName
 import com.fuelcompare.ui.energy
 import com.fuelcompare.ui.energyUnit
-import com.fuelcompare.ui.labelEs
-import com.fuelcompare.ui.money
+import com.fuelcompare.ui.formatLocalizedNumber
+import com.fuelcompare.ui.fuelTypeLabel
+import com.fuelcompare.ui.localizedDatePattern
+import com.fuelcompare.ui.parseDateLabel
+import com.fuelcompare.ui.parseLocalizedDouble
 import com.fuelcompare.ui.theme.GlassCard
-import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Locale
 
+// FC-033: formularios, fechas, unidades y textos de detalle localizados.
 @Composable
 fun VehicleDetailScreen(
     padding: PaddingValues,
@@ -83,11 +90,11 @@ fun VehicleDetailScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack) {
-                    Icon(Icons.Default.ArrowBack, contentDescription = "Volver")
+                    Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.back))
                 }
                 Column {
                     Text(
-                        state.vehicle?.name ?: "Vehículo",
+                        state.vehicle?.name ?: stringResource(R.string.vehicle_default),
                         style = MaterialTheme.typography.titleLarge
                     )
                     state.vehicle?.let { vehicle ->
@@ -105,7 +112,7 @@ fun VehicleDetailScreen(
 
             if (!state.loading && state.fuels.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Sin combustibles. Añade el primero con el botón +.")
+                    Text(stringResource(R.string.no_fuels))
                 }
             } else {
                 LazyColumn(
@@ -133,7 +140,7 @@ fun VehicleDetailScreen(
             onClick = { showAddFuel = true },
             modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
         ) {
-            Icon(Icons.Default.Add, contentDescription = "Añadir combustible")
+            Icon(Icons.Default.Add, contentDescription = stringResource(R.string.add_fuel))
         }
     }
 
@@ -188,16 +195,16 @@ fun VehicleDetailScreen(
     confirmDeleteFuel?.let { fuel ->
         AlertDialog(
             onDismissRequest = { confirmDeleteFuel = null },
-            title = { Text("Eliminar combustible") },
-            text = { Text("Se eliminarán también sus repostajes. ¿Continuar?") },
+            title = { Text(stringResource(R.string.delete_fuel)) },
+            text = { Text(stringResource(R.string.delete_fuel_confirm)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteFuel(fuel)
                     confirmDeleteFuel = null
-                }) { Text("Eliminar") }
+                }) { Text(stringResource(R.string.common_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { confirmDeleteFuel = null }) { Text("Cancelar") }
+                TextButton(onClick = { confirmDeleteFuel = null }) { Text(stringResource(R.string.common_cancel)) }
             }
         )
     }
@@ -222,11 +229,14 @@ private fun FuelCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column {
-                    Text(fuel.name, style = MaterialTheme.typography.titleMedium)
-                    Text(fuel.type.labelEs(), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        displayFuelName(fuel.name, fuel.type),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                    Text(fuelTypeLabel(fuel.type), style = MaterialTheme.typography.bodySmall)
                 }
                 IconButton(onClick = onDeleteFuel) {
-                    Icon(Icons.Default.Delete, contentDescription = "Eliminar combustible")
+                    Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete_fuel))
                 }
             }
 
@@ -234,13 +244,14 @@ private fun FuelCard(
             val used = fuel.effectiveConsumption
             Spacer(Modifier.height(6.dp))
             Text(
-                used?.let { "Consumo usado: ${consumption(it, fuel.type)}" }
-                    ?: "Sin consumo configurado",
+                used?.let {
+                    stringResource(R.string.consumption_used, consumption(it, fuel.type))
+                } ?: stringResource(R.string.no_consumption),
                 style = MaterialTheme.typography.titleSmall
             )
             if (active == null && used != null) {
                 Text(
-                    "La fuente seleccionada no tiene valor; se usa otra como respaldo.",
+                    stringResource(R.string.source_fallback_note),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error
                 )
@@ -255,32 +266,32 @@ private fun FuelCard(
                     FilterChip(
                         selected = fuel.activeSource == source,
                         onClick = { onSetSource(source) },
-                        label = { Text(source.labelEs()) }
+                        label = { Text(consumptionSourceLabel(source)) }
                     )
                 }
             }
 
             Spacer(Modifier.height(8.dp))
             Text(
-                buildString {
-                    append("Referencia: ")
-                    append(fuel.referenceConsumption?.let { consumption(it, fuel.type) } ?: "—")
-                    append(" · Manual: ")
-                    append(fuel.manualConsumption?.let { consumption(it, fuel.type) } ?: "—")
-                    append(" · Calculado: ")
-                    append(fuel.calculatedConsumption?.let { consumption(it, fuel.type) } ?: "—")
-                },
+                stringResource(
+                    R.string.fuel_values_summary,
+                    fuel.referenceConsumption?.let { consumption(it, fuel.type) } ?: "—",
+                    fuel.manualConsumption?.let { consumption(it, fuel.type) } ?: "—",
+                    fuel.calculatedConsumption?.let { consumption(it, fuel.type) } ?: "—"
+                ),
                 style = MaterialTheme.typography.bodySmall
             )
             fuel.tankCapacityLiters?.let {
-                val label = if (fuel.type == FuelType.ELECTRIC) "Batería" else "Depósito"
+                val label = stringResource(
+                    if (fuel.type == FuelType.ELECTRIC) R.string.battery_label else R.string.tank_label
+                )
                 Text("$label: ${energy(it, fuel.type)}", style = MaterialTheme.typography.bodySmall)
             }
 
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = onEditManual) { Text("Consumo manual") }
-                OutlinedButton(onClick = onRestoreReference) { Text("Restaurar ref.") }
+                OutlinedButton(onClick = onEditManual) { Text(stringResource(R.string.manual_consumption)) }
+                OutlinedButton(onClick = onRestoreReference) { Text(stringResource(R.string.restore_reference)) }
             }
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
@@ -290,8 +301,11 @@ private fun FuelCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Repostajes (${refuels.size})", style = MaterialTheme.typography.titleSmall)
-                Button(onClick = onAddRefuel) { Text("Añadir") }
+                Text(
+                    pluralStringResource(R.plurals.refuels_count, refuels.size, refuels.size),
+                    style = MaterialTheme.typography.titleSmall
+                )
+                Button(onClick = onAddRefuel) { Text(stringResource(R.string.common_add)) }
             }
 
             refuels.take(5).forEach { refuel ->
@@ -311,7 +325,7 @@ private fun FuelCard(
                         }
                     }
                     IconButton(onClick = { onDeleteRefuel(refuel) }) {
-                        Icon(Icons.Default.Delete, contentDescription = "Eliminar repostaje")
+                        Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.delete_refuel))
                     }
                 }
             }
@@ -345,10 +359,10 @@ private fun AddFuelDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Añadir combustible") },
+        title = { Text(stringResource(R.string.add_fuel)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Tipo", style = MaterialTheme.typography.labelLarge)
+                Text(stringResource(R.string.type_label), style = MaterialTheme.typography.labelLarge)
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -357,7 +371,7 @@ private fun AddFuelDialog(
                         FilterChip(
                             selected = type == candidate,
                             onClick = { type = candidate },
-                            label = { Text(candidate.labelEs()) }
+                            label = { Text(fuelTypeLabel(candidate)) }
                         )
                     }
                 }
@@ -367,7 +381,7 @@ private fun AddFuelDialog(
                         reference = it
                         selectedReference = null
                     },
-                    label = { Text("Consumo referencia ${type.consumptionUnit()}") },
+                    label = { Text(stringResource(R.string.reference_consumption_unit, type.consumptionUnit())) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -380,12 +394,12 @@ private fun AddFuelDialog(
                     enabled = defaultQuery.isNotBlank(),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Buscar referencia")
+                    Text(stringResource(R.string.search_reference))
                 }
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    label = { Text("Buscar por marca/modelo") },
+                    label = { Text(stringResource(R.string.search_by_brand_model)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
                 )
                 Button(
@@ -394,12 +408,12 @@ private fun AddFuelDialog(
                         onSearchReference(searchQuery)
                     }
                 ) {
-                    Text("Buscar")
+                    Text(stringResource(R.string.common_search))
                 }
                 if (showReferenceSearch && searchQuery.isNotBlank()) {
                     when {
                         referenceLoading -> Text(
-                            "Buscando en la base de datos del IDAE…",
+                            stringResource(R.string.searching_idae),
                             style = MaterialTheme.typography.bodySmall
                         )
                         referenceError != null -> Text(
@@ -412,7 +426,7 @@ private fun AddFuelDialog(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    "Resultados online para '$searchQuery'",
+                                    stringResource(R.string.results_online_for, searchQuery),
                                     style = MaterialTheme.typography.labelSmall
                                 )
                                 referenceResults.take(8).forEach { ref ->
@@ -421,7 +435,7 @@ private fun AddFuelDialog(
                                     TextButton(
                                         onClick = {
                                             selectedReference = ref
-                                            reference = ref.averageConsumption?.toString() ?: ""
+                                            reference = formatLocalizedNumber(ref.averageConsumption)
                                             type = ref.fuelType
                                             showReferenceSearch = false
                                         }
@@ -435,7 +449,7 @@ private fun AddFuelDialog(
                             }
                         }
                         else -> Text(
-                            "No se encontraron resultados para '$searchQuery'. Prueba con marca y modelo (p. ej. Peugeot 208).",
+                            stringResource(R.string.no_reference_results, searchQuery),
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -443,7 +457,7 @@ private fun AddFuelDialog(
                 OutlinedTextField(
                     value = manual,
                     onValueChange = { manual = it },
-                    label = { Text("Consumo manual ${type.consumptionUnit()}") },
+                    label = { Text(stringResource(R.string.manual_consumption_unit, type.consumptionUnit())) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 OutlinedTextField(
@@ -451,8 +465,11 @@ private fun AddFuelDialog(
                     onValueChange = { tank = it },
                     label = {
                         Text(
-                            if (type == FuelType.ELECTRIC) "Batería (${type.energyUnit()}, opcional)"
-                            else "Depósito (${type.energyUnit()}, opcional)"
+                            stringResource(
+                                if (type == FuelType.ELECTRIC) R.string.battery_optional
+                                else R.string.tank_optional,
+                                type.energyUnit()
+                            )
                         )
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
@@ -470,10 +487,10 @@ private fun AddFuelDialog(
                         selectedReference
                     )
                 }
-            ) { Text("Guardar") }
+            ) { Text(stringResource(R.string.common_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 }
@@ -492,37 +509,43 @@ private fun AddRefuelDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Repostaje · ${fuel.name}") },
+        title = { Text(stringResource(R.string.refuel_title, displayFuelName(fuel.name, fuel.type))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(
                     value = date,
                     onValueChange = { date = it },
-                    label = { Text("Fecha (dd/MM/yyyy)") }
+                    label = { Text(stringResource(R.string.date_label_hint, localizedDatePattern())) }
                 )
                 OutlinedTextField(
                     value = litersText,
                     onValueChange = { litersText = it },
                     label = {
-                        Text(if (fuel.type == FuelType.ELECTRIC) "${fuel.type.energyUnit()}*" else "Litros*")
+                        Text(
+                            if (fuel.type == FuelType.ELECTRIC) "${fuel.type.energyUnit()}*"
+                            else stringResource(R.string.liters_required)
+                        )
                     },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it },
-                    label = { Text("Importe (€)") },
+                    label = { Text(stringResource(R.string.amount_euros)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 OutlinedTextField(
                     value = kmText,
                     onValueChange = { kmText = it },
-                    label = { Text("Km desde el último repostaje*") },
+                    label = { Text(stringResource(R.string.km_since_last)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal)
                 )
                 Text(
-                    "El consumo se calcula automáticamente: " +
-                        "(${if (fuel.type == FuelType.ELECTRIC) "kWh" else "litros"} / km) × 100",
+                    stringResource(
+                        R.string.consumption_calc_note,
+                        if (fuel.type == FuelType.ELECTRIC) fuel.type.energyUnit()
+                        else stringResource(R.string.liters_word)
+                    ),
                     style = MaterialTheme.typography.bodySmall
                 )
             }
@@ -536,17 +559,17 @@ private fun AddRefuelDialog(
                     val kmValue = parseNullableDouble(kmText)
                     if (litersValue != null && kmValue != null) {
                         onConfirm(
-                            parseDate(date) ?: today,
+                            parseDateLabel(date) ?: today,
                             litersValue,
                             parseNullableDouble(amountText),
                             kmValue
                         )
                     }
                 }
-            ) { Text("Guardar") }
+            ) { Text(stringResource(R.string.common_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 }
@@ -558,15 +581,18 @@ private fun EditManualDialog(
     onConfirm: (Double) -> Unit
 ) {
     var value by remember {
-        mutableStateOf(fuel.manualConsumption?.toString()?.replace('.', ',') ?: "")
+        mutableStateOf(formatLocalizedNumber(fuel.manualConsumption))
     }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Consumo manual · ${fuel.name}") },
+        title = { Text(stringResource(R.string.manual_consumption_title, displayFuelName(fuel.name, fuel.type))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Referencia: " + (fuel.referenceConsumption?.let { consumption(it, fuel.type) } ?: "—"),
+                    stringResource(
+                        R.string.reference_prefix,
+                        fuel.referenceConsumption?.let { consumption(it, fuel.type) } ?: "—"
+                    ),
                     style = MaterialTheme.typography.bodySmall
                 )
                 OutlinedTextField(
@@ -583,23 +609,16 @@ private fun EditManualDialog(
                 onClick = {
                     parseNullableDouble(value)?.let(onConfirm)
                 }
-            ) { Text("Guardar") }
+            ) { Text(stringResource(R.string.common_save)) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancelar") }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
 }
 
 private fun parseNullableDouble(raw: String): Double? =
-    raw.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it > 0.0 }
+    parseLocalizedDouble(raw)?.takeIf { it > 0.0 }
 
 private fun todayMillis(): Long = Calendar.getInstance().timeInMillis
 
-private fun parseDate(raw: String): Long? = try {
-    val format = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault())
-    format.isLenient = false
-    format.parse(raw)?.time
-} catch (_: Exception) {
-    null
-}
