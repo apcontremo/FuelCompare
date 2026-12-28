@@ -17,10 +17,13 @@ interface SettingsRepository {
     suspend fun setRadiusKm(radiusKm: Int)
     fun observeCorridorMeters(): Flow<Int>
     suspend fun setCorridorMeters(meters: Int)
+    fun observeTransferBluetoothMode(): Flow<Boolean>
+    suspend fun setTransferBluetoothMode(enabled: Boolean)
 
     companion object {
         const val KEY_RADIUS_KM = "home_radius_km"
         const val KEY_CORRIDOR_METERS = "route_corridor_meters"
+        const val KEY_TRANSFER_BLUETOOTH_MODE = "transfer_bluetooth_mode"
         const val DEFAULT_RADIUS_KM = 10
         const val DEFAULT_CORRIDOR_METERS = 2000
         val ALLOWED_RADIUS_KM = setOf(5, 10, 20)
@@ -59,5 +62,17 @@ class SettingsRepositoryImpl @Inject constructor(
         if (meters in SettingsRepository.ALLOWED_CORRIDOR_METERS) {
             appSettingsDao.put(AppSetting(SettingsRepository.KEY_CORRIDOR_METERS, meters.toString()))
         }
+    }
+
+    // FC-038: recuerda si la última vez se eligió Bluetooth en Transferencia,
+    // para no volver a Wi-Fi tras rotar la pantalla o cambiar de permisos.
+    override fun observeTransferBluetoothMode(): Flow<Boolean> =
+        appSettingsDao.observe(SettingsRepository.KEY_TRANSFER_BLUETOOTH_MODE)
+            .map { it == "true" }
+
+    override suspend fun setTransferBluetoothMode(enabled: Boolean) {
+        appSettingsDao.put(
+            AppSetting(SettingsRepository.KEY_TRANSFER_BLUETOOTH_MODE, enabled.toString())
+        )
     }
 }

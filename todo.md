@@ -18,9 +18,16 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-039**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-040**.
 
 ## Pendientes (por prioridad)
+
+### FC-039 — Aviso de nueva versión en Info
+
+Al detectar que hay una versión más reciente del APK (por ejemplo comparando
+`versionName` con una versión remota o con la versión del build que lo genera),
+la pantalla **Info** debe mostrar una tarjeta/aviso que indique que hay una
+nueva versión y liste las nuevas funcionalidades de esa versión.
 
 ### FC-028 — Corrección de pantallas y formularios
 
@@ -31,28 +38,6 @@ se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
 - Cuando aparece más de un coche (selección de vehículo en Hoy/Ruta: preselección,
   filtros y cálculo por vehículo).
 
-### FC-038 — Transferencia directa por Bluetooth
-
-Añadir Bluetooth (RFCOMM) como transporte alternativo a la transferencia directa
-Wi-Fi/NSD de FC-032, pensado para usar la app fuera de casa sin depender de una
-red Wi-Fi ni de un punto de acceso compartido.
-
-Alcance:
-- Reutilizar el JSON v1, la validación, la deduplicación de FC-026 y la tarjeta
-  de transferencia de Info, añadiendo Bluetooth como modo de envío/recepción.
-- Permisos de Bluetooth (incluido Android 12+: `BLUETOOTH_SCAN`/`BLUETOOTH_CONNECT`
-  y compatibilidad con versiones anteriores), activar Bluetooth y hacer
-  detectable el móvil origen.
-- Descubrir/seleccionar el dispositivo destino, emparejar si es necesario,
-  mostrar progreso y errores claros, y manejar cancelación/desconexión.
-- Mantener Wi-Fi/NSD y la dirección manual como alternativas.
-- Tests del protocolo/transporte y verificación real entre dos móviles; textos
-  en los 8 idiomas disponibles y documentación de limitaciones (permisos,
-  emparejamiento, tamaño de la copia y velocidad).
-
-No implementado todavía: queda apuntado para cuando haya disponibilidad para
-desarrollarlo y probarlo entre dos dispositivos.
-
 ## Historial
 
-El último ticket cerrado es **FC-032** (transferencia directa móvil a móvil por Wi-Fi local/NSD, incluida en la versión **1.0**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-038** (transferencia directa móvil a móvil por Bluetooth RFCOMM, incluida en la versión **1.0**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.

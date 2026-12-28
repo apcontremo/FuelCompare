@@ -370,4 +370,30 @@
         <item quantity="one">Result (%d)</item>
         <item quantity="other">Results (%d)</item>
     </plurals>
+    <string name="transfer_transport_wifi">Wi-Fi</string>
+    <string name="transfer_transport_bluetooth">Bluetooth</string>
+    <string name="transfer_bluetooth_description">Send the backup directly over Bluetooth, with no Wi-Fi or computer. Both phones must have Bluetooth on; the sending phone will ask to be made visible and, the first time, to pair.</string>
+    <string name="transfer_bluetooth_discoverable_hint">This phone is visible over Bluetooth. On the other phone, tap “Receive from another phone” and pick it from the list; if it does not appear, try again.</string>
+    <string name="transfer_bluetooth_waiting_peer">Waiting for the receiving phone to connect over Bluetooth…</string>
+    <string name="transfer_bluetooth_searching">Searching for phones over Bluetooth…</string>
+    <string name="transfer_bluetooth_search_finished">Bluetooth search finished.</string>
+    <string name="transfer_bluetooth_no_devices">No phone found. Check that the sending phone has Bluetooth on and is visible, and that both phones are close together.</string>
+    <string name="transfer_bluetooth_device_hint">Select the sending phone, enter the code it shows and tap Connect. The first time, accept pairing on both phones.</string>
+    <string name="transfer_bluetooth_pairing_hint">This phone is not paired yet: Android will ask to pair when connecting. Accept the prompt on both phones.</string>
+    <string name="transfer_bluetooth_device_bonded">%1$s (paired)</string>
+    <string name="transfer_bluetooth_scan_again">Search again</string>
+    <string name="transfer_bluetooth_receiving">Connecting and receiving the backup over Bluetooth…</string>
+    <string name="transfer_bluetooth_sending_progress">Sending backup… %1$d %%</string>
+    <string name="transfer_bluetooth_receiving_progress">Receiving backup… %1$d %%</string>
+    <string name="transfer_bluetooth_cancel_receive">Cancel receiving</string>
+    <string name="transfer_bluetooth_permission_denied">Bluetooth permissions (and location on Android 11 or earlier) are required to find and connect devices.</string>
+    <string name="transfer_bluetooth_unavailable">Bluetooth is not available on this device.</string>
+    <string name="transfer_bluetooth_enable_required">Turn on Bluetooth to continue.</string>
+    <string name="transfer_bluetooth_discoverable_denied">Without Bluetooth visibility the other phone cannot find this one. Try again and accept the prompt.</string>
+    <string name="transfer_bluetooth_discovery_failed">Could not start the Bluetooth search. Check that Bluetooth is on and try again.</string>
+    <string name="transfer_bluetooth_bad_code">The code does not match or the sending phone is no longer waiting. Check the code and try again.</string>
+    <string name="transfer_bluetooth_connection_error">Could not connect over Bluetooth. Check that both phones are close, with Bluetooth on and paired, and try again.</string>
+    <string name="transfer_bluetooth_pairing_failed">Could not pair the phones over Bluetooth. Accept the pairing prompt on both phones and try again.</string>
+    <string name="transfer_bluetooth_cancelled">Bluetooth transfer cancelled.</string>
+    <string name="transfer_bluetooth_open_settings">Open permission settings</string>
 </resources>

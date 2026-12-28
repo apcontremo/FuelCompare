@@ -42,7 +42,8 @@ APK compilado (debug): `app/build/outputs/apk/debug/app-debug.apk` (lo genera
   propios, nube ni cookies de seguimiento), copia de seguridad JSON
   (exportar/importar datos entre dispositivos vía archivo portable) y
   transferencia directa entre móviles por Wi-Fi local/NSD con código de 6
-  dígitos o dirección manual (FC-032).
+  dígitos o dirección manual (FC-032) y por Bluetooth RFCOMM sin necesidad de
+  red Wi-Fi (FC-038).
 
 ## Idiomas
 

@@ -370,4 +370,30 @@
         <item quantity="one">Emaitza (%d)</item>
         <item quantity="other">Emaitzak (%d)</item>
     </plurals>
+    <string name="transfer_transport_wifi">Wi-Fi</string>
+    <string name="transfer_transport_bluetooth">Bluetooth</string>
+    <string name="transfer_bluetooth_description">Bidali segurtasun-kopia zuzenean Bluetooth bidez, Wi-Fi edo ordenagailurik gabe. Bi mugikorrek Bluetooth aktibatuta eduki behar dute; lehenengoan ikusgai jartzeko eskatuko da eta, lehen aldian, parekatzeko.</string>
+    <string name="transfer_bluetooth_discoverable_hint">Mugikor hau Bluetooth bidez ikusgai dago. Bestean, sakatu «Beste mugikor batetik jaso» eta aukeratu zerrendatik; ez bada agertzen, saiatu berriro.</string>
+    <string name="transfer_bluetooth_waiting_peer">Helmugako mugikorra Bluetooth bidez konektatzeko zain…</string>
+    <string name="transfer_bluetooth_searching">Mugikorrak Bluetooth bidez bilatzen…</string>
+    <string name="transfer_bluetooth_search_finished">Bluetooth bilaketa amaitu da.</string>
+    <string name="transfer_bluetooth_no_devices">Ez da mugikorrik aurkitu. Egiaztatu jatorrizko mugikorraren Bluetootha aktibatuta eta ikusgai dagoela, eta biak gertu daudela.</string>
+    <string name="transfer_bluetooth_device_hint">Hautatu jatorrizko mugikorra, idatzi erakusten duen kodea eta sakatu Konektatu. Lehen aldian, onartu parekatzea bi mugikorretan.</string>
+    <string name="transfer_bluetooth_pairing_hint">Mugikor hau ez dago parekatuta: Android-ek parekatzeko eskatuko du konektatzean. Onartu abisua bi mugikorretan.</string>
+    <string name="transfer_bluetooth_device_bonded">%1$s (parekatuta)</string>
+    <string name="transfer_bluetooth_scan_again">Bilatu berriro</string>
+    <string name="transfer_bluetooth_receiving">Bluetooth bidez konektatu eta kopia jasotzen…</string>
+    <string name="transfer_bluetooth_sending_progress">Kopia bidaltzen… %1$d %%</string>
+    <string name="transfer_bluetooth_receiving_progress">Kopia jasotzen… %1$d %%</string>
+    <string name="transfer_bluetooth_cancel_receive">Utzi jasotzeari</string>
+    <string name="transfer_bluetooth_permission_denied">Bluetooth baimenak behar dira (eta kokapena Android 11 edo lehenago) gailuak aurkitu eta konektatzeko.</string>
+    <string name="transfer_bluetooth_unavailable">Gailu honek ez du Bluetooth erabilgarririk.</string>
+    <string name="transfer_bluetooth_enable_required">Aktibatu Bluetootha jarraitzeko.</string>
+    <string name="transfer_bluetooth_discoverable_denied">Bluetooth ikusgaitasunik gabe ezingo du beste mugikorrak hau aurkitu. Saiatu berriro eta onartu abisua.</string>
+    <string name="transfer_bluetooth_discovery_failed">Ezin izan da Bluetooth bidezko bilaketa hasi. Egiaztatu aktibatuta dagoela eta saiatu berriro.</string>
+    <string name="transfer_bluetooth_bad_code">Kodea ez dator bat edo jatorrizko mugikorra ez dago jada zain. Egiaztatu kodea eta saiatu berriro.</string>
+    <string name="transfer_bluetooth_connection_error">Ezin izan da Bluetooth bidez konektatu. Egiaztatu biak gertu daudela, Bluetootha aktibatuta eta parekatuta, eta saiatu berriro.</string>
+    <string name="transfer_bluetooth_pairing_failed">Ezin izan dira mugikorrak Bluetooth bidez parekatu. Onartu parekatze-abisua bi mugikorretan eta saiatu berriro.</string>
+    <string name="transfer_bluetooth_cancelled">Bluetooth bidezko transferentzia bertan behera utzi da.</string>
+    <string name="transfer_bluetooth_open_settings">Ireki baimenen ezarpenak</string>
 </resources>

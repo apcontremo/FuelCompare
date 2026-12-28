@@ -370,4 +370,30 @@
         <item quantity="one">Résultat (%d)</item>
         <item quantity="other">Résultats (%d)</item>
     </plurals>
+    <string name="transfer_transport_wifi">Wi-Fi</string>
+    <string name="transfer_transport_bluetooth">Bluetooth</string>
+    <string name="transfer_bluetooth_description">Envoie la sauvegarde directement par Bluetooth, sans Wi-Fi ni ordinateur. Les deux téléphones doivent avoir le Bluetooth activé ; sur le premier, il sera demandé de le rendre visible et, la première fois, de l\'associer.</string>
+    <string name="transfer_bluetooth_discoverable_hint">Ce téléphone est visible en Bluetooth. Sur l\'autre, appuie sur « Recevoir d\'un autre téléphone » et choisis-le dans la liste ; s\'il n\'apparaît pas, réessaie.</string>
+    <string name="transfer_bluetooth_waiting_peer">En attente de la connexion du téléphone destinataire en Bluetooth…</string>
+    <string name="transfer_bluetooth_searching">Recherche de téléphones en Bluetooth…</string>
+    <string name="transfer_bluetooth_search_finished">Recherche Bluetooth terminée.</string>
+    <string name="transfer_bluetooth_no_devices">Aucun téléphone trouvé. Vérifie que le Bluetooth du téléphone source est activé et visible, et que les deux appareils sont proches.</string>
+    <string name="transfer_bluetooth_device_hint">Sélectionne le téléphone source, saisis le code affiché et appuie sur Connecter. La première fois, accepte l\'association sur les deux téléphones.</string>
+    <string name="transfer_bluetooth_pairing_hint">Ce téléphone n\'est pas encore associé : Android demandera de l\'associer lors de la connexion. Accepte l\'invite sur les deux téléphones.</string>
+    <string name="transfer_bluetooth_device_bonded">%1$s (associé)</string>
+    <string name="transfer_bluetooth_scan_again">Rechercher à nouveau</string>
+    <string name="transfer_bluetooth_receiving">Connexion et réception de la sauvegarde en Bluetooth…</string>
+    <string name="transfer_bluetooth_sending_progress">Envoi de la sauvegarde… %1$d %%</string>
+    <string name="transfer_bluetooth_receiving_progress">Réception de la sauvegarde… %1$d %%</string>
+    <string name="transfer_bluetooth_cancel_receive">Annuler la réception</string>
+    <string name="transfer_bluetooth_permission_denied">Les autorisations Bluetooth (et de localisation sur Android 11 ou antérieur) sont nécessaires pour trouver et connecter des appareils.</string>
+    <string name="transfer_bluetooth_unavailable">Bluetooth n\'est pas disponible sur cet appareil.</string>
+    <string name="transfer_bluetooth_enable_required">Active le Bluetooth pour continuer.</string>
+    <string name="transfer_bluetooth_discoverable_denied">Sans visibilité Bluetooth, l\'autre téléphone ne pourra pas trouver celui-ci. Réessaie et accepte l\'invite.</string>
+    <string name="transfer_bluetooth_discovery_failed">Impossible de lancer la recherche Bluetooth. Vérifie qu\'il est activé et réessaie.</string>
+    <string name="transfer_bluetooth_bad_code">Le code ne correspond pas ou le téléphone source n\'attend plus. Vérifie le code et réessaie.</string>
+    <string name="transfer_bluetooth_connection_error">Impossible de se connecter en Bluetooth. Vérifie que les deux téléphones sont proches, avec le Bluetooth activé et associés, puis réessaie.</string>
+    <string name="transfer_bluetooth_pairing_failed">Impossible d\'associer les téléphones en Bluetooth. Accepte l\'invite d\'association sur les deux téléphones et réessaie.</string>
+    <string name="transfer_bluetooth_cancelled">Transfert Bluetooth annulé.</string>
+    <string name="transfer_bluetooth_open_settings">Ouvrir les paramètres d\'autorisations</string>
 </resources>

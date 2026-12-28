@@ -10,6 +10,12 @@ import com.fuelcompare.data.backup.AndroidBackupTextProvider
 import com.fuelcompare.data.backup.BackupCodec
 import com.fuelcompare.data.backup.BackupDecodeResult
 import com.fuelcompare.data.repository.BackupRepository
+import com.fuelcompare.data.repository.SettingsRepository
+import com.fuelcompare.data.transfer.BackupBluetoothClient
+import com.fuelcompare.data.transfer.BackupBluetoothDevice
+import com.fuelcompare.data.transfer.BackupBluetoothDiscovery
+import com.fuelcompare.data.transfer.BackupBluetoothException
+import com.fuelcompare.data.transfer.BackupBluetoothServer
 import com.fuelcompare.data.transfer.BackupNsdDiscovery
 import com.fuelcompare.data.transfer.BackupNsdRegistrar
 import com.fuelcompare.data.transfer.BackupTransferClient
@@ -48,6 +54,15 @@ data class TransferUiState(
     val discovering: Boolean = false,
     val devices: List<BackupTransferDevice> = emptyList(),
     val receiving: Boolean = false,
+    // FC-038: modo de transporte elegido (persistido en ajustes).
+    val bluetoothMode: Boolean = false,
+    val bluetoothSending: Boolean = false,
+    val bluetoothSendCode: String? = null,
+    val bluetoothDiscovering: Boolean = false,
+    val bluetoothScanning: Boolean = false,
+    val bluetoothDevices: List<BackupBluetoothDevice> = emptyList(),
+    val bluetoothReceiving: Boolean = false,
+    val bluetoothProgress: Int? = null,
     val message: String? = null,
     val error: String? = null
 )
@@ -57,10 +72,12 @@ private class BackupDecodeException(message: String) : Exception(message)
 // FC-026: exporta e importa la copia de seguridad en JSON portable vía SAF.
 // FC-032: transferencia directa móvil-a-móvil por red local (servidor HTTP temporal + NSD).
 // FC-033: mensajes y validaciones localizados con recursos y AndroidBackupTextProvider.
+// FC-038: transferencia directa alternativa por Bluetooth RFCOMM con código de 6 dígitos.
 @HiltViewModel
 class InfoViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val backupRepository: BackupRepository
+    private val backupRepository: BackupRepository,
+    private val settingsRepository: SettingsRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(InfoUiState())
@@ -69,10 +86,42 @@ class InfoViewModel @Inject constructor(
     private val _transferState = MutableStateFlow(TransferUiState())
     val transferState: StateFlow<TransferUiState> = _transferState.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            settingsRepository.observeTransferBluetoothMode().collect { enabled ->
+                _transferState.update { current ->
+                    val bluetoothActive = current.bluetoothSending ||
+                        current.bluetoothDiscovering || current.bluetoothReceiving
+                    if (bluetoothActive) current else current.copy(bluetoothMode = enabled)
+                }
+            }
+        }
+    }
+
+    // FC-038: conserva el modo Wi-Fi/Bluetooth al rotar, cambiar de pestaña o
+    // volver de los ajustes de permisos (que pueden recrear la actividad).
+    fun setTransferBluetoothMode(enabled: Boolean) {
+        val current = _transferState.value
+        if (current.bluetoothSending || current.bluetoothDiscovering ||
+            current.bluetoothReceiving
+        ) {
+            return
+        }
+        _transferState.update { it.copy(bluetoothMode = enabled) }
+        viewModelScope.launch {
+            settingsRepository.setTransferBluetoothMode(enabled)
+        }
+    }
+
     private var transferServer: BackupTransferServer? = null
     private var nsdRegistrar: BackupNsdRegistrar? = null
     private var nsdDiscovery: BackupNsdDiscovery? = null
     private var sendJob: Job? = null
+    private var bluetoothServer: BackupBluetoothServer? = null
+    private var bluetoothDiscovery: BackupBluetoothDiscovery? = null
+    private var bluetoothClient: BackupBluetoothClient? = null
+    private var bluetoothSendJob: Job? = null
+    private var bluetoothReceiveJob: Job? = null
 
     fun exportTo(uri: Uri, includeDiscounts: Boolean, includeSettings: Boolean) {
         viewModelScope.launch {
@@ -133,7 +182,12 @@ class InfoViewModel @Inject constructor(
     }
 
     fun startSendTransfer(includeDiscounts: Boolean, includeSettings: Boolean) {
-        if (_transferState.value.receiving) return
+        val current = _transferState.value
+        if (current.receiving || current.bluetoothSending || current.bluetoothDiscovering ||
+            current.bluetoothReceiving
+        ) {
+            return
+        }
         stopSendTransfer()
         stopReceiveDiscovery()
         _transferState.update {
@@ -254,13 +308,21 @@ class InfoViewModel @Inject constructor(
 
     /** Detiene el anuncio/búsqueda local si el usuario sale de la pantalla Info. */
     fun onScreenDisposed() {
-        if (_transferState.value.sending) stopSendTransfer()
-        if (_transferState.value.discovering) stopReceiveDiscovery()
+        val current = _transferState.value
+        if (current.sending) stopSendTransfer()
+        if (current.discovering) stopReceiveDiscovery()
+        if (current.bluetoothSending) stopBluetoothSend()
+        if (current.bluetoothDiscovering) stopBluetoothDiscovery()
+        if (current.bluetoothReceiving) cancelBluetoothReceive()
     }
 
     fun startReceiveDiscovery() {
         val current = _transferState.value
-        if (current.sending || current.receiving) return
+        if (current.sending || current.receiving || current.bluetoothSending ||
+            current.bluetoothDiscovering || current.bluetoothReceiving
+        ) {
+            return
+        }
         stopReceiveDiscovery()
         _transferState.update {
             it.copy(
@@ -306,6 +368,364 @@ class InfoViewModel @Inject constructor(
         }
     }
 
+    // FC-038: envío por Bluetooth RFCOMM. El móvil origen queda a la escucha
+    // con el código de 6 dígitos y entrega la copia una sola vez.
+    fun startBluetoothSend(includeDiscounts: Boolean, includeSettings: Boolean) {
+        val current = _transferState.value
+        if (current.sending || current.discovering || current.receiving ||
+            current.bluetoothSending || current.bluetoothDiscovering ||
+            current.bluetoothReceiving
+        ) {
+            return
+        }
+        _transferState.update {
+            it.copy(
+                bluetoothMode = true,
+                bluetoothSending = true,
+                bluetoothSendCode = null,
+                bluetoothProgress = null,
+                message = null,
+                error = null
+            )
+        }
+        bluetoothSendJob = viewModelScope.launch {
+            var server: BackupBluetoothServer? = null
+            try {
+                val json = encodeBackup(includeDiscounts, includeSettings)
+                if (!isActive) return@launch
+                val payload = json.toByteArray(Charsets.UTF_8)
+                if (payload.size > BackupTransferProtocol.MAX_BACKUP_BYTES) {
+                    _transferState.update {
+                        it.copy(
+                            bluetoothSending = false,
+                            bluetoothSendCode = null,
+                            bluetoothProgress = null,
+                            error = context.getString(R.string.transfer_too_large)
+                        )
+                    }
+                    return@launch
+                }
+                val token = BackupTransferProtocol.generateCode()
+                _transferState.update {
+                    if (it.bluetoothSending) it.copy(bluetoothSendCode = token) else it
+                }
+                val newServer = BackupBluetoothServer(
+                    context = context,
+                    payload = payload,
+                    token = token,
+                    onProgress = { sent, total -> updateBluetoothProgress(sent, total) }
+                )
+                server = newServer
+                bluetoothServer = newServer
+                val served = withContext(Dispatchers.IO) { newServer.serve() }
+                if (bluetoothServer !== newServer) return@launch
+                bluetoothServer = null
+                if (served) {
+                    _transferState.update {
+                        it.copy(
+                            bluetoothSending = false,
+                            bluetoothSendCode = null,
+                            bluetoothProgress = null,
+                            message = context.getString(R.string.transfer_sent_ok)
+                        )
+                    }
+                } else if (isActive) {
+                    _transferState.update {
+                        it.copy(
+                            bluetoothSending = false,
+                            bluetoothSendCode = null,
+                            bluetoothProgress = null,
+                            error = context.getString(
+                                R.string.transfer_bluetooth_connection_error
+                            )
+                        )
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: BackupBluetoothException) {
+                if (server == null || bluetoothServer === server) {
+                    bluetoothServer = null
+                    _transferState.update {
+                        it.copy(
+                            bluetoothSending = false,
+                            bluetoothSendCode = null,
+                            bluetoothProgress = null,
+                            error = bluetoothErrorMessage(e)
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                if (server == null || bluetoothServer === server) {
+                    bluetoothServer = null
+                    _transferState.update {
+                        it.copy(
+                            bluetoothSending = false,
+                            bluetoothSendCode = null,
+                            bluetoothProgress = null,
+                            error = context.getString(
+                                R.string.transfer_send_failed,
+                                e.message ?: context.getString(R.string.common_unknown)
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun stopBluetoothSend() {
+        bluetoothSendJob?.cancel()
+        bluetoothSendJob = null
+        val server = bluetoothServer
+        bluetoothServer = null
+        server?.stop()
+        _transferState.update {
+            it.copy(
+                bluetoothSending = false,
+                bluetoothSendCode = null,
+                bluetoothProgress = null,
+                message = null,
+                error = null
+            )
+        }
+    }
+
+    // FC-038: descubrimiento de móviles Bluetooth cercanos (emparejados y nuevos).
+    fun startBluetoothDiscovery() {
+        val current = _transferState.value
+        if (current.sending || current.discovering || current.receiving ||
+            current.bluetoothSending || current.bluetoothReceiving
+        ) {
+            return
+        }
+        stopBluetoothDiscovery()
+        _transferState.update {
+            it.copy(
+                bluetoothMode = true,
+                bluetoothDiscovering = true,
+                bluetoothScanning = true,
+                bluetoothDevices = emptyList(),
+                bluetoothProgress = null,
+                message = null,
+                error = null
+            )
+        }
+        var discovery: BackupBluetoothDiscovery? = null
+        discovery = BackupBluetoothDiscovery(
+            context = context,
+            onDevicesChanged = { devices ->
+                _transferState.update { state ->
+                    if (state.bluetoothDiscovering && bluetoothDiscovery === discovery) {
+                        state.copy(bluetoothDevices = devices)
+                    } else {
+                        state
+                    }
+                }
+            },
+            onScanningChanged = { scanning ->
+                _transferState.update { state ->
+                    if (state.bluetoothDiscovering && bluetoothDiscovery === discovery) {
+                        state.copy(bluetoothScanning = scanning)
+                    } else {
+                        state
+                    }
+                }
+            },
+            onError = {
+                if (bluetoothDiscovery === discovery) {
+                    bluetoothDiscovery = null
+                    discovery?.stop()
+                    _transferState.update {
+                        it.copy(
+                            bluetoothDiscovering = false,
+                            bluetoothScanning = false,
+                            bluetoothDevices = emptyList(),
+                            error = context.getString(
+                                R.string.transfer_bluetooth_discovery_failed
+                            )
+                        )
+                    }
+                }
+            }
+        )
+        bluetoothDiscovery = discovery
+        discovery.start()
+    }
+
+    fun stopBluetoothDiscovery() {
+        val discovery = bluetoothDiscovery
+        bluetoothDiscovery = null
+        discovery?.stop()
+        _transferState.update {
+            if (it.bluetoothDiscovering || it.bluetoothScanning) {
+                it.copy(
+                    bluetoothDiscovering = false,
+                    bluetoothScanning = false,
+                    bluetoothDevices = emptyList()
+                )
+            } else {
+                it
+            }
+        }
+    }
+
+    // FC-038: conexión al móvil origen por Bluetooth y descarga/importación.
+    fun connectBluetoothDevice(device: BackupBluetoothDevice, code: String) {
+        val token = code.trim()
+        if (token.length != BackupTransferProtocol.CODE_LENGTH || !token.all(Char::isDigit)) {
+            _transferState.update {
+                it.copy(error = context.getString(R.string.transfer_invalid_code))
+            }
+            return
+        }
+        val current = _transferState.value
+        if (current.receiving || current.sending || current.bluetoothSending ||
+            current.bluetoothReceiving || current.discovering
+        ) {
+            return
+        }
+        stopBluetoothDiscovery()
+        _transferState.update {
+            it.copy(
+                bluetoothMode = true,
+                bluetoothReceiving = true,
+                bluetoothProgress = null,
+                message = null,
+                error = null
+            )
+        }
+        bluetoothReceiveJob = viewModelScope.launch {
+            val client = BackupBluetoothClient(
+                context = context,
+                onProgress = { received, total -> updateBluetoothProgress(received, total) }
+            )
+            bluetoothClient = client
+            try {
+                val bytes = withContext(Dispatchers.IO) {
+                    client.fetch(device.address, token)
+                }
+                if (bluetoothClient !== client) return@launch
+                val json = String(bytes, Charsets.UTF_8)
+                val message = decodeAndImport(json)
+                if (bluetoothClient !== client) return@launch
+                bluetoothClient = null
+                _transferState.update {
+                    it.copy(
+                        bluetoothReceiving = false,
+                        bluetoothProgress = null,
+                        message = message
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: BackupDecodeException) {
+                if (bluetoothClient === client) {
+                    bluetoothClient = null
+                    _transferState.update {
+                        it.copy(
+                            bluetoothReceiving = false,
+                            bluetoothProgress = null,
+                            error = e.message
+                        )
+                    }
+                }
+            } catch (e: BackupTransferException) {
+                if (bluetoothClient === client) {
+                    bluetoothClient = null
+                    _transferState.update {
+                        it.copy(
+                            bluetoothReceiving = false,
+                            bluetoothProgress = null,
+                            error = bluetoothTransferErrorMessage(e)
+                        )
+                    }
+                }
+            } catch (e: BackupBluetoothException) {
+                if (bluetoothClient === client) {
+                    bluetoothClient = null
+                    _transferState.update {
+                        it.copy(
+                            bluetoothReceiving = false,
+                            bluetoothProgress = null,
+                            error = bluetoothErrorMessage(e)
+                        )
+                    }
+                }
+            } catch (e: Exception) {
+                if (bluetoothClient === client) {
+                    bluetoothClient = null
+                    _transferState.update {
+                        it.copy(
+                            bluetoothReceiving = false,
+                            bluetoothProgress = null,
+                            error = context.getString(
+                                R.string.transfer_receive_failed,
+                                e.message ?: context.getString(R.string.common_unknown)
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    fun cancelBluetoothReceive() {
+        bluetoothReceiveJob?.cancel()
+        bluetoothReceiveJob = null
+        val client = bluetoothClient
+        bluetoothClient = null
+        client?.cancel()
+        _transferState.update {
+            it.copy(bluetoothReceiving = false, bluetoothProgress = null)
+        }
+    }
+
+    private fun updateBluetoothProgress(transferred: Int, total: Int) {
+        if (total <= 0) return
+        val percent = ((transferred.toLong() * 100) / total).toInt().coerceIn(0, 100)
+        _transferState.update { state ->
+            if (!state.bluetoothSending && !state.bluetoothReceiving) {
+                state
+            } else if (state.bluetoothProgress == percent) {
+                state
+            } else {
+                state.copy(bluetoothProgress = percent)
+            }
+        }
+    }
+
+    private fun bluetoothTransferErrorMessage(e: BackupTransferException): String = when (e.reason) {
+        BackupTransferException.Reason.TOO_LARGE -> context.getString(R.string.transfer_too_large)
+        BackupTransferException.Reason.BAD_CODE ->
+            context.getString(R.string.transfer_bluetooth_bad_code)
+        BackupTransferException.Reason.EMPTY -> context.getString(R.string.transfer_empty)
+        BackupTransferException.Reason.INVALID_RESPONSE ->
+            context.getString(R.string.transfer_invalid_response)
+        BackupTransferException.Reason.CONNECTION ->
+            context.getString(R.string.transfer_bluetooth_connection_error)
+        BackupTransferException.Reason.HTTP_ERROR ->
+            context.getString(R.string.transfer_bluetooth_connection_error)
+    }
+
+    private fun bluetoothErrorMessage(e: BackupBluetoothException): String {
+        AppLogger.warning("FuelCompareBT", "Error Bluetooth: ${e.reason}", e.cause ?: e)
+        return when (e.reason) {
+            BackupBluetoothException.Reason.UNAVAILABLE ->
+                context.getString(R.string.transfer_bluetooth_unavailable)
+            BackupBluetoothException.Reason.DISABLED ->
+                context.getString(R.string.transfer_bluetooth_enable_required)
+            BackupBluetoothException.Reason.PERMISSION_DENIED ->
+                context.getString(R.string.transfer_bluetooth_permission_denied)
+            BackupBluetoothException.Reason.CONNECTION ->
+                context.getString(R.string.transfer_bluetooth_connection_error)
+            BackupBluetoothException.Reason.PAIRING_FAILED ->
+                context.getString(R.string.transfer_bluetooth_pairing_failed)
+            BackupBluetoothException.Reason.CANCELLED ->
+                context.getString(R.string.transfer_bluetooth_cancelled)
+        }
+    }
+
     fun receiveFromDevice(device: BackupTransferDevice, code: String) {
         val token = code.trim()
         if (token.length != BackupTransferProtocol.CODE_LENGTH || !token.all(Char::isDigit)) {
@@ -330,7 +750,11 @@ class InfoViewModel @Inject constructor(
 
     private fun receiveFrom(endpoint: BackupTransferEndpoint) {
         val current = _transferState.value
-        if (current.receiving || current.sending) return
+        if (current.receiving || current.sending || current.bluetoothSending ||
+            current.bluetoothDiscovering || current.bluetoothReceiving
+        ) {
+            return
+        }
         stopReceiveDiscovery()
         _transferState.update {
             it.copy(receiving = true, devices = emptyList(), message = null, error = null)
@@ -381,6 +805,8 @@ class InfoViewModel @Inject constructor(
             context.getString(R.string.transfer_invalid_response)
         BackupTransferException.Reason.CONNECTION ->
             context.getString(R.string.transfer_connection_error)
+        BackupTransferException.Reason.BAD_CODE ->
+            context.getString(R.string.transfer_bluetooth_bad_code)
     }
 
     private fun transferServiceName(): String {
@@ -419,6 +845,16 @@ class InfoViewModel @Inject constructor(
         stopSendResources()
         nsdDiscovery?.stop()
         nsdDiscovery = null
+        bluetoothSendJob?.cancel()
+        bluetoothSendJob = null
+        bluetoothServer?.stop()
+        bluetoothServer = null
+        bluetoothDiscovery?.stop()
+        bluetoothDiscovery = null
+        bluetoothReceiveJob?.cancel()
+        bluetoothReceiveJob = null
+        bluetoothClient?.cancel()
+        bluetoothClient = null
         super.onCleared()
     }
 }

@@ -6,8 +6,22 @@
     <!-- FC-032: descubrimiento NSD/mDNS de móviles en la red local -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <!-- FC-038: transferencia directa por Bluetooth clásico (RFCOMM) -->
+    <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+    <!-- FC-038: MIUI comprueba también el permiso clásico BLUETOOTH al
+         conectar el socket RFCOMM aunque el móvil sea Android 12+, así que no
+         se limita a API <= 30. Son permisos normales y se conceden al instalar. -->
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_SCAN"
+        android:usesPermissionFlags="neverForLocation" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <application
         android:name=".FuelCompareApp"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="FuelCompare"
         android:theme="@style/Theme.FuelCompare">
         <activity android:name=".MainActivity" android:exported="true">

@@ -370,4 +370,30 @@
         <item quantity="one">Resultado (%d)</item>
         <item quantity="other">Resultados (%d)</item>
     </plurals>
+    <string name="transfer_transport_wifi">Wi-Fi</string>
+    <string name="transfer_transport_bluetooth">Bluetooth</string>
+    <string name="transfer_bluetooth_description">Envía a copia directamente por Bluetooth, sen Wi-Fi nin ordenador. Os dous móbiles deben ter Bluetooth activado; no primeiro pedirase facelo visible e, a primeira vez, emparellar.</string>
+    <string name="transfer_bluetooth_discoverable_hint">Este móbil é visible por Bluetooth. No outro, preme «Recibir doutro móbil» e escollelo na lista; se non aparece, téntao de novo.</string>
+    <string name="transfer_bluetooth_waiting_peer">Agardando a que o móbil de destino se conecte por Bluetooth…</string>
+    <string name="transfer_bluetooth_searching">Buscando móbiles por Bluetooth…</string>
+    <string name="transfer_bluetooth_search_finished">Busca de Bluetooth rematada.</string>
+    <string name="transfer_bluetooth_no_devices">Non se atopou ningún móbil. Comproba que o Bluetooth do móbil de orixe está activado e visible, e que os dous están preto.</string>
+    <string name="transfer_bluetooth_device_hint">Selecciona o móbil de orixe, escribe o código que mostra e preme Conectar. A primeira vez acepta o emparellamento nos dous móbiles.</string>
+    <string name="transfer_bluetooth_pairing_hint">Este móbil non está emparellado: Android pedirá emparellalo ao conectar. Acepta o aviso nos dous móbiles.</string>
+    <string name="transfer_bluetooth_device_bonded">%1$s (emparellado)</string>
+    <string name="transfer_bluetooth_scan_again">Buscar de novo</string>
+    <string name="transfer_bluetooth_receiving">Conectando e recibindo a copia por Bluetooth…</string>
+    <string name="transfer_bluetooth_sending_progress">Enviando a copia… %1$d %%</string>
+    <string name="transfer_bluetooth_receiving_progress">Recibindo a copia… %1$d %%</string>
+    <string name="transfer_bluetooth_cancel_receive">Cancelar a recepción</string>
+    <string name="transfer_bluetooth_permission_denied">Cómpre permisos de Bluetooth (e localización en Android 11 ou anterior) para atopar e conectar dispositivos.</string>
+    <string name="transfer_bluetooth_unavailable">Este dispositivo non ten Bluetooth dispoñible.</string>
+    <string name="transfer_bluetooth_enable_required">Activa o Bluetooth para continuar.</string>
+    <string name="transfer_bluetooth_discoverable_denied">Sen visibilidade Bluetooth o outro móbil non poderá atopar este. Téntao de novo e acepta o aviso.</string>
+    <string name="transfer_bluetooth_discovery_failed">Non se puido iniciar a busca por Bluetooth. Comproba que está activado e téntao de novo.</string>
+    <string name="transfer_bluetooth_bad_code">O código non coincide ou o móbil de orixe xa non está agardando. Comproba o código e téntao de novo.</string>
+    <string name="transfer_bluetooth_connection_error">Non se puido conectar por Bluetooth. Comproba que os dous están preto, con Bluetooth activado e emparellados, e téntao de novo.</string>
+    <string name="transfer_bluetooth_pairing_failed">Non se puideron emparellar os móbiles por Bluetooth. Acepta o aviso de emparellamento nos dous móbiles e téntao de novo.</string>
+    <string name="transfer_bluetooth_cancelled">Transferencia por Bluetooth cancelada.</string>
+    <string name="transfer_bluetooth_open_settings">Abrir os axustes de permisos</string>
 </resources>

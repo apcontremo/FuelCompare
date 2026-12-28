@@ -24,7 +24,8 @@ class BackupTransferException(
         INVALID_RESPONSE,
         HTTP_ERROR,
         TOO_LARGE,
-        EMPTY
+        EMPTY,
+        BAD_CODE
     }
 }
 

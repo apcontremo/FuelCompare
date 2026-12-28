@@ -370,4 +370,30 @@
         <item quantity="one">Resultat (%d)</item>
         <item quantity="other">Resultats (%d)</item>
     </plurals>
+    <string name="transfer_transport_wifi">Wi-Fi</string>
+    <string name="transfer_transport_bluetooth">Bluetooth</string>
+    <string name="transfer_bluetooth_description">Envia la còpia directament per Bluetooth, sense Wi-Fi ni ordinador. Els dos mòbils han de tenir Bluetooth activat; al primer se li demanarà fer-se visible i, la primera vegada, emparellar-se.</string>
+    <string name="transfer_bluetooth_discoverable_hint">Aquest mòbil és visible per Bluetooth. A l\'altre, prem «Rebre d\'un altre mòbil» i tria\'l de la llista; si no apareix, torna-ho a provar.</string>
+    <string name="transfer_bluetooth_waiting_peer">Esperant que el mòbil de destí es connecti per Bluetooth…</string>
+    <string name="transfer_bluetooth_searching">Buscant mòbils per Bluetooth…</string>
+    <string name="transfer_bluetooth_search_finished">Cerca de Bluetooth finalitzada.</string>
+    <string name="transfer_bluetooth_no_devices">No s\'ha trobat cap mòbil. Comprova que el Bluetooth del mòbil d\'origen està activat i visible, i que tots dos són a prop.</string>
+    <string name="transfer_bluetooth_device_hint">Selecciona el mòbil d\'origen, escriu el codi que mostra i prem Connecta. La primera vegada accepta l\'emparellament als dos mòbils.</string>
+    <string name="transfer_bluetooth_pairing_hint">Aquest mòbil no està emparellat: Android demanarà emparellar-lo en connectar. Accepta l\'avís als dos mòbils.</string>
+    <string name="transfer_bluetooth_device_bonded">%1$s (emparellat)</string>
+    <string name="transfer_bluetooth_scan_again">Torna a buscar</string>
+    <string name="transfer_bluetooth_receiving">Connectant i rebent la còpia per Bluetooth…</string>
+    <string name="transfer_bluetooth_sending_progress">Enviant la còpia… %1$d %%</string>
+    <string name="transfer_bluetooth_receiving_progress">Rebent la còpia… %1$d %%</string>
+    <string name="transfer_bluetooth_cancel_receive">Cancel·la la recepció</string>
+    <string name="transfer_bluetooth_permission_denied">Calen permisos de Bluetooth (i ubicació a Android 11 o anterior) per trobar i connectar dispositius.</string>
+    <string name="transfer_bluetooth_unavailable">Aquest dispositiu no té Bluetooth disponible.</string>
+    <string name="transfer_bluetooth_enable_required">Activa el Bluetooth per continuar.</string>
+    <string name="transfer_bluetooth_discoverable_denied">Sense visibilitat Bluetooth l\'altre mòbil no podrà trobar aquest. Torna-ho a provar i accepta l\'avís.</string>
+    <string name="transfer_bluetooth_discovery_failed">No s\'ha pogut iniciar la cerca per Bluetooth. Comprova que està activat i torna-ho a provar.</string>
+    <string name="transfer_bluetooth_bad_code">El codi no coincideix o el mòbil d\'origen ja no està esperant. Comprova el codi i torna-ho a provar.</string>
+    <string name="transfer_bluetooth_connection_error">No s\'ha pogut connectar per Bluetooth. Comprova que tots dos són a prop, amb Bluetooth activat i emparellats, i torna-ho a provar.</string>
+    <string name="transfer_bluetooth_pairing_failed">No s\'han pogut emparellar els mòbils per Bluetooth. Accepta l\'avís d\'emparellament als dos mòbils i torna-ho a provar.</string>
+    <string name="transfer_bluetooth_cancelled">Transferència per Bluetooth cancel·lada.</string>
+    <string name="transfer_bluetooth_open_settings">Obre els ajustos de permisos</string>
 </resources>

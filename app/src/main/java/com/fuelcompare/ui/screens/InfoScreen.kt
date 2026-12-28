@@ -44,6 +44,7 @@ import java.time.LocalDate
  * FC-031: aviso sobre la ausencia de precios de recarga eléctrica en la fuente oficial.
  * FC-034: nota de privacidad (sin cuenta, servidores propios ni nube; sin cookies de seguimiento).
  * FC-032: transferencia directa móvil-a-móvil por la red local.
+ * FC-038: transferencia directa alternativa por Bluetooth RFCOMM.
  */
 // FC-033: textos de información, avisos y copia de seguridad localizados.
 @Composable
@@ -56,7 +57,10 @@ fun InfoScreen(
     val backupControlsEnabled = !state.busy &&
         !transferState.sending &&
         !transferState.discovering &&
-        !transferState.receiving
+        !transferState.receiving &&
+        !transferState.bluetoothSending &&
+        !transferState.bluetoothDiscovering &&
+        !transferState.bluetoothReceiving
     var includeDiscounts by remember { mutableStateOf(true) }
     var includeSettings by remember { mutableStateOf(true) }
 
@@ -88,85 +92,8 @@ fun InfoScreen(
             .padding(16.dp)
     ) {
         Text(stringResource(R.string.info_title), style = MaterialTheme.typography.headlineSmall)
-        Spacer(Modifier.height(16.dp))
-        GlassCard(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                InfoRow(
-                    stringResource(R.string.info_search_radius_title),
-                    stringResource(R.string.info_search_radius_value)
-                )
-                InfoRow(
-                    stringResource(R.string.info_price_source_title),
-                    stringResource(R.string.info_price_source_value)
-                )
-                InfoRow(
-                    stringResource(R.string.info_stations_title),
-                    stringResource(R.string.info_stations_value)
-                )
-                InfoRow(
-                    stringResource(R.string.info_routes_title),
-                    stringResource(R.string.info_routes_value)
-                )
-                InfoRow(
-                    stringResource(R.string.info_geocoding_title),
-                    stringResource(R.string.info_geocoding_value)
-                )
-                InfoRow(
-                    stringResource(R.string.info_reference_title),
-                    stringResource(R.string.info_reference_value)
-                )
-                InfoRow(
-                    stringResource(R.string.info_how_title),
-                    stringResource(R.string.info_how_value)
-                )
-            }
-        }
 
-        // FC-034: nota de privacidad: sin cuenta, servidores propios ni nube.
-        Spacer(Modifier.height(16.dp))
-        GlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            accent = MaterialTheme.colorScheme.primary
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text(
-                    stringResource(R.string.privacy_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.privacy_body_1),
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    stringResource(R.string.privacy_body_2),
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-
-        // FC-031: explicar por qué no hay precios de recarga eléctrica oficiales.
-        Spacer(Modifier.height(16.dp))
-        GlassCard(
-            modifier = Modifier.fillMaxWidth(),
-            accent = MaterialTheme.colorScheme.error
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Text(
-                    stringResource(R.string.electric_notice_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.error
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    stringResource(R.string.electric_notice_body),
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-
+        // Copia de seguridad arriba: es la acción principal de esta pantalla.
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.backup_title), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
@@ -239,7 +166,7 @@ fun InfoScreen(
             }
         }
 
-        // FC-032: transferencia directa entre móviles por la red local.
+        // FC-032/FC-038: transferencia directa entre móviles por Wi-Fi local o Bluetooth.
         Spacer(Modifier.height(16.dp))
         Text(stringResource(R.string.transfer_title), style = MaterialTheme.typography.headlineSmall)
         Spacer(Modifier.height(8.dp))
@@ -251,8 +178,97 @@ fun InfoScreen(
             onStartDiscovery = viewModel::startReceiveDiscovery,
             onStopDiscovery = viewModel::stopReceiveDiscovery,
             onReceiveDevice = viewModel::receiveFromDevice,
-            onReceiveManual = viewModel::receiveFromManual
+            onReceiveManual = viewModel::receiveFromManual,
+            onStartBluetoothSend = {
+                viewModel.startBluetoothSend(includeDiscounts, includeSettings)
+            },
+            onStopBluetoothSend = viewModel::stopBluetoothSend,
+            onStartBluetoothDiscovery = viewModel::startBluetoothDiscovery,
+            onStopBluetoothDiscovery = viewModel::stopBluetoothDiscovery,
+            onConnectBluetoothDevice = viewModel::connectBluetoothDevice,
+            onCancelBluetoothReceive = viewModel::cancelBluetoothReceive,
+            onBluetoothModeChange = viewModel::setTransferBluetoothMode
         )
+
+        // FC-034: nota de privacidad: sin cuenta, servidores propios ni nube.
+        Spacer(Modifier.height(16.dp))
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = MaterialTheme.colorScheme.primary
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    stringResource(R.string.privacy_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.privacy_body_1),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(R.string.privacy_body_2),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+
+        // FC-031: explicar por qué no hay precios de recarga eléctrica oficiales.
+        Spacer(Modifier.height(16.dp))
+        GlassCard(
+            modifier = Modifier.fillMaxWidth(),
+            accent = MaterialTheme.colorScheme.error
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                Text(
+                    stringResource(R.string.electric_notice_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(R.string.electric_notice_body),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+
+        // Créditos y fuentes al final de la pantalla.
+        Spacer(Modifier.height(16.dp))
+        GlassCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                InfoRow(
+                    stringResource(R.string.info_search_radius_title),
+                    stringResource(R.string.info_search_radius_value)
+                )
+                InfoRow(
+                    stringResource(R.string.info_price_source_title),
+                    stringResource(R.string.info_price_source_value)
+                )
+                InfoRow(
+                    stringResource(R.string.info_stations_title),
+                    stringResource(R.string.info_stations_value)
+                )
+                InfoRow(
+                    stringResource(R.string.info_routes_title),
+                    stringResource(R.string.info_routes_value)
+                )
+                InfoRow(
+                    stringResource(R.string.info_geocoding_title),
+                    stringResource(R.string.info_geocoding_value)
+                )
+                InfoRow(
+                    stringResource(R.string.info_reference_title),
+                    stringResource(R.string.info_reference_value)
+                )
+                InfoRow(
+                    stringResource(R.string.info_how_title),
+                    stringResource(R.string.info_how_value)
+                )
+            }
+        }
     }
 }
 
