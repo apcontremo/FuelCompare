@@ -1,6 +1,6 @@
-# FuelCompare — HANDOFF (última actualización: 29/12/2026 · versión 1.1)
+# FuelCompare — HANDOFF (última actualización: 29/12/2026 · versión 1.1.1)
 
-> Versión actual: **1.1** (versionCode 3) · GitHub Releases: https://github.com/apcontremo/FuelCompare/releases
+> Versión actual: **1.1.1** (versionCode 4) · GitHub Releases: https://github.com/apcontremo/FuelCompare/releases
 
 > APK compilada (debug): `app/build/outputs/apk/debug/app-debug.apk`
 

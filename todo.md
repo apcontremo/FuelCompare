@@ -1,6 +1,6 @@
 # FuelCompare — TODO (features futuras y pendientes)
 
-Versión actual de la app: **1.1** (versionCode 3).
+Versión actual de la app: **1.1.1** (versionCode 4).
 
 Este archivo lista las funcionalidades futuras y pendientes de implementar.
 Cuando una tarea se implementa, se **borra de aquí** y se documenta en `HANDOFF.md`
@@ -40,4 +40,4 @@ se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
 
 ## Historial
 
-El último ticket cerrado es **FC-044** (Hoy: filtro de las N más baratas visible en lista y mapa y con «Todos», tras la versión **1.1**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-044** (Hoy: filtro de las N más baratas visible en lista y mapa y con «Todos», incluido en la versión **1.1.1**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
