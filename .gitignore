@@ -25,3 +25,5 @@ app/build/
 
 # Notas locales sensibles
 LOCAL.md
+github-recovery-codes*
+*recovery-codes*
