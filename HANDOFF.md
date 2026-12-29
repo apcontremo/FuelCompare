@@ -1,6 +1,6 @@
-# FuelCompare — HANDOFF (última actualización: 28/12/2026 · versión 1.0)
+# FuelCompare — HANDOFF (última actualización: 29/12/2026 · versión 1.1)
 
-> Versión actual: **1.0** (versionCode 2) · GitHub Releases: https://github.com/apcontremo/FuelCompare/releases
+> Versión actual: **1.1** (versionCode 3) · GitHub Releases: https://github.com/apcontremo/FuelCompare/releases
 
 > APK compilada (debug): `app/build/outputs/apk/debug/app-debug.apk`
 
@@ -109,7 +109,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 ### 🎫 Tickets
 
-Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-040**.
+Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-043**.
 
 Al cerrar un ticket (solo con confirmación explícita del usuario; si no se
 valida, la entrada debe permanecer en `todo.md`):

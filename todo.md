@@ -1,6 +1,6 @@
 # FuelCompare — TODO (features futuras y pendientes)
 
-Versión actual de la app: **1.0** (versionCode 2).
+Versión actual de la app: **1.1** (versionCode 3).
 
 Este archivo lista las funcionalidades futuras y pendientes de implementar.
 Cuando una tarea se implementa, se **borra de aquí** y se documenta en `HANDOFF.md`
@@ -18,9 +18,32 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-040**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-043**.
 
 ## Pendientes (por prioridad)
+
+### FC-040 — Desvío: indicar desde cuántos litros es la opción más barata
+
+En la pantalla **Ruta**, cuando aparece el desvío (FC-011), hay que usar su
+coste para saber **desde cuántos litros** la opción con desvío es la más
+barata o deja de serlo, tal como se hace en la pantalla **Hoy** (sin añadir
+un campo para introducir los litros). El desvío ya se muestra con su coste;
+falta que la comparación de opciones (con y sin desvío) tenga en cuenta ese
+coste y muestre el punto de equilibrio (más barata hasta/desde X L).
+
+### FC-041 — Mapa en Ruta: colores de los marcadores según ranking
+
+En la vista de mapa de **Ruta**, pintar los marcadores de la siguiente manera:
+el más barato (verde), segundo más barato (verde más amarillento), tercer más
+barato (amarillo) y a partir de ahí el código de colores pasa a naranja y rojo
+como hasta ahora.
+
+### FC-042 — Globo en el mapa de Hoy y Ruta: mismo aspecto y botón de navegación
+
+En la vista de mapa, el globo (información de la gasolinera seleccionada) en
+**Hoy** y en **Ruta** debe tener el mismo aspecto entre sí y debe incluir un
+botón para navegar a esa gasolinera, sin tener que salir de la vista de mapa
+y volver a la de lista.
 
 ### FC-039 — Aviso de nueva versión en Info
 
