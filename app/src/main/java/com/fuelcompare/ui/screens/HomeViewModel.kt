@@ -721,3 +721,41 @@ class HomeViewModel @Inject constructor(
         else -> context.getString(R.string.error_unexpected, e.javaClass.simpleName)
     }
 }
+
+/**
+ * FC-044: estaciones que se muestran en «Hoy» según el límite de «más baratas».
+ * Con un combustible seleccionado ordena por coste/km (y precio/L como
+ * desempate) de ese combustible; con «Todos» ordena por el mejor coste/km de
+ * cada estación. Un [limit] <= 0 devuelve todas las estaciones ordenadas.
+ */
+internal fun limitHomeStations(
+    stations: List<HomeStationRow>,
+    selectedFuelType: FuelType?,
+    limit: Int
+): List<HomeStationRow> {
+    val ordered = if (selectedFuelType == null) {
+        stations.sortedWith(
+            compareBy<HomeStationRow> { row ->
+                row.options.minOfOrNull { it.costPerKm ?: Double.MAX_VALUE } ?: Double.MAX_VALUE
+            }.thenBy { it.distanceMeters }
+        )
+    } else {
+        val label = selectedFuelType.labelEs()
+        stations.mapNotNull { row ->
+            val option = row.options
+                .filter { it.fuelTypeLabel == label }
+                .minWithOrNull(
+                    compareBy<HomeFuelOption> { it.costPerKm ?: Double.MAX_VALUE }
+                        .thenBy { it.pricePerLiter }
+                ) ?: return@mapNotNull null
+            row to option
+        }.sortedWith(
+            compareBy<Pair<HomeStationRow, HomeFuelOption>> { (_, option) ->
+                option.costPerKm ?: Double.MAX_VALUE
+            }
+                .thenBy { (_, option) -> option.pricePerLiter }
+                .thenBy { (row, _) -> row.distanceMeters }
+        ).map { it.first }
+    }
+    return if (limit > 0) ordered.take(limit) else ordered
+}

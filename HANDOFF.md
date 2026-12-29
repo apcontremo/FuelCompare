@@ -16,7 +16,7 @@
 ```
 ./gradlew :app:assembleDebug :app:testDebugUnitTest --console=plain
 → BUILD SUCCESSFUL
-→ 166 tests en verde
+→ 170 tests en verde
 ```
 
 ### ✅ Instalación en dispositivo
@@ -34,7 +34,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 | Pantalla | Estado | Qué hace |
 |---|---|---|
-| **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (activo por defecto, litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos), radio 5/10/20 km (se recuerda el último elegido, FC-002), filtro de favoritas, vista de mapa con globo único por estación, compartido con Ruta e igual en ambos con botón de navegar (FC-024/FC-042), buscador por nombre con precios/€/km, filtro de las N más baratas y resaltado de cajas verde/ámbar/rojo según rentabilidad (FC-009). En eléctricos muestra kWh, €/kWh y coste/km con consumo en kWh/100 km (FC-031). |
+| **Hoy** | ✅ | Recomendación **siempre por coste/km**; con el toggle "Incluir desplazamiento" (activo por defecto, litros 10/20/50) añade el coste total del repostaje (combustible + ida/vuelta), desglose por tarjeta y aviso "más barata hasta/desde X L" sin cambiar el ranking. Selector de vehículo (Mis coches / Coche específico / Todos), radio 5/10/20 km (se recuerda el último elegido, FC-002), filtro de favoritas, vista de mapa con globo único por estación, compartido con Ruta e igual en ambos con botón de navegar (FC-024/FC-042), buscador por nombre con precios/€/km, filtro de las N más baratas visible en lista y mapa y con «Todos» (por defecto 5; 3/5/10/Todas, FC-044) y resaltado de cajas verde/ámbar/rojo según rentabilidad (FC-009). En eléctricos muestra kWh, €/kWh y coste/km con consumo en kWh/100 km (FC-031). |
 | **Vehículos** | ✅ | Lista, alta, **edición**, **borrado** y **coche favorito** (estrella). Alta/edición con **Nombre opcional** (si se deja vacío se deriva de Marca + Modelo), Marca/Modelo obligatorios y Año opcional; **Buscar referencia** con resultados que muestran la revisión y su año (p. ej. `Volkswagen Passat B8 2.0 TDI 190 CV (2017)`) y rellenan marca/modelo/año. El favorito se preselecciona al entrar en "Hoy"; el usuario puede cambiar a otro coche o a "Mis coches". Navegación a detalle. Las referencias eléctricas se muestran en kWh/100 km (FC-031). Si no se elige referencia al crear, se toma la primera coincidencia de la base IDAE y se crea su combustible por defecto (FC-035). |
 | **Ruta** | ✅ | Origen/destino/parada intermedia, corredor (2 km por defecto; se recuerda el último elegido, FC-002), ruta Valhalla, lista/mapa y gasolineras del corredor con coste/km, `≈ X L · Y km desde el origen`, consumo estimado y **desvío real ida y vuelta** con su coste/litros por combustible (FC-011). **Punto de equilibrio del desvío (FC-040):** cada opción muestra "Más barata hasta/desde X L" (con la estación contraria y su municipio) usando `precio/L × litros + coste del desvío`, como en Hoy. **Comparación interna por combustible (FC-043):** la lista/mapa añaden la mejor estación de cada combustible aunque el top global sea de otro (p. ej. gasolina y GLP del mismo coche), se pide el desvío de las mejores alternativas de cada combustible para comparar dentro de él, y debajo de la pista general aparece en otro color «Para GLP, es la más barata desde/hasta X L». **Marcadores del mapa por ranking (FC-041):** el más barato verde, el segundo verde amarillento, el tercero amarillo y el resto naranja/rojo como hasta ahora (gris sin coste/km). **Globo compartido con Hoy (FC-042):** al pulsar un marcador se abre el mismo globo de estación que en Hoy, con botón «Navegar». Coche favorito preseleccionado. El origen puede ser la ubicación actual del móvil (FC-015). Con paradas, los metros "desde el origen" de cada estación se calculan sobre la ruta completa unida (FC-016). **Rutas favoritas (FC-025):** botón "Guardar ruta en favoritas" tras calcular y tarjeta "Rutas favoritas" para recargar con un toque (coordenadas guardadas, corredor y vehículo) o borrar. **Combustibles por vehículo (FC-029):** selector `Todos` + combustibles del vehículo igual que en Hoy; filtra estaciones/opciones, oculta estaciones sin opciones y avisa `No hay estaciones de servicio para "<combustible>"` si el filtro se queda vacío. En eléctricos usa kWh y €/kWh en estimación, desvío y precios (FC-031). |
 | **Detalle vehículo** | ✅ | Combustibles (alta/edición/borrado), fuentes de consumo (Referencia/Manual/Calculado), **búsqueda de referencia** por marca+modelo, repostajes (alta/borrado), consumo calculado. En eléctricos los consumos, la batería y los repostajes se muestran en kWh/100 km, kWh y €/kWh (FC-031). |
@@ -115,11 +115,13 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
 49. **Globo de estación compartido en Hoy y Ruta con botón de navegación (29/12/2026, FC-042):** `StationInfoWindow.kt` centraliza `StationInfoData` (incluye latitud, longitud y nombre de estación) y `setData(data)`; el layout `station_info_window.xml` añade el botón `station_navigate` con el texto localizado `common_navigate` (ya presente en los 8 idiomas), que abre la ubicación con `stationNavigationUri` en Google Maps y con fallback a cualquier app de mapas. El mapa de Hoy (`HomeScreen.kt`) pasa las coordenadas en el `StationInfoData`; el mapa de Ruta (`RouteScreen.kt`) deja de usar el InfoWindow por defecto y comparte el mismo globo mediante `RouteMapHolder`, con los mismos campos que Hoy (título, combustible, vehículo, precio y coste/km o «Todos los precios»), cierre del globo anterior al cambiar de estaciones y conservación del encuadre de la ruta y de los colores por ranking de FC-041. Test nuevo `StationInfoWindowTest` para la URI geo; 160 tests y `assembleDebug` en verde.
 
+52. **Hoy: filtro de las N más baratas siempre visible y aplicado en lista y mapa (29/12/2026, FC-044):** el filtro existente (7f9acff) solo aparecía dentro de la vista mapa y solo con un combustible seleccionado, así que la lista de Hoy mostraba todas las gasolineras. Ahora `HomeScreen.kt` muestra siempre el selector «Mostrar las más baratas» con chips 3/5/10/Todas cuando hay resultados, tanto en lista como en mapa y también con el combustible en «Todos»; el límite por defecto es 5, como en Ruta. La nueva función pura `limitHomeStations` (`HomeViewModel.kt`) ordena por coste/km (con precio/L y distancia como desempate) usando el combustible seleccionado o, en «Todos», el mejor coste/km de cada estación, y aplica el límite. La recomendación y «Otras opciones» siguen calculándose sobre todas las estaciones filtradas para no ocultar la mejor opción de otros combustibles. Tests nuevos en `HomeStationLimitTest` (4 casos: combustible seleccionado, Todos, límite 0 y desempate sin coste/km); 170 tests y `assembleDebug` en verde.
+
 48. **Mapa de Ruta: colores de los marcadores según ranking (29/12/2026, FC-041):** nueva función pura `RouteViewModel.kt` `routeMarkerTiers(stations)` que ordena los mejores costes/km de las estaciones mostradas (agrupando por el coste redondeado a 4 decimales para que empates compartan color) y asigna `RouteMarkerTier`: `BEST` verde `#4CAF50`, `SECOND` verde amarillento `#8BC34A`, `THIRD` amarillo `#FFEB3B`, y a partir de ahí `ORANGE` `#FF9800` / `RED` `#F44336` con el umbral mediano de siempre; sin coste/km queda `NONE` gris. `RouteScreen.kt` (`RouteMapView`, `RouteMapStationMarker`, `addStationMarker`) tiñe el icono `marker_default` de cada estación con `routeMarkerColor`. No cambian los colores de la lista ni de Hoy. Tests nuevos en `RouteMarkerColorTest` (3 casos: ranking completo, empates por coste mostrado y mejor coste/sin coste); 159 tests y `assembleDebug` en verde.
 
 ### 🎫 Tickets
 
-Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-044**.
+Cada pendiente de `todo.md` tiene un ticket `FC-NNN` (el número coincide con el antiguo `#`). No se reutilizan; el siguiente libre es **FC-045**.
 
 Al cerrar un ticket (solo con confirmación explícita del usuario; si no se
 valida, la entrada debe permanecer en `todo.md`):
@@ -170,6 +172,7 @@ Tickets cerrados:
 | FC-041 | Mapa de Ruta: colores de los marcadores según ranking de coste/km | `RouteViewModel.kt` (`RouteMarkerTier`, `routeMarkerTiers`), `RouteScreen.kt` (`RouteMapView`, `addStationMarker`, `routeMarkerColor`), `RouteMarkerColorTest.kt` |
 | FC-042 | Globo de estación compartido en Hoy y Ruta con botón de navegación | `StationInfoWindow.kt` (`StationInfoData`, `stationNavigationUri`, `setData`), `res/layout/station_info_window.xml`, `HomeScreen.kt`, `RouteScreen.kt` (`RouteMapView`, `RouteMapHolder`, `routeMapStationMarker`, `addStationMarker`), `StationInfoWindowTest.kt` |
 | FC-043 | Ruta: comparación interna por combustible (mejor estación y pista propia por combustible) | `RouteViewModel.kt` (`perFuelLeaderStations`, `routeDisplayStations`, `routeDetourCandidateIds`, `withDetourBreakEven`), `HomeViewModel.kt` (`HomeFuelOption.isFuelLeader`), `RouteScreen.kt` (`StationRouteCard`, `routeFuelBreakEvenHint`), `res/values*/strings.xml`, `RouteFuelComparisonTest.kt` |
+| FC-044 | Hoy: filtro de las N más baratas visible en lista y mapa (por defecto 5; 3/5/10/Todas) | `HomeScreen.kt` (`HomeScreen`), `HomeViewModel.kt` (`limitHomeStations`), `HomeStationLimitTest.kt` |
 
 ---
 
@@ -201,7 +204,7 @@ adb shell am start -n com.fuelcompare/com.fuelcompare.MainActivity
 
 La lista detallada de pendientes vive en **`todo.md`**. Cuando una tarea se implementa, se borra de ahí y se documenta aquí (`HANDOFF.md`) y en `ARCHITECTURE.md` / `README.md` si procede.
 
-1. **FC-028 (pendiente en `todo.md`):** revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches). FC-038 (Bluetooth) está implementado y verificado entre dos móviles reales. Siguiente número libre de ticket: **FC-044**.
+1. **FC-028 (pendiente en `todo.md`):** revisar/corregir los problemas de UI detectados caso por caso (formularios de combustibles y selección de vehículo con varios coches). FC-038 (Bluetooth) está implementado y verificado entre dos móviles reales. Siguiente número libre de ticket: **FC-045**.
 2. **Pendiente puntual de FC-033:** revisión visual en dispositivo con español, inglés, catalán/valenciano, gallego, euskera, asturiano, portugués y francés cuando haya móvil conectado por ADB (el APK compila y los tests pasan).
 
 ---
@@ -223,7 +226,7 @@ app/src/main/res/
   values-fr/strings.xml        (francés)
 app/src/main/java/com/fuelcompare/ui/screens/
   StationInfoWindow.kt         (FC-024/FC-042: globo de estación compartido en Hoy y Ruta con botón de navegación)
-  HomeScreen.kt                + HomeViewModel.kt       (selector coche, opciones combustible, mapa, favoritas; FC-031: unidades y coste/km eléctrico)
+  HomeScreen.kt                + HomeViewModel.kt       (selector coche, opciones combustible, mapa, favoritas; FC-031: unidades y coste/km eléctrico; FC-044: filtro de las N más baratas en lista y mapa, por defecto 5)
   FuelFilter.kt                (FC-029: FuelTypeSelector y fuelTypesForVehicle compartidos Hoy/Ruta; FC-030: effectiveVehicleSelection y fallback a Todos)
   RouteScreen.kt               + RouteViewModel.kt      (ruta origen/destino, corredor, lista/mapa, orden, filtro de combustible FC-029; FC-030: permisos de ubicación y modo Todos sin vehículo; FC-031: unidades y desvío eléctrico; FC-040: punto de equilibrio del desvío; FC-041: colores de marcadores por ranking; FC-042: globo compartido con navegación; FC-043: mejor estación y comparación interna por combustible)
   DiscountsScreen.kt           + DiscountsViewModel.kt  (alta/edición/activación/borrado de descuentos; FC-036: buscador de estaciones y título con nombre + id; FC-037: edición)
@@ -295,6 +298,7 @@ app/src/test/java/com/fuelcompare/
   ui/screens/RouteMarkerColorTest.kt (FC-041: colores de marcadores del mapa de Ruta por ranking)
   ui/screens/StationInfoWindowTest.kt (FC-042: URI geo de navegación del globo de estación)
   ui/screens/RouteFuelComparisonTest.kt (FC-043: envolventes gasolina/GLP separadas, mejor estación por combustible y candidatas de desvío)
+  ui/screens/HomeStationLimitTest.kt (FC-044: límite de estaciones más baratas en Hoy con combustible, con Todos y sin coste/km)
   domain/VehicleReferenceTest.kt (nombre derivado/opcional y búsqueda de referencias por tokens/año; FC-031: campos de consumo)
 prompt.md                      (especificación completa, actualizada)
 HANDOFF.md                     (este archivo)

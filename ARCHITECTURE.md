@@ -264,6 +264,7 @@ que IDAE necesita para sus búsquedas, mantenida solo en memoria.
 - [x] Alta, edición y borrado de vehículos + coche favorito
 - [x] Detalle de vehículo: combustibles, fuentes de consumo, búsqueda de referencia, repostajes
 - [x] Gasolineras cercanas integradas en "Hoy" con opciones de combustible por coche y coste/km
+- [x] Hoy: filtro de las N más baratas visible en lista y mapa (3/5/10/Todas, por defecto 5; FC-044)
 - [x] Pantalla de ruta origen/destino + corredor (Valhalla)
 - [x] Rutas favoritas: guardar, recargar y borrar desde Ruta (FC-025)
 - [x] Ruta: selección de combustibles por vehículo y precios resistentes a 503 parcial (FC-029)

@@ -100,8 +100,8 @@ fun HomeScreen(
     val radiusKm = state.radiusKm
     var locationError by remember { mutableStateOf<String?>(null) }
     var showMap by rememberSaveable { mutableStateOf(false) }
-    // Filtro de las N gasolineras más baratas del combustible seleccionado (null = todas)
-    var cheapestFilter by remember { mutableStateOf<Int?>(null) }
+    // FC-044: límite de estaciones mostradas (3, 5, 10 o 0 = todas); por defecto 5 como en Ruta.
+    var cheapestFilter by rememberSaveable { mutableStateOf(5) }
 
     // Configurar OSMDroid
     Configuration.getInstance().userAgentValue = "FuelCompare/1.0"
@@ -466,28 +466,21 @@ fun HomeScreen(
             }
         }
 
-        // Top N más baratas del combustible seleccionado (si hay filtro activo)
-        val topNearby = if (state.selectedFuelType != null && cheapestFilter != null) {
-            val label = state.selectedFuelType!!.labelEs()
-            filteredNearby
-                .mapNotNull { row ->
-                    row.options.firstOrNull { it.fuelTypeLabel == label }?.let {
-                        row to it.pricePerLiter
-                    }
-                }
-                .sortedBy { it.second }
-                .take(cheapestFilter!!)
-                .map { it.first }
-        } else {
-            filteredNearby
-        }
+        // FC-044: top N más baratas, con o sin combustible seleccionado, en lista y mapa.
+        val topNearby = limitHomeStations(
+            stations = filteredNearby,
+            selectedFuelType = state.selectedFuelType,
+            limit = cheapestFilter
+        )
         // FC-041/FC-042: mismos tramos de color en la lista que en el mapa.
         val nearbyTiers = homeStationTiers(topNearby, state.totalCostMode)
 
         // Mejor opción global: el combustible/vehículo se elige por €/km (criterio
         // principal). Dentro de ese grupo, si el modo total está activo, se elige
         // la estación más barata para los litros seleccionados (incluye ida/vuelta).
-        val allOptions = topNearby.flatMap { it.options }
+        // Se calcula sobre todas las estaciones filtradas para que "Otras opciones"
+        // siga mostrando la mejor de cada combustible aunque quede fuera del top N.
+        val allOptions = filteredNearby.flatMap { it.options }
         val optionsByGroup = allOptions
             .filter { it.costPerKm != null }
             .groupBy { it.vehicleId to it.fuelName }
@@ -544,6 +537,37 @@ fun HomeScreen(
             }
         }
 
+        // FC-044: filtro de las N más baratas visible también en lista y con «Todos».
+        if (filteredNearby.isNotEmpty()) {
+            item {
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        stringResource(R.string.show_cheapest),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(3, 5, 10, 0).forEach { limit ->
+                            FilterChip(
+                                selected = cheapestFilter == limit,
+                                onClick = { cheapestFilter = limit },
+                                label = {
+                                    Text(
+                                        if (limit == 0) stringResource(R.string.common_all_f)
+                                        else limit.toString()
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Toggle lista/mapa
         if (topNearby.isNotEmpty()) {
             item {
@@ -593,33 +617,6 @@ fun HomeScreen(
                                 onClick = { mapFuelFilter = ft },
                                 label = { Text(fuelTypeLabel(ft)) }
                             )
-                        }
-                    }
-                    // Filtro de las N más baratas del combustible seleccionado
-                    if (state.selectedFuelType != null) {
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            stringResource(R.string.cheapest),
-                            style = MaterialTheme.typography.labelMedium.copy(
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        )
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            FilterChip(
-                                selected = cheapestFilter == null,
-                                onClick = { cheapestFilter = null },
-                                label = { Text(stringResource(R.string.common_all_f)) }
-                            )
-                            listOf(3, 5).forEach { n ->
-                                FilterChip(
-                                    selected = cheapestFilter == n,
-                                    onClick = { cheapestFilter = n },
-                                    label = { Text(stringResource(R.string.n_cheapest, n)) }
-                                )
-                            }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
