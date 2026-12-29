@@ -94,9 +94,10 @@ precios de recarga y lo explica en Info (FC-031).
    perezosos (solo estaciones mostradas), acotados (25 por ruta, 4 en paralelo)
    y se cancelan al calcular otra ruta. Con el coste del desvío se calcula el
    punto de equilibrio por vehículo + combustible (`BreakEven`, FC-040): cada
-   opción muestra "Más barata hasta/desde X L" con la estación contraria, sin
-   reordenar por €/km. En el mapa de Ruta los marcadores se tiñen por ranking
-   de €/km (FC-041): verde, verde amarillento, amarillo y después naranja/rojo.
+   opción muestra "Más barata hasta/desde X L" en una línea y en la siguiente
+   la estación contraria con su municipio, sin reordenar por €/km. Listas y
+   mapas de Hoy y Ruta comparten el ranking de colores por coste (FC-041):
+   verde, verde amarillento, amarillo y después naranja/rojo; gris sin coste.
    Al pulsar una estación, Hoy y Ruta abren el mismo globo (`StationInfoWindow`,
    FC-042) con botón «Navegar» a la ubicación en la app de mapas.
 6. Rutas favoritas (FC-025): al calcular una ruta se puede guardar en

@@ -85,4 +85,26 @@ class RouteMarkerColorTest {
         assertEquals(RouteMarkerTier.SECOND, tiers[2L])
         assertEquals(RouteMarkerTier.NONE, tiers[3L])
     }
+
+    // FC-042: la lista de Hoy usa el mismo ranking que el mapa (y que Ruta).
+    @Test
+    fun `la lista de Hoy comparte el ranking de cinco tramos con el mapa`() {
+        val routeRows = listOf(
+            row(1, listOf(0.0756)),
+            row(2, listOf(0.0762)),
+            row(3, listOf(0.0780)),
+            row(4, listOf(0.0800)),
+            row(5, listOf(0.1000)),
+            row(6, listOf(0.1100))
+        )
+        val homeRows = routeRows.map { HomeStationRow(it.station, it.distanceMeters, it.options) }
+
+        val tiers = homeStationTiers(homeRows, totalCostMode = false)
+
+        assertEquals(RouteMarkerTier.BEST, tiers[1L])
+        assertEquals(RouteMarkerTier.SECOND, tiers[2L])
+        assertEquals(RouteMarkerTier.THIRD, tiers[3L])
+        assertEquals(RouteMarkerTier.ORANGE, tiers[4L])
+        assertEquals(RouteMarkerTier.RED, tiers[5L])
+    }
 }

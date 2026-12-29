@@ -234,8 +234,8 @@
     <string name="break_even_until">Merkeagoa %1$s %2$s arte</string>
     <string name="break_even_from">Merkeagoa %1$s %2$s(etik)</string>
     <string name="break_even_range">Merkeagoa %1$s-tik %2$s %3$s-ra</string>
-    <string name="break_even_after">%1$s · geroago, %2$s</string>
-    <string name="break_even_before">%1$s · lehenago, %2$s</string>
+    <string name="break_even_after">%1$s\n· geroago, %2$s</string>
+    <string name="break_even_before">%1$s\n· lehenago, %2$s</string>
     <string name="status_loading_data">Datuak kargatzen…</string>
     <string name="status_downloading_prices">Ministerioaren prezioak deskargatzen…</string>
     <string name="status_calculating_cost">Km-ko kostua kalkulatzen…</string>

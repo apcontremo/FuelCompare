@@ -138,6 +138,14 @@ class RouteBreakEvenTest {
         assertFalse(ajeno.onCheapestEnvelope)
     }
 
+    // FC-042: la estación contraria se identifica por municipio, no por distancia.
+    @Test
+    fun `el nombre de la estacion contraparte incluye su municipio si existe`() {
+        assertEquals("Ballenoil (Zaragoza)", stationNameWithTown("Ballenoil", "Zaragoza"))
+        assertEquals("Ballenoil", stationNameWithTown("Ballenoil", null))
+        assertEquals("Ballenoil", stationNameWithTown("Ballenoil", "  "))
+    }
+
     @Test
     fun `sin desvio calculado no se muestra punto de equilibrio`() {
         val enRuta = row(

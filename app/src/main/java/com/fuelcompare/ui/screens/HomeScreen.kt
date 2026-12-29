@@ -481,6 +481,8 @@ fun HomeScreen(
         } else {
             filteredNearby
         }
+        // FC-041/FC-042: mismos tramos de color en la lista que en el mapa.
+        val nearbyTiers = homeStationTiers(topNearby, state.totalCostMode)
 
         // Mejor opción global: el combustible/vehículo se elige por €/km (criterio
         // principal). Dentro de ese grupo, si el modo total está activo, se elige
@@ -656,6 +658,7 @@ fun HomeScreen(
                     totalCostMode = state.totalCostMode,
                     selectedLiters = state.selectedLiters,
                     allStations = topNearby,
+                    boxTier = nearbyTiers[row.station.id] ?: RouteMarkerTier.NONE,
                     onToggleFavorite = { viewModel.toggleFavorite(row.station) }
                 )
             }
@@ -696,18 +699,8 @@ private fun StationMapView(
         stations
     }
 
-    // Calcular tiers de precio (top 3 = verde, siguiente tercio = amarillo, resto = rojo, sin datos = gris)
-    val stationCosts = filteredStations.mapNotNull { row ->
-        val bestCost = if (totalCostMode) {
-            row.options.minOfOrNull { it.totalCostWithDetour ?: Double.MAX_VALUE }
-        } else {
-            row.options.minOfOrNull { it.costPerKm ?: Double.MAX_VALUE }
-        }
-        if (bestCost != null && bestCost < Double.MAX_VALUE) row.station.id to bestCost else null
-    }.toMap()
-    val sortedCosts = stationCosts.values.sorted()
-    val greenThreshold = sortedCosts.getOrElse(2) { Double.MAX_VALUE } // top 3
-    val yellowThreshold = sortedCosts.getOrElse(sortedCosts.size / 2) { Double.MAX_VALUE } // mid
+    // FC-041/FC-042: mismos tramos de color por ranking que en Ruta y la lista.
+    val stationTiers = homeStationTiers(filteredStations, totalCostMode)
 
     // Encontrar centro inicial
     val centerLat = filteredStations.firstOrNull()?.station?.latitude ?: 40.4168
@@ -761,7 +754,12 @@ private fun StationMapView(
             val holder = StationMapHolder(StationInfoWindow(mapView))
             mapView.tag = holder
             for (entry in stationEntries) {
-                addStationMarker(mapView, entry, greenThreshold, yellowThreshold, totalCostMode, holder.infoWindow)
+                addStationMarker(
+                    mapView,
+                    entry,
+                    stationTiers[entry.row.station.id] ?: RouteMarkerTier.NONE,
+                    holder.infoWindow
+                )
             }
 
             mapView
@@ -775,7 +773,12 @@ private fun StationMapView(
             holder.infoWindow.close()
             mapView.overlays.clear()
             for (entry in stationEntries) {
-                addStationMarker(mapView, entry, greenThreshold, yellowThreshold, totalCostMode, holder.infoWindow)
+                addStationMarker(
+                    mapView,
+                    entry,
+                    stationTiers[entry.row.station.id] ?: RouteMarkerTier.NONE,
+                    holder.infoWindow
+                )
             }
             // Encuadrar todas las estaciones cuando cambia el conjunto, esperando
             // a que el mapa tenga tamaño (igual que en la pantalla Ruta).
@@ -854,23 +857,13 @@ private fun fitStationsOnMap(
 private fun addStationMarker(
     mapView: MapView,
     entry: StationMapEntry,
-    greenThreshold: Double,
-    yellowThreshold: Double,
-    totalCostMode: Boolean = false,
+    tier: RouteMarkerTier,
     sharedInfoWindow: StationInfoWindow
 ) {
     val marker = Marker(mapView)
     marker.position = GeoPoint(entry.row.station.latitude, entry.row.station.longitude)
 
-    val bestOption = entry.bestOption
-    val cost = if (totalCostMode) bestOption?.totalCostWithDetour else bestOption?.costPerKm
-    val color = when {
-        cost == null -> android.graphics.Color.GRAY
-        cost <= greenThreshold -> android.graphics.Color.parseColor("#4CAF50") // verde
-        cost <= yellowThreshold -> android.graphics.Color.parseColor("#FF9800") // ámbar
-        else -> android.graphics.Color.parseColor("#F44336") // rojo
-    }
-
+    val color = stationTierColor(tier)
     marker.title = entry.row.station.name
     // FC-025: el precio ya va en la línea destacada; aquí solo el coste por km.
     val detailText = entry.detailText
@@ -1233,33 +1226,14 @@ private fun NearbyStationCard(
     totalCostMode: Boolean = false,
     selectedLiters: Int = 10,
     allStations: List<HomeStationRow> = emptyList(),
+    boxTier: RouteMarkerTier? = null,
     onToggleFavorite: () -> Unit = {}
 ) {
     val context = LocalContext.current
-
-    // FC-009: resaltar la caja según el mejor coste/km de la estación
-    // (o coste total con desplazamiento si el modo está activado).
     val sortedOptions = row.options.sortedBy { it.costPerKm ?: Double.MAX_VALUE }
-    val stationBestCost = sortedOptions.firstOrNull()?.let { opt ->
-        if (totalCostMode) opt.totalCostWithDetour else opt.costPerKm
-    }
 
-    val boxColor = if (stationBestCost != null && allStations.isNotEmpty()) {
-        val allCosts = allStations.map { r ->
-            r.options.minByOrNull { o -> o.costPerKm ?: Double.MAX_VALUE }?.let { o ->
-                if (totalCostMode) o.totalCostWithDetour else o.costPerKm
-            }
-        }.filterNotNull().sorted()
-        val greenIdx = (2).coerceAtMost(allCosts.size - 1) // top 3 → verde
-        val yellowIdx = allCosts.size / 2 // mediana → límite ámbar
-        val greenThreshold = allCosts[greenIdx]
-        val yellowThreshold = allCosts[yellowIdx]
-        when {
-            stationBestCost <= greenThreshold -> Color(0xFF4CAF50) // verde
-            stationBestCost <= yellowThreshold -> Color(0xFFFF9800) // ámbar
-            else -> Color(0xFFF44336) // rojo
-        }
-    } else null
+    // FC-009/FC-041/FC-042: color de la caja según el ranking compartido.
+    val boxColor = boxTier?.let { Color(stationTierColor(it)) }
 
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -1529,7 +1503,7 @@ private fun breakEvenCounterpart(
     from: Double?,
     to: Double?,
     stations: List<HomeStationRow>
-): HomeFuelOption? {
+): HomeStationRow? {
     val target = when {
         from != null && to == null -> from
         from == null && to != null -> to
@@ -1538,9 +1512,8 @@ private fun breakEvenCounterpart(
     // Si esta opción gana "hasta X", la contraria empieza en X; si gana
     // "desde X", la contraria termina en X.
     val counterpartStarts = from == null
-    return stations.asSequence()
-        .flatMap { it.options.asSequence() }
-        .firstOrNull { candidate ->
+    return stations.firstOrNull { row ->
+        row.options.any { candidate ->
             candidate.vehicleId == vehicleId &&
                 candidate.fuelName == fuelName &&
                 if (counterpartStarts) {
@@ -1551,6 +1524,7 @@ private fun breakEvenCounterpart(
                         ?.let { kotlin.math.abs(it - target) < 0.05 } == true
                 }
         }
+    }
 }
 
 /** Aviso de punto de equilibrio con el nombre de la estación contraria. */
@@ -1566,7 +1540,7 @@ private fun breakEvenHintWithCounterpart(
     val base = breakEvenHintText(from, to, fuelType) ?: return null
     if (from != null && to != null) return base
     val other = breakEvenCounterpart(vehicleId, fuelName, from, to, stations) ?: return base
-    val where = "${other.stationName} (${formatDistance(other.distanceMeters ?: 0.0)})"
+    val where = stationNameWithTown(other.station.name, other.station.town)
     return if (from == null) stringResource(R.string.break_even_after, base, where) else stringResource(R.string.break_even_before, base, where)
 }
 

@@ -234,8 +234,8 @@
     <string name="break_even_until">Máis barata ata %1$s %2$s</string>
     <string name="break_even_from">Máis barata desde %1$s %2$s</string>
     <string name="break_even_range">Máis barata de %1$s a %2$s %3$s</string>
-    <string name="break_even_after">%1$s · despois, %2$s</string>
-    <string name="break_even_before">%1$s · antes, %2$s</string>
+    <string name="break_even_after">%1$s\n· despois, %2$s</string>
+    <string name="break_even_before">%1$s\n· antes, %2$s</string>
     <string name="status_loading_data">Cargando datos…</string>
     <string name="status_downloading_prices">Descargando prezos do Ministerio…</string>
     <string name="status_calculating_cost">Calculando custo por km…</string>

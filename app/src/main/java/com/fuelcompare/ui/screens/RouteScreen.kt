@@ -642,13 +642,9 @@ fun RouteScreen(
                     style = MaterialTheme.typography.bodyMedium
                 )
             } else {
-                // FC-009: calcular umbrales de color verde/ámbar/rojo según
-                // el mejor coste/km de cada estación mostrada.
-                val stationCosts = displayStations.mapNotNull { swp ->
-                    swp.options.mapNotNull { it.costPerKm }.minOrNull()
-                }.sorted()
-                val greenThreshold = stationCosts.getOrNull(2)
-                val yellowThreshold = stationCosts.getOrNull(stationCosts.size / 2)
+                // FC-041/FC-042: la lista usa exactamente el mismo ranking y
+                // paleta que el mapa (verde, verde amarillento, amarillo...).
+                val stationTiers = routeMarkerTiers(displayStations)
 
                 LazyColumn(
                     modifier = Modifier
@@ -657,19 +653,11 @@ fun RouteScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(displayStations, key = { it.station.id }) { swp ->
-                        val bestCost = swp.options.mapNotNull { it.costPerKm }.minOrNull()
-                        // FC-030: sin vehículo/coste/km no se tiñe de verde/rojo.
-                        val boxColor = when {
-                            bestCost == null || greenThreshold == null -> null
-                            bestCost <= greenThreshold -> Color(0xFF4CAF50) // verde
-                            yellowThreshold != null && bestCost <= yellowThreshold ->
-                                Color(0xFFFF9800) // ámbar
-                            else -> Color(0xFFF44336) // rojo
-                        }
+                        val tier = stationTiers[swp.station.id] ?: RouteMarkerTier.NONE
                         StationRouteCard(
                             row = swp,
                             context = context,
-                            boxColor = boxColor,
+                            boxColor = Color(stationTierColor(tier)),
                             allStations = filteredStations
                         )
                     }
@@ -832,7 +820,7 @@ private fun StationRouteCard(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(Modifier.weight(1f)) {
                             Text(
                                 displayFuelName(option.fuelName, option.fuelType),
                                 style = MaterialTheme.typography.bodySmall
@@ -911,7 +899,10 @@ private fun StationRouteCard(
                                 }
                             }
                         }
-                        Column(horizontalAlignment = Alignment.End) {
+                        Column(
+                            modifier = Modifier.padding(start = 8.dp),
+                            horizontalAlignment = Alignment.End
+                        ) {
                             if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
                                 Text(
                                     pricePerUnit(option.pricePerLiter, option.fuelType),
@@ -975,16 +966,15 @@ private fun routeBreakEvenCounterpart(
     from: Double?,
     to: Double?,
     stations: List<RouteStationRow>
-): HomeFuelOption? {
+): RouteStationRow? {
     val target = when {
         from != null && to == null -> from
         from == null && to != null -> to
         else -> return null
     }
     val counterpartStarts = from == null
-    return stations.asSequence()
-        .flatMap { it.options.asSequence() }
-        .firstOrNull { candidate ->
+    return stations.firstOrNull { row ->
+        row.options.any { candidate ->
             candidate.vehicleId == vehicleId &&
                 candidate.fuelName == fuelName &&
                 if (counterpartStarts) {
@@ -995,6 +985,7 @@ private fun routeBreakEvenCounterpart(
                         ?.let { kotlin.math.abs(it - target) < 0.05 } == true
                 }
         }
+    }
 }
 
 @Composable
@@ -1009,7 +1000,7 @@ private fun routeBreakEvenHint(
     val base = routeBreakEvenHintText(from, to, fuelType) ?: return null
     if (from != null && to != null) return base
     val other = routeBreakEvenCounterpart(vehicleId, fuelName, from, to, stations) ?: return base
-    val where = "${other.stationName} (${formatDistance(other.distanceMeters ?: 0.0)})"
+    val where = stationNameWithTown(other.station.name, other.station.town)
     return if (from == null) {
         stringResource(R.string.break_even_after, base, where)
     } else {
@@ -1236,17 +1227,6 @@ private fun routeMapStationMarker(
     )
 }
 
-// FC-041: color del marcador según el ranking (verde, verde amarillento,
-// amarillo, naranja y rojo; gris sin coste/km).
-private fun routeMarkerColor(tier: RouteMarkerTier): Int = when (tier) {
-    RouteMarkerTier.BEST -> android.graphics.Color.parseColor("#4CAF50")
-    RouteMarkerTier.SECOND -> android.graphics.Color.parseColor("#8BC34A")
-    RouteMarkerTier.THIRD -> android.graphics.Color.parseColor("#FFEB3B")
-    RouteMarkerTier.ORANGE -> android.graphics.Color.parseColor("#FF9800")
-    RouteMarkerTier.RED -> android.graphics.Color.parseColor("#F44336")
-    RouteMarkerTier.NONE -> android.graphics.Color.GRAY
-}
-
 private fun addStationMarker(
     mapView: org.osmdroid.views.MapView,
     stationMarker: RouteMapStationMarker,
@@ -1275,7 +1255,7 @@ private fun addStationMarker(
         org.osmdroid.library.R.drawable.marker_default,
         null
     )
-    drawable?.setTint(routeMarkerColor(stationMarker.tier))
+    drawable?.setTint(stationTierColor(stationMarker.tier))
     marker.icon = drawable
     mapView.overlays.add(marker)
 }

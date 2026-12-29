@@ -99,30 +99,26 @@ internal fun List<RouteStationRow>.sortedForRoute(): List<RouteStationRow> =
 internal enum class RouteMarkerTier { BEST, SECOND, THIRD, ORANGE, RED, NONE }
 
 /**
- * FC-041: ranking de los marcadores del mapa de Ruta según el mejor coste/km
- * de cada estación: la más barata (verde), la segunda (verde más amarillento),
- * la tercera (amarillo) y a partir de ahí naranja/rojo con los umbrales de
- * siempre. Las estaciones con el mismo coste mostrado comparten color y las
- * que no tienen coste/km se quedan en gris.
+ * FC-041/FC-042: ranking de colores compartido por listas y mapas de Hoy y
+ * Ruta. La más barata (verde), la segunda (verde más amarillento), la tercera
+ * (amarillo) y a partir de ahí naranja/rojo con los umbrales de siempre. Las
+ * estaciones con el mismo coste mostrado comparten color y las que no tienen
+ * coste se quedan en gris.
  */
-// FC-041: colores de los marcadores del mapa de Ruta por ranking de coste/km.
-internal fun routeMarkerTiers(stations: List<RouteStationRow>): Map<Long, RouteMarkerTier> {
-    val bestCosts = stations.associate { row ->
-        row.station.id to row.options.mapNotNull { it.costPerKm }.minOrNull()
+// FC-041: ranking de coste/km; FC-042: mismo código de colores en lista y mapa.
+internal fun stationTierMap(costs: Map<Long, Double?>): Map<Long, RouteMarkerTier> {
+    val roundedCosts = costs.mapValues { (_, cost) ->
+        cost?.takeIf { it < Double.MAX_VALUE }?.roundedCostPerKm()
     }
-    val sortedRoundedCosts = bestCosts.values
-        .filterNotNull()
-        .map { it.roundedCostPerKm() }
-        .sorted()
+    val sortedRoundedCosts = roundedCosts.values.filterNotNull().sorted()
     val costLevels = sortedRoundedCosts.distinct()
-    if (costLevels.isEmpty()) return bestCosts.mapValues { RouteMarkerTier.NONE }
+    if (costLevels.isEmpty()) return roundedCosts.mapValues { RouteMarkerTier.NONE }
     val medianThreshold = sortedRoundedCosts.getOrNull(sortedRoundedCosts.size / 2)
 
-    return bestCosts.mapValues { (_, cost) ->
-        if (cost == null) {
+    return roundedCosts.mapValues { (_, rounded) ->
+        if (rounded == null) {
             RouteMarkerTier.NONE
         } else {
-            val rounded = cost.roundedCostPerKm()
             when (costLevels.indexOf(rounded)) {
                 0 -> RouteMarkerTier.BEST
                 1 -> RouteMarkerTier.SECOND
@@ -136,6 +132,46 @@ internal fun routeMarkerTiers(stations: List<RouteStationRow>): Map<Long, RouteM
         }
     }
 }
+
+internal fun routeMarkerTiers(stations: List<RouteStationRow>): Map<Long, RouteMarkerTier> =
+    stationTierMap(
+        stations.associate { row ->
+            row.station.id to row.options.mapNotNull { it.costPerKm }.minOrNull()
+        }
+    )
+
+/** FC-041: misma paleta/tramos para la lista de Hoy, con coste total o por km. */
+internal fun homeStationTiers(
+    stations: List<HomeStationRow>,
+    totalCostMode: Boolean
+): Map<Long, RouteMarkerTier> =
+    stationTierMap(
+        stations.associate { row ->
+            val bestCost = if (totalCostMode) {
+                row.options.mapNotNull { it.totalCostWithDetour }.minOrNull()
+            } else {
+                row.options.mapNotNull { it.costPerKm }.minOrNull()
+            }
+            row.station.id to bestCost
+        }
+    )
+
+/**
+ * FC-042: paleta única por tramo para las cajas de lista y los marcadores de
+ * mapa (en Compose se convierte con Color(stationTierColor(tier))).
+ */
+internal fun stationTierColor(tier: RouteMarkerTier): Int = when (tier) {
+    RouteMarkerTier.BEST -> android.graphics.Color.parseColor("#4CAF50")
+    RouteMarkerTier.SECOND -> android.graphics.Color.parseColor("#8BC34A")
+    RouteMarkerTier.THIRD -> android.graphics.Color.parseColor("#FFEB3B")
+    RouteMarkerTier.ORANGE -> android.graphics.Color.parseColor("#FF9800")
+    RouteMarkerTier.RED -> android.graphics.Color.parseColor("#F44336")
+    RouteMarkerTier.NONE -> android.graphics.Color.GRAY
+}
+
+/** FC-042: nombre de estación con su municipio, si lo tiene. */
+internal fun stationNameWithTown(name: String, town: String?): String =
+    if (town.isNullOrBlank()) name else "$name ($town)"
 
 /**
  * FC-040: punto de equilibrio del desvío en Ruta. Para cada vehículo +
