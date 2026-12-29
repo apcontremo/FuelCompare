@@ -22,15 +22,6 @@ Los tickets no se reutilizan. El siguiente ticket libre es **FC-043**.
 
 ## Pendientes (por prioridad)
 
-### FC-040 — Desvío: indicar desde cuántos litros es la opción más barata
-
-En la pantalla **Ruta**, cuando aparece el desvío (FC-011), hay que usar su
-coste para saber **desde cuántos litros** la opción con desvío es la más
-barata o deja de serlo, tal como se hace en la pantalla **Hoy** (sin añadir
-un campo para introducir los litros). El desvío ya se muestra con su coste;
-falta que la comparación de opciones (con y sin desvío) tenga en cuenta ese
-coste y muestre el punto de equilibrio (más barata hasta/desde X L).
-
 ### FC-041 — Mapa en Ruta: colores de los marcadores según ranking
 
 En la vista de mapa de **Ruta**, pintar los marcadores de la siguiente manera:
@@ -63,4 +54,4 @@ se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
 
 ## Historial
 
-El último ticket cerrado es **FC-038** (transferencia directa móvil a móvil por Bluetooth RFCOMM, incluida en la versión **1.0**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-040** (punto de equilibrio del desvío en Ruta con `BreakEven`, tras la versión **1.1**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.

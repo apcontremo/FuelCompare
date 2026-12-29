@@ -92,7 +92,10 @@ precios de recarga y lo explica en Info (FC-031).
    vuelta. En cada estación se muestra `Desvío ida y vuelta` y por opción de
    combustible su coste (`km extra × €/km`) y litros. Los cálculos son
    perezosos (solo estaciones mostradas), acotados (25 por ruta, 4 en paralelo)
-   y se cancelan al calcular otra ruta.
+   y se cancelan al calcular otra ruta. Con el coste del desvío se calcula el
+   punto de equilibrio por vehículo + combustible (`BreakEven`, FC-040): cada
+   opción muestra "Más barata hasta/desde X L" con la estación contraria, sin
+   reordenar por €/km.
 6. Rutas favoritas (FC-025): al calcular una ruta se puede guardar en
    `favorite_routes` con sus coordenadas resueltas, corredor y vehículo. La
    tarjeta "Rutas favoritas" de Ruta permite recargarla con un toque (evita
@@ -268,6 +271,7 @@ que IDAE necesita para sus búsquedas, mantenida solo en memoria.
 - [ ] Ajustes persistentes (radio, km/mes, corredor) (FC-002)
 - [x] Home: distancia real del desvío con router (FC-006)
 - [x] Ruta: coste de ida y vuelta del desvío con waypoint real (FC-011)
+- [x] Ruta: punto de equilibrio del desvío ("más barata hasta/desde X L", FC-040)
 - [x] Resaltar cajas de gasolineras en Hoy y Ruta (FC-009)
 - [x] Ruta: distancias "desde el origen" en rutas con paradas (FC-016)
 - [x] Cliente del Geoportal prioriza IPv6 (FC-017)

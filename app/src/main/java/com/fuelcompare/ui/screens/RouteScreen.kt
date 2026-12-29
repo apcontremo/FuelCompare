@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.fuelcompare.data.model.FavoriteRoute
+import com.fuelcompare.data.model.FuelType
 import com.fuelcompare.data.model.Station
 import com.fuelcompare.domain.RouteDetour
 import com.fuelcompare.R
@@ -668,7 +669,8 @@ fun RouteScreen(
                         StationRouteCard(
                             row = swp,
                             context = context,
-                            boxColor = boxColor
+                            boxColor = boxColor,
+                            allStations = filteredStations
                         )
                     }
                 }
@@ -740,7 +742,8 @@ private fun FavoriteRoutesCard(
 private fun StationRouteCard(
     row: RouteStationRow,
     context: android.content.Context,
-    boxColor: Color?
+    boxColor: Color?,
+    allStations: List<RouteStationRow> = emptyList()
 ) {
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -888,6 +891,25 @@ private fun StationRouteCard(
                                     )
                                 )
                             }
+                            // FC-040: tramo de litros en el que la opción es la
+                            // más barata teniendo en cuenta el coste del desvío.
+                            if (option.onCheapestEnvelope) {
+                                routeBreakEvenHint(
+                                    vehicleId = option.vehicleId,
+                                    fuelName = option.fuelName,
+                                    fuelType = option.fuelType,
+                                    from = option.cheapestFromLiters,
+                                    to = option.cheapestToLiters,
+                                    stations = allStations
+                                )?.let { hint ->
+                                    Text(
+                                        hint,
+                                        style = MaterialTheme.typography.labelSmall.copy(
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    )
+                                }
+                            }
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             if (option.effectivePricePerLiter < option.pricePerLiter - 0.001) {
@@ -925,6 +947,83 @@ private fun StationRouteCard(
         }
     }
 }
+
+// FC-040: aviso de punto de equilibrio del desvío ("Más barata hasta/desde X L").
+@Composable
+private fun routeBreakEvenHintText(from: Double?, to: Double?, fuelType: FuelType): String? {
+    val unit = fuelType.energyUnit()
+    return when {
+        from == null && to != null ->
+            stringResource(R.string.break_even_until, formatBreakEvenLiters(to), unit)
+        from != null && to == null ->
+            stringResource(R.string.break_even_from, formatBreakEvenLiters(from), unit)
+        from != null && to != null ->
+            stringResource(
+                R.string.break_even_range,
+                formatBreakEvenLiters(from),
+                formatBreakEvenLiters(to),
+                unit
+            )
+        else -> null
+    }
+}
+
+/** Busca la estación que gana justo al otro lado del punto de equilibrio. */
+private fun routeBreakEvenCounterpart(
+    vehicleId: Long?,
+    fuelName: String,
+    from: Double?,
+    to: Double?,
+    stations: List<RouteStationRow>
+): HomeFuelOption? {
+    val target = when {
+        from != null && to == null -> from
+        from == null && to != null -> to
+        else -> return null
+    }
+    val counterpartStarts = from == null
+    return stations.asSequence()
+        .flatMap { it.options.asSequence() }
+        .firstOrNull { candidate ->
+            candidate.vehicleId == vehicleId &&
+                candidate.fuelName == fuelName &&
+                if (counterpartStarts) {
+                    candidate.cheapestFromLiters
+                        ?.let { kotlin.math.abs(it - target) < 0.05 } == true
+                } else {
+                    candidate.cheapestToLiters
+                        ?.let { kotlin.math.abs(it - target) < 0.05 } == true
+                }
+        }
+}
+
+@Composable
+private fun routeBreakEvenHint(
+    vehicleId: Long?,
+    fuelName: String,
+    fuelType: FuelType,
+    from: Double?,
+    to: Double?,
+    stations: List<RouteStationRow>
+): String? {
+    val base = routeBreakEvenHintText(from, to, fuelType) ?: return null
+    if (from != null && to != null) return base
+    val other = routeBreakEvenCounterpart(vehicleId, fuelName, from, to, stations) ?: return base
+    val where = "${other.stationName} (${formatDistance(other.distanceMeters ?: 0.0)})"
+    return if (from == null) {
+        stringResource(R.string.break_even_after, base, where)
+    } else {
+        stringResource(R.string.break_even_before, base, where)
+    }
+}
+
+/** Litros sin decimales cuando son enteros y con un decimal en caso contrario. */
+private fun formatBreakEvenLiters(value: Double): String =
+    if (kotlin.math.abs(value - kotlin.math.round(value)) < 0.05) {
+        kotlin.math.round(value).toInt().toString()
+    } else {
+        String.format(Locale.getDefault(), "%.1f", value)
+    }
 
 @Composable
 private fun RouteMapView(

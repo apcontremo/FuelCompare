@@ -29,7 +29,9 @@ import com.fuelcompare.data.remote.toRouteResult
 import com.fuelcompare.data.repository.FuelRepository
 import com.fuelcompare.data.repository.SettingsRepository
 import com.fuelcompare.data.repository.StationRepository
+import com.fuelcompare.domain.BreakEven
 import com.fuelcompare.domain.CostEngine
+import com.fuelcompare.domain.CostLine
 import com.fuelcompare.domain.GeoUtils
 import com.fuelcompare.domain.PricingEngine
 import com.fuelcompare.domain.RouteDetour
@@ -92,6 +94,77 @@ internal fun List<RouteStationRow>.sortedForRoute(): List<RouteStationRow> =
         compareBy<RouteStationRow> { it.cheapestCostPerKm.roundedCostPerKm() }
             .thenBy { it.distanceMeters }
     )
+
+/**
+ * FC-040: punto de equilibrio del desvío en Ruta. Para cada vehículo +
+ * combustible, cada estación es una recta `precio/L × litros + coste del
+ * desvío`; se calcula el tramo de litros en el que cada opción es la más
+ * barata (igual que en Hoy), de modo que se vea hasta/desde cuántos litros
+ * compensa el desvío. Las estaciones sin desvío resuelto (cargando o con
+ * error) no compiten hasta que se conoce su coste.
+ */
+// FC-040: calcula "más barata hasta/desde X L" usando el coste del desvío.
+internal fun List<RouteStationRow>.withDetourBreakEven(): List<RouteStationRow> {
+    data class OptionRef(
+        val rowIndex: Int,
+        val optionIndex: Int,
+        val vehicleId: Long?,
+        val fuelName: String,
+        val pricePerLiter: Double,
+        val fixedCost: Double
+    )
+
+    val refs = mutableListOf<OptionRef>()
+    forEachIndexed { rowIndex, row ->
+        val detourMeters = row.detourMeters ?: return@forEachIndexed
+        row.options.forEachIndexed { optionIndex, option ->
+            val costPerKm = option.costPerKm ?: return@forEachIndexed
+            refs += OptionRef(
+                rowIndex = rowIndex,
+                optionIndex = optionIndex,
+                vehicleId = option.vehicleId,
+                fuelName = option.fuelName,
+                pricePerLiter = option.effectivePricePerLiter,
+                fixedCost = RouteDetour.costEuros(detourMeters, costPerKm)
+            )
+        }
+    }
+
+    val updatedOptions = map { row ->
+        row.options.map { option ->
+            option.copy(
+                cheapestFromLiters = null,
+                cheapestToLiters = null,
+                onCheapestEnvelope = false,
+                cheapestNow = false
+            )
+        }.toMutableList()
+    }.toMutableList()
+
+    val groups = refs.groupBy { it.vehicleId to it.fuelName }
+    for (group in groups.values) {
+        if (group.size < 2) continue
+        val lines = group.map { ref ->
+            CostLine(
+                id = "${ref.rowIndex}:${ref.optionIndex}",
+                pricePerLiter = ref.pricePerLiter,
+                fixedCost = ref.fixedCost
+            )
+        }
+        val ranges = BreakEven.cheapestRanges(lines)
+        for (ref in group) {
+            val range = ranges["${ref.rowIndex}:${ref.optionIndex}"] ?: continue
+            val option = updatedOptions[ref.rowIndex][ref.optionIndex]
+            updatedOptions[ref.rowIndex][ref.optionIndex] = option.copy(
+                cheapestFromLiters = range.start.takeIf { it > 0.05 },
+                cheapestToLiters = range.end,
+                onCheapestEnvelope = true
+            )
+        }
+    }
+
+    return mapIndexed { index, row -> row.copy(options = updatedOptions[index]) }
+}
 
 /**
  * FC-029: filtra las estaciones de Ruta por el combustible elegido, con el
@@ -899,7 +972,7 @@ class RouteViewModel @Inject constructor(
                                                 detourFailed = true
                                             )
                                         }
-                                    }
+                                    }.withDetourBreakEven()
                                 )
                             }
                         }
