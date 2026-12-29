@@ -1065,15 +1065,29 @@ private fun RouteMapView(
             mapView.controller.setCenter(
                 org.osmdroid.util.GeoPoint(initialCenter.first, initialCenter.second)
             )
+            // FC-042: globo compartido igual que en el mapa de Hoy.
+            mapView.tag = RouteMapHolder(StationInfoWindow(mapView))
             mapView
         },
         update = { mapView ->
+            val holder = mapView.tag as? RouteMapHolder
+                ?: RouteMapHolder(StationInfoWindow(mapView)).also { mapView.tag = it }
+            // Cerrar el globo abierto antes de reconstruir los overlays para que
+            // no quede un InfoWindow huérfano al cambiar de filtro o estaciones.
+            holder.infoWindow.close()
             mapView.overlays.clear()
-            addRouteOverlays(mapView, stationMarkers, polyline, originTitle, destinationTitle)
+            addRouteOverlays(
+                mapView,
+                stationMarkers,
+                polyline,
+                originTitle,
+                destinationTitle,
+                holder.infoWindow
+            )
 
             // Ajustar el zoom a la ruta solo cuando cambia (no en cada recomposición).
-            if (polyline.isNotEmpty() && mapView.tag != polyline) {
-                mapView.tag = polyline
+            if (polyline.isNotEmpty() && holder.polyline != polyline) {
+                holder.polyline = polyline
                 // Esperar a que el mapa tenga tamaño antes de calcular el encuadre.
                 mapView.post { fitRouteOnMap(mapView, polyline) }
             }
@@ -1098,12 +1112,19 @@ private fun RouteMapView(
     }
 }
 
+/** FC-042: estado del mapa de Ruta con el globo compartido y la ruta ya encuadrada. */
+private class RouteMapHolder(
+    val infoWindow: StationInfoWindow,
+    var polyline: List<Pair<Double, Double>> = emptyList()
+)
+
 private fun addRouteOverlays(
     mapView: org.osmdroid.views.MapView,
     stationMarkers: List<RouteMapStationMarker>,
     polyline: List<Pair<Double, Double>>,
     originTitle: String,
-    destinationTitle: String
+    destinationTitle: String,
+    sharedInfoWindow: StationInfoWindow
 ) {
     if (polyline.size >= 2) {
         val points = polyline.map { (lat, lon) ->
@@ -1134,7 +1155,7 @@ private fun addRouteOverlays(
     }
 
     for (marker in stationMarkers) {
-        addStationMarker(mapView, marker)
+        addStationMarker(mapView, marker, sharedInfoWindow)
     }
 }
 
@@ -1166,12 +1187,12 @@ private fun addEndpointMarker(
 
 private data class RouteMapStationMarker(
     val position: Pair<Double, Double>,
-    val title: String,
-    val snippet: String,
+    val info: StationInfoData,
     val tier: RouteMarkerTier
 )
 
-// FC-033: los textos del marcador de estación se localizan con los helpers.
+// FC-033/FC-042: los textos del marcador se localizan con los helpers y el
+// globo muestra los mismos campos que en el mapa de Hoy.
 @Composable
 private fun routeMapStationMarker(
     row: RouteStationRow,
@@ -1179,27 +1200,40 @@ private fun routeMapStationMarker(
 ): RouteMapStationMarker {
     val stationNameFallback = stringResource(R.string.station_default_name)
     val bestOption = row.options.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }
-    return if (bestOption == null) {
-        val name = row.station.brand?.takeIf { it.isNotBlank() } ?: stationNameFallback
-        RouteMapStationMarker(
-            position = row.station.latitude to row.station.longitude,
-            title = "${row.station.name} — $name",
-            snippet = name,
-            tier = tier
+    val station = row.station
+    val info = if (bestOption == null) {
+        val name = station.brand?.takeIf { it.isNotBlank() } ?: stationNameFallback
+        StationInfoData(
+            title = station.name,
+            fuelType = "",
+            vehicle = "",
+            price = name,
+            detail = name,
+            latitude = station.latitude,
+            longitude = station.longitude,
+            stationName = station.name
         )
     } else {
-        val fuelName = displayFuelName(bestOption.fuelName, bestOption.fuelType)
         val fuelLabel = fuelTypeLabel(bestOption.fuelType)
         val priceText = "$fuelLabel ${pricePerUnit(bestOption.pricePerLiter, bestOption.fuelType)}"
-        val cost = bestOption.costPerKm?.let { " · ${format(it, 4)} €/km" }.orEmpty()
-        val snippet = "$fuelName · ${pricePerUnit(bestOption.pricePerLiter, bestOption.fuelType)}$cost"
-        RouteMapStationMarker(
-            position = row.station.latitude to row.station.longitude,
-            title = "${row.station.name} — $priceText",
-            snippet = snippet,
-            tier = tier
+        val detailText = bestOption.costPerKm?.let { "${format(it, 4)} €/km" }
+            ?: stringResource(R.string.all_prices)
+        StationInfoData(
+            title = station.name,
+            fuelType = fuelLabel,
+            vehicle = bestOption.vehicleName ?: "",
+            price = priceText,
+            detail = detailText,
+            latitude = station.latitude,
+            longitude = station.longitude,
+            stationName = station.name
         )
     }
+    return RouteMapStationMarker(
+        position = station.latitude to station.longitude,
+        info = info,
+        tier = tier
+    )
 }
 
 // FC-041: color del marcador según el ranking (verde, verde amarillento,
@@ -1215,12 +1249,24 @@ private fun routeMarkerColor(tier: RouteMarkerTier): Int = when (tier) {
 
 private fun addStationMarker(
     mapView: org.osmdroid.views.MapView,
-    stationMarker: RouteMapStationMarker
+    stationMarker: RouteMapStationMarker,
+    sharedInfoWindow: StationInfoWindow
 ) {
     val marker = org.osmdroid.views.overlay.Marker(mapView)
     marker.position = org.osmdroid.util.GeoPoint(stationMarker.position.first, stationMarker.position.second)
-    marker.title = stationMarker.title
-    marker.snippet = stationMarker.snippet
+    marker.title = stationMarker.info.title
+    // FC-042: mismo globo compartido que en Hoy, con botón de navegación.
+    marker.relatedObject = stationMarker.info
+    marker.infoWindow = sharedInfoWindow
+    marker.setOnMarkerClickListener { clicked, map ->
+        val data = clicked.relatedObject as? StationInfoData
+        if (data != null) {
+            sharedInfoWindow.setData(data)
+            clicked.showInfoWindow()
+            map.controller.animateTo(clicked.position)
+        }
+        true
+    }
     marker.setAnchor(
         org.osmdroid.views.overlay.Marker.ANCHOR_CENTER,
         org.osmdroid.views.overlay.Marker.ANCHOR_BOTTOM

@@ -802,15 +802,6 @@ private fun StationMapView(
     }
 }
 
-/** FC-024: datos que muestra el rótulo compartido de una estación en el mapa de Hoy. */
-private data class StationInfoData(
-    val title: String,
-    val fuelType: String,
-    val vehicle: String,
-    val price: String,
-    val detail: String
-)
-
 /** Datos localizados de una estación para el marcador del mapa de Hoy (FC-033). */
 private data class StationMapEntry(
     val row: HomeStationRow,
@@ -822,9 +813,9 @@ private data class StationMapEntry(
 )
 
 /**
- * FC-024: estado del mapa de Hoy. Todos los marcadores comparten un único
- * [StationInfoWindow], igual que el InfoWindow por defecto de Ruta: al abrir
- * el rótulo de otra estación se cierra el anterior en vez de quedar debajo.
+ * FC-024/FC-042: estado del mapa de Hoy. Todos los marcadores comparten un
+ * único [StationInfoWindow], igual que el mapa de Ruta: al abrir el globo de
+ * otra estación se cierra el anterior en vez de quedar debajo.
  */
 private class StationMapHolder(
     val infoWindow: StationInfoWindow,
@@ -884,26 +875,22 @@ private fun addStationMarker(
     // FC-025: el precio ya va en la línea destacada; aquí solo el coste por km.
     val detailText = entry.detailText
 
-    // FC-024: los datos se cargan en el InfoWindow compartido al pulsar el marcador;
-    // así el rótulo anterior se cierra y no queda tapado por el nuevo.
+    // FC-024/FC-042: los datos se cargan en el globo compartido al pulsar el marcador;
+    // así el anterior se cierra y ambos mapas muestran el mismo globo con navegación.
     marker.relatedObject = StationInfoData(
         title = entry.row.station.name,
         fuelType = entry.fuelType,
         vehicle = entry.vehicle,
         price = entry.priceText,
-        detail = detailText
+        detail = detailText,
+        latitude = entry.row.station.latitude,
+        longitude = entry.row.station.longitude
     )
     marker.infoWindow = sharedInfoWindow
     marker.setOnMarkerClickListener { clicked, map ->
         val data = clicked.relatedObject as? StationInfoData
         if (data != null) {
-            sharedInfoWindow.setData(
-                title = data.title,
-                fuelType = data.fuelType,
-                vehicle = data.vehicle,
-                price = data.price,
-                detail = data.detail
-            )
+            sharedInfoWindow.setData(data)
             clicked.showInfoWindow()
             map.controller.animateTo(clicked.position)
         }

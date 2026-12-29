@@ -22,13 +22,6 @@ Los tickets no se reutilizan. El siguiente ticket libre es **FC-043**.
 
 ## Pendientes (por prioridad)
 
-### FC-042 — Globo en el mapa de Hoy y Ruta: mismo aspecto y botón de navegación
-
-En la vista de mapa, el globo (información de la gasolinera seleccionada) en
-**Hoy** y en **Ruta** debe tener el mismo aspecto entre sí y debe incluir un
-botón para navegar a esa gasolinera, sin tener que salir de la vista de mapa
-y volver a la de lista.
-
 ### FC-039 — Aviso de nueva versión en Info
 
 Al detectar que hay una versión más reciente del APK (por ejemplo comparando
@@ -47,4 +40,4 @@ se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
 
 ## Historial
 
-El último ticket cerrado es **FC-041** (colores de los marcadores del mapa de Ruta según el ranking de coste/km, tras la versión **1.1**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-042** (globo de estación compartido en Hoy y Ruta con botón de navegación, tras la versión **1.1**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.

@@ -97,6 +97,8 @@ precios de recarga y lo explica en Info (FC-031).
    opción muestra "Más barata hasta/desde X L" con la estación contraria, sin
    reordenar por €/km. En el mapa de Ruta los marcadores se tiñen por ranking
    de €/km (FC-041): verde, verde amarillento, amarillo y después naranja/rojo.
+   Al pulsar una estación, Hoy y Ruta abren el mismo globo (`StationInfoWindow`,
+   FC-042) con botón «Navegar» a la ubicación en la app de mapas.
 6. Rutas favoritas (FC-025): al calcular una ruta se puede guardar en
    `favorite_routes` con sus coordenadas resueltas, corredor y vehículo. La
    tarjeta "Rutas favoritas" de Ruta permite recargarla con un toque (evita
@@ -274,6 +276,7 @@ que IDAE necesita para sus búsquedas, mantenida solo en memoria.
 - [x] Ruta: coste de ida y vuelta del desvío con waypoint real (FC-011)
 - [x] Ruta: punto de equilibrio del desvío ("más barata hasta/desde X L", FC-040)
 - [x] Mapa de Ruta: marcadores coloreados por ranking de coste/km (FC-041)
+- [x] Globo de estación compartido en Hoy y Ruta con botón de navegación (FC-042)
 - [x] Resaltar cajas de gasolineras en Hoy y Ruta (FC-009)
 - [x] Ruta: distancias "desde el origen" en rutas con paradas (FC-016)
 - [x] Cliente del Geoportal prioriza IPv6 (FC-017)

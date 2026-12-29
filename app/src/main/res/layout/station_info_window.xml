@@ -45,4 +45,19 @@
         android:textSize="14sp"
         android:textStyle="bold" />
 
+    <!-- FC-042: navegar a la estación sin salir del mapa -->
+    <Button
+        android:id="@+id/station_navigate"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:minWidth="0dp"
+        android:minHeight="0dp"
+        android:paddingLeft="12dp"
+        android:paddingTop="6dp"
+        android:paddingRight="12dp"
+        android:paddingBottom="6dp"
+        android:text="@string/common_navigate"
+        android:textSize="12sp" />
+
 </LinearLayout>
