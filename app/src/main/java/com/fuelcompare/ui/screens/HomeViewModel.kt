@@ -64,7 +64,9 @@ data class HomeFuelOption(
     /** true si es la más barata con los litros seleccionados (total con desplazamiento). */
     val cheapestNow: Boolean = false,
     /** FC-031: tipo real de la opción para mostrar L o kWh según corresponda. */
-    val fuelType: FuelType = FuelType.GASOLINE_95
+    val fuelType: FuelType = FuelType.GASOLINE_95,
+    /** FC-043: true si es la opción más barata (€/km) de su vehículo + combustible. */
+    val isFuelLeader: Boolean = false
 )
 
 /** Fila de gasolinera con sus opciones de combustible. */

@@ -182,6 +182,8 @@ internal fun stationNameWithTown(name: String, town: String?): String =
  * error) no compiten hasta que se conoce su coste.
  */
 // FC-040: calcula "más barata hasta/desde X L" usando el coste del desvío.
+// FC-043: además marca la opción líder (más barata) de cada vehículo + combustible
+// para que la comparación interna por combustible tenga su propia pista visible.
 internal fun List<RouteStationRow>.withDetourBreakEven(): List<RouteStationRow> {
     data class OptionRef(
         val rowIndex: Int,
@@ -192,8 +194,33 @@ internal fun List<RouteStationRow>.withDetourBreakEven(): List<RouteStationRow> 
         val fixedCost: Double
     )
 
+    data class LeaderRef(
+        val rowIndex: Int,
+        val optionIndex: Int,
+        val cost: Double,
+        val distance: Double
+    )
+
     val refs = mutableListOf<OptionRef>()
+    val leaders = mutableMapOf<Pair<Long?, String>, LeaderRef>()
     forEachIndexed { rowIndex, row ->
+        row.options.forEachIndexed { optionIndex, option ->
+            val costPerKm = option.costPerKm ?: return@forEachIndexed
+            val key = option.vehicleId to option.fuelName
+            val candidate = LeaderRef(
+                rowIndex = rowIndex,
+                optionIndex = optionIndex,
+                cost = costPerKm.roundedCostPerKm(),
+                distance = row.distanceMeters
+            )
+            val current = leaders[key]
+            if (current == null ||
+                candidate.cost < current.cost ||
+                (candidate.cost == current.cost && candidate.distance < current.distance)
+            ) {
+                leaders[key] = candidate
+            }
+        }
         val detourMeters = row.detourMeters ?: return@forEachIndexed
         row.options.forEachIndexed { optionIndex, option ->
             val costPerKm = option.costPerKm ?: return@forEachIndexed
@@ -214,7 +241,8 @@ internal fun List<RouteStationRow>.withDetourBreakEven(): List<RouteStationRow> 
                 cheapestFromLiters = null,
                 cheapestToLiters = null,
                 onCheapestEnvelope = false,
-                cheapestNow = false
+                cheapestNow = false,
+                isFuelLeader = false
             )
         }.toMutableList()
     }.toMutableList()
@@ -241,8 +269,83 @@ internal fun List<RouteStationRow>.withDetourBreakEven(): List<RouteStationRow> 
         }
     }
 
+    for (leader in leaders.values) {
+        val option = updatedOptions[leader.rowIndex][leader.optionIndex]
+        updatedOptions[leader.rowIndex][leader.optionIndex] = option.copy(isFuelLeader = true)
+    }
+
     return mapIndexed { index, row -> row.copy(options = updatedOptions[index]) }
 }
+
+/**
+ * FC-043: estación más barata de cada vehículo + combustible. Se usa para que
+ * en Ruta aparezcan tanto la mejor opción de gasolina como la de GLP aunque el
+ * top global por coste/km esté dominado por uno de los combustibles, y para
+ * pedir el desvío de las alternativas de cada combustible que alimentan su
+ * punto de equilibrio.
+ */
+internal fun perFuelLeaderStations(
+    stations: List<RouteStationRow>,
+    perFuelLimit: Int = 1
+): List<RouteStationRow> {
+    if (perFuelLimit <= 0) return emptyList()
+    data class Candidate(val rowIndex: Int, val cost: Double, val distance: Double)
+
+    val byGroup = mutableMapOf<Pair<Long?, String>, MutableList<Candidate>>()
+    stations.forEachIndexed { rowIndex, row ->
+        val bestPerGroup = mutableMapOf<Pair<Long?, String>, Double>()
+        row.options.forEach { option ->
+            val cost = option.costPerKm ?: return@forEach
+            val key = option.vehicleId to option.fuelName
+            val current = bestPerGroup[key]
+            if (current == null || cost < current) bestPerGroup[key] = cost
+        }
+        bestPerGroup.forEach { (key, cost) ->
+            byGroup.getOrPut(key) { mutableListOf() } +=
+                Candidate(rowIndex, cost.roundedCostPerKm(), row.distanceMeters)
+        }
+    }
+
+    return byGroup.values
+        .flatMap { candidates ->
+            candidates
+                .sortedWith(compareBy<Candidate> { it.cost }.thenBy { it.distance })
+                .take(perFuelLimit)
+        }
+        .map { stations[it.rowIndex] }
+        .distinctBy { it.station.id }
+}
+
+/**
+ * FC-043: estaciones que se muestran en Ruta. Mantiene el top global por
+ * coste/km (como hasta ahora) y añade la mejor estación de cada combustible
+ * para que, p. ej., con gasolina + GLP se vean las dos opciones.
+ */
+internal fun routeDisplayStations(
+    stations: List<RouteStationRow>,
+    limit: Int
+): List<RouteStationRow> {
+    val sorted = stations.sortedForRoute()
+    val base = if (limit > 0) sorted.take(limit) else sorted
+    val ids = (base + perFuelLeaderStations(stations, perFuelLimit = 1))
+        .map { it.station.id }
+        .toSet()
+    return sorted.filter { it.station.id in ids }
+}
+
+/**
+ * FC-043: IDs de estaciones para las que se pide el desvío. Incluye las
+ * mostradas y las mejores de cada combustible (hasta [perFuelLimit]) para que
+ * el punto de equilibrio interno de cada combustible tenga con quién comparar,
+ * aunque la alternativa no esté en la lista visible.
+ */
+internal fun routeDetourCandidateIds(
+    stations: List<RouteStationRow>,
+    displayedIds: List<Long>,
+    perFuelLimit: Int = 3
+): List<Long> =
+    (displayedIds + perFuelLeaderStations(stations, perFuelLimit).map { it.station.id })
+        .distinct()
 
 /**
  * FC-029: filtra las estaciones de Ruta por el combustible elegido, con el

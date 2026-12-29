@@ -85,21 +85,27 @@ precios de recarga y lo explica en Info (FC-031).
    origen" son correctos también para las etapas posteriores (FC-016).
 3. Se quedan las que están dentro del corredor configurable (2 km por defecto).
 4. Se ordenan por €/km y, a igualdad, por cercanía a la ruta.
-5. Para las estaciones mostradas se calcula el desvío real por carretera
-   (FC-011): se inserta la estación como waypoint en la ruta base (antes o
-   después de la parada intermedia según `alongRouteMeters`) y se compara la
-   distancia de Valhalla con la ruta base; la diferencia es el desvío de ida y
-   vuelta. En cada estación se muestra `Desvío ida y vuelta` y por opción de
-   combustible su coste (`km extra × €/km`) y litros. Los cálculos son
-   perezosos (solo estaciones mostradas), acotados (25 por ruta, 4 en paralelo)
-   y se cancelan al calcular otra ruta. Con el coste del desvío se calcula el
-   punto de equilibrio por vehículo + combustible (`BreakEven`, FC-040): cada
-   opción muestra "Más barata hasta/desde X L" en una línea y en la siguiente
-   la estación contraria con su municipio, sin reordenar por €/km. Listas y
-   mapas de Hoy y Ruta comparten el ranking de colores por coste (FC-041):
-   verde, verde amarillento, amarillo y después naranja/rojo; gris sin coste.
-   Al pulsar una estación, Hoy y Ruta abren el mismo globo (`StationInfoWindow`,
-   FC-042) con botón «Navegar» a la ubicación en la app de mapas.
+5. La lista/mapa muestra el top global por €/km y, además, la mejor estación
+   de cada vehículo + combustible (FC-043) para que no se oculte un combustible
+   (p. ej. GLP) cuando otro domina el ranking global. Para las estaciones
+   mostradas y hasta 3 mejores alternativas por combustible se calcula el
+   desvío real por carretera (FC-011/FC-043): se inserta la estación como
+   waypoint en la ruta base (antes o después de la parada intermedia según
+   `alongRouteMeters`) y se compara la distancia de Valhalla con la ruta base;
+   la diferencia es el desvío de ida y vuelta. En cada estación se muestra
+   `Desvío ida y vuelta` y por opción de combustible su coste (`km extra ×
+   €/km`) y litros. Los cálculos son perezosos, acotados (25 por ruta, 4 en
+   paralelo) y se cancelan al calcular otra ruta. Con el coste del desvío se
+   calcula el punto de equilibrio independiente por vehículo + combustible
+   (`BreakEven`, FC-040/FC-043): cada opción muestra "Más barata hasta/desde
+   X L" con la estación contraria y su municipio, y debajo, en otro color, la
+   comparación interna de su combustible ("Para GLP, es la más barata
+   desde/hasta X L"; o «es la más barata» si es la única de ese combustible),
+   sin reordenar por €/km. Listas y mapas de Hoy y Ruta comparten el ranking de
+   colores por coste (FC-041): verde, verde amarillento, amarillo y después
+   naranja/rojo; gris sin coste. Al pulsar una estación, Hoy y Ruta abren el
+   mismo globo (`StationInfoWindow`, FC-042) con botón «Navegar» a la ubicación
+   en la app de mapas.
 6. Rutas favoritas (FC-025): al calcular una ruta se puede guardar en
    `favorite_routes` con sus coordenadas resueltas, corredor y vehículo. La
    tarjeta "Rutas favoritas" de Ruta permite recargarla con un toque (evita
@@ -278,6 +284,7 @@ que IDAE necesita para sus búsquedas, mantenida solo en memoria.
 - [x] Ruta: punto de equilibrio del desvío ("más barata hasta/desde X L", FC-040)
 - [x] Mapa de Ruta: marcadores coloreados por ranking de coste/km (FC-041)
 - [x] Globo de estación compartido en Hoy y Ruta con botón de navegación (FC-042)
+- [x] Ruta: comparación interna por combustible con mejor estación y pista propia (FC-043)
 - [x] Resaltar cajas de gasolineras en Hoy y Ruta (FC-009)
 - [x] Ruta: distancias "desde el origen" en rutas con paradas (FC-016)
 - [x] Cliente del Geoportal prioriza IPv6 (FC-017)

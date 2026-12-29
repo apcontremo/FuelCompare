@@ -207,12 +207,11 @@ fun RouteScreen(
     // FC-029: filtro por combustible del vehículo, igual que en Hoy.
     val filteredStations = filterRouteStationsByFuel(state.stations, state.selectedFuelType)
         .sortedForRoute()
-    val displayStations = if (mapStationLimit > 0) {
-        filteredStations.take(mapStationLimit)
-    } else {
-        filteredStations
-    }
+    // FC-043: además del top global por coste/km, se muestra la mejor estación
+    // de cada combustible para que gasolina y GLP aparezcan ambos.
+    val displayStations = routeDisplayStations(filteredStations, mapStationLimit)
     val displayedStationIds = displayStations.map { it.station.id }
+    val detourCandidateIds = routeDetourCandidateIds(filteredStations, displayedStationIds)
     val noStationsText = state.selectedFuelType?.let { fuelType ->
         stringResource(R.string.no_stations_for_fuel, fuelTypeLabel(fuelType))
     } ?: stringResource(R.string.no_stations_corridor)
@@ -223,10 +222,11 @@ fun RouteScreen(
         state.fuels
     )
 
-    // FC-011: calcular el desvío real (waypoint) solo de las estaciones mostradas.
-    LaunchedEffect(state.routePolyline, displayedStationIds) {
-        if (displayedStationIds.isNotEmpty()) {
-            viewModel.ensureDetours(displayedStationIds)
+    // FC-011/FC-043: desvío real de las estaciones mostradas y de las mejores
+    // alternativas por combustible que alimentan su punto de equilibrio.
+    LaunchedEffect(state.routePolyline, detourCandidateIds) {
+        if (detourCandidateIds.isNotEmpty()) {
+            viewModel.ensureDetours(detourCandidateIds)
         }
     }
 
@@ -898,6 +898,23 @@ private fun StationRouteCard(
                                     )
                                 }
                             }
+                            // FC-043: comparación interna dentro del mismo
+                            // combustible, debajo y en otro color.
+                            routeFuelBreakEvenHint(
+                                fuelName = option.fuelName,
+                                fuelType = option.fuelType,
+                                from = option.cheapestFromLiters,
+                                to = option.cheapestToLiters,
+                                onEnvelope = option.onCheapestEnvelope,
+                                isLeader = option.isFuelLeader
+                            )?.let { fuelHint ->
+                                Text(
+                                    fuelHint,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        color = MaterialTheme.colorScheme.tertiary
+                                    )
+                                )
+                            }
                         }
                         Column(
                             modifier = Modifier.padding(start = 8.dp),
@@ -1006,6 +1023,44 @@ private fun routeBreakEvenHint(
     } else {
         stringResource(R.string.break_even_before, base, where)
     }
+}
+
+/**
+ * FC-043: pista de la comparación interna por combustible. Se muestra debajo
+ * de la pista general y en otro color; si la opción es la líder de su
+ * combustible pero aún no hay cruce calculado, indica al menos que es la más
+ * barata de ese combustible.
+ */
+@Composable
+private fun routeFuelBreakEvenHint(
+    fuelName: String,
+    fuelType: FuelType,
+    from: Double?,
+    to: Double?,
+    onEnvelope: Boolean,
+    isLeader: Boolean
+): String? {
+    val fuel = displayFuelName(fuelName, fuelType)
+    if (onEnvelope) {
+        val unit = fuelType.energyUnit()
+        val rangeHint = when {
+            from == null && to != null ->
+                stringResource(R.string.break_even_fuel_until, fuel, formatBreakEvenLiters(to), unit)
+            from != null && to == null ->
+                stringResource(R.string.break_even_fuel_from, fuel, formatBreakEvenLiters(from), unit)
+            from != null && to != null ->
+                stringResource(
+                    R.string.break_even_fuel_range,
+                    fuel,
+                    formatBreakEvenLiters(from),
+                    formatBreakEvenLiters(to),
+                    unit
+                )
+            else -> null
+        }
+        if (rangeHint != null) return rangeHint
+    }
+    return if (isLeader) stringResource(R.string.break_even_fuel_best, fuel) else null
 }
 
 /** Litros sin decimales cuando son enteros y con un decimal en caso contrario. */

@@ -236,6 +236,10 @@
     <string name="break_even_range">Más barata de %1$s a %2$s %3$s</string>
     <string name="break_even_after">%1$s\n· después, %2$s</string>
     <string name="break_even_before">%1$s\n· antes, %2$s</string>
+    <string name="break_even_fuel_until">Para %1$s, es la más barata hasta %2$s %3$s</string>
+    <string name="break_even_fuel_from">Para %1$s, es la más barata desde %2$s %3$s</string>
+    <string name="break_even_fuel_range">Para %1$s, es la más barata de %2$s a %3$s %4$s</string>
+    <string name="break_even_fuel_best">Para %1$s, es la más barata</string>
     <string name="status_loading_data">Cargando datos…</string>
     <string name="status_downloading_prices">Descargando precios del Ministerio…</string>
     <string name="status_calculating_cost">Calculando coste por km…</string>

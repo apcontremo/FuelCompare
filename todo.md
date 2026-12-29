@@ -18,7 +18,7 @@ Cada entrada tiene un ticket interno `FC-NNN`. El número coincide con el antigu
 3. Se añade `// FC-NNN: <resumen>` en el código, junto a la clase o función principal.
 4. El commit incluye `Refs: FC-NNN` en el cuerpo.
 
-Los tickets no se reutilizan. El siguiente ticket libre es **FC-043**.
+Los tickets no se reutilizan. El siguiente ticket libre es **FC-044**.
 
 ## Pendientes (por prioridad)
 
@@ -40,4 +40,4 @@ se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
 
 ## Historial
 
-El último ticket cerrado es **FC-042** (globo de estación compartido en Hoy y Ruta con botón de navegación, tras la versión **1.1**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-043** (Ruta: comparación interna por combustible con mejor estación y pista propia, tras la versión **1.1**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
