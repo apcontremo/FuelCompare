@@ -95,6 +95,48 @@ internal fun List<RouteStationRow>.sortedForRoute(): List<RouteStationRow> =
             .thenBy { it.distanceMeters }
     )
 
+/** FC-041: tramo de color de un marcador de estación en el mapa de Ruta. */
+internal enum class RouteMarkerTier { BEST, SECOND, THIRD, ORANGE, RED, NONE }
+
+/**
+ * FC-041: ranking de los marcadores del mapa de Ruta según el mejor coste/km
+ * de cada estación: la más barata (verde), la segunda (verde más amarillento),
+ * la tercera (amarillo) y a partir de ahí naranja/rojo con los umbrales de
+ * siempre. Las estaciones con el mismo coste mostrado comparten color y las
+ * que no tienen coste/km se quedan en gris.
+ */
+// FC-041: colores de los marcadores del mapa de Ruta por ranking de coste/km.
+internal fun routeMarkerTiers(stations: List<RouteStationRow>): Map<Long, RouteMarkerTier> {
+    val bestCosts = stations.associate { row ->
+        row.station.id to row.options.mapNotNull { it.costPerKm }.minOrNull()
+    }
+    val sortedRoundedCosts = bestCosts.values
+        .filterNotNull()
+        .map { it.roundedCostPerKm() }
+        .sorted()
+    val costLevels = sortedRoundedCosts.distinct()
+    if (costLevels.isEmpty()) return bestCosts.mapValues { RouteMarkerTier.NONE }
+    val medianThreshold = sortedRoundedCosts.getOrNull(sortedRoundedCosts.size / 2)
+
+    return bestCosts.mapValues { (_, cost) ->
+        if (cost == null) {
+            RouteMarkerTier.NONE
+        } else {
+            val rounded = cost.roundedCostPerKm()
+            when (costLevels.indexOf(rounded)) {
+                0 -> RouteMarkerTier.BEST
+                1 -> RouteMarkerTier.SECOND
+                2 -> RouteMarkerTier.THIRD
+                else -> if (medianThreshold != null && rounded <= medianThreshold) {
+                    RouteMarkerTier.ORANGE
+                } else {
+                    RouteMarkerTier.RED
+                }
+            }
+        }
+    }
+}
+
 /**
  * FC-040: punto de equilibrio del desvío en Ruta. Para cada vehículo +
  * combustible, cada estación es una recta `precio/L × litros + coste del

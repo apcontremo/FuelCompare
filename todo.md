@@ -22,13 +22,6 @@ Los tickets no se reutilizan. El siguiente ticket libre es **FC-043**.
 
 ## Pendientes (por prioridad)
 
-### FC-041 — Mapa en Ruta: colores de los marcadores según ranking
-
-En la vista de mapa de **Ruta**, pintar los marcadores de la siguiente manera:
-el más barato (verde), segundo más barato (verde más amarillento), tercer más
-barato (amarillo) y a partir de ahí el código de colores pasa a naranja y rojo
-como hasta ahora.
-
 ### FC-042 — Globo en el mapa de Hoy y Ruta: mismo aspecto y botón de navegación
 
 En la vista de mapa, el globo (información de la gasolinera seleccionada) en
@@ -54,4 +47,4 @@ se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
 
 ## Historial
 
-El último ticket cerrado es **FC-040** (punto de equilibrio del desvío en Ruta con `BreakEven`, tras la versión **1.1**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-041** (colores de los marcadores del mapa de Ruta según el ranking de coste/km, tras la versión **1.1**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.

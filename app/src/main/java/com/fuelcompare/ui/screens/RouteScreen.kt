@@ -1040,9 +1040,16 @@ private fun RouteMapView(
     // Textos de los marcadores del mapa, localizados según el idioma del dispositivo.
     val originTitle = stringResource(R.string.origin_label)
     val destinationTitle = stringResource(R.string.destination_label)
+    // FC-041: color de cada marcador según el ranking de coste/km.
+    val markerTiers = routeMarkerTiers(stations)
     val stationMarkers = mutableListOf<RouteMapStationMarker>()
     for (row in stations) {
-        stationMarkers.add(routeMapStationMarker(row))
+        stationMarkers.add(
+            routeMapStationMarker(
+                row = row,
+                tier = markerTiers[row.station.id] ?: RouteMarkerTier.NONE
+            )
+        )
     }
 
     androidx.compose.ui.viewinterop.AndroidView(
@@ -1160,12 +1167,16 @@ private fun addEndpointMarker(
 private data class RouteMapStationMarker(
     val position: Pair<Double, Double>,
     val title: String,
-    val snippet: String
+    val snippet: String,
+    val tier: RouteMarkerTier
 )
 
 // FC-033: los textos del marcador de estación se localizan con los helpers.
 @Composable
-private fun routeMapStationMarker(row: RouteStationRow): RouteMapStationMarker {
+private fun routeMapStationMarker(
+    row: RouteStationRow,
+    tier: RouteMarkerTier
+): RouteMapStationMarker {
     val stationNameFallback = stringResource(R.string.station_default_name)
     val bestOption = row.options.minByOrNull { it.costPerKm ?: Double.MAX_VALUE }
     return if (bestOption == null) {
@@ -1173,7 +1184,8 @@ private fun routeMapStationMarker(row: RouteStationRow): RouteMapStationMarker {
         RouteMapStationMarker(
             position = row.station.latitude to row.station.longitude,
             title = "${row.station.name} — $name",
-            snippet = name
+            snippet = name,
+            tier = tier
         )
     } else {
         val fuelName = displayFuelName(bestOption.fuelName, bestOption.fuelType)
@@ -1184,9 +1196,21 @@ private fun routeMapStationMarker(row: RouteStationRow): RouteMapStationMarker {
         RouteMapStationMarker(
             position = row.station.latitude to row.station.longitude,
             title = "${row.station.name} — $priceText",
-            snippet = snippet
+            snippet = snippet,
+            tier = tier
         )
     }
+}
+
+// FC-041: color del marcador según el ranking (verde, verde amarillento,
+// amarillo, naranja y rojo; gris sin coste/km).
+private fun routeMarkerColor(tier: RouteMarkerTier): Int = when (tier) {
+    RouteMarkerTier.BEST -> android.graphics.Color.parseColor("#4CAF50")
+    RouteMarkerTier.SECOND -> android.graphics.Color.parseColor("#8BC34A")
+    RouteMarkerTier.THIRD -> android.graphics.Color.parseColor("#FFEB3B")
+    RouteMarkerTier.ORANGE -> android.graphics.Color.parseColor("#FF9800")
+    RouteMarkerTier.RED -> android.graphics.Color.parseColor("#F44336")
+    RouteMarkerTier.NONE -> android.graphics.Color.GRAY
 }
 
 private fun addStationMarker(
@@ -1201,6 +1225,12 @@ private fun addStationMarker(
         org.osmdroid.views.overlay.Marker.ANCHOR_CENTER,
         org.osmdroid.views.overlay.Marker.ANCHOR_BOTTOM
     )
+    val drawable = mapView.context.resources.getDrawable(
+        org.osmdroid.library.R.drawable.marker_default,
+        null
+    )
+    drawable?.setTint(routeMarkerColor(stationMarker.tier))
+    marker.icon = drawable
     mapView.overlays.add(marker)
 }
 
