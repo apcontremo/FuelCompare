@@ -231,7 +231,7 @@ class StationRepositoryImpl @Inject constructor(
     }
 
     // FC-006: distancia real por carretera para el coste de desplazamiento en Home.
-    // FC-013: se reutiliza por origen/destino si sigue fresca (1 h y mismo día).
+    // FC-013: se reutiliza por origen/destino si sigue fresca (2 h y mismo día).
     override suspend fun routeDistanceMeters(
         fromLat: Double,
         fromLon: Double,
@@ -293,7 +293,7 @@ class StationRepositoryImpl @Inject constructor(
         }
     }
 
-    /** FC-013: caja del Ministerio cacheada por coordenadas/radio. */
+    /** FC-013: caja del Ministerio cacheada por coordenadas/radio; la usan Hoy y Ruta (corredor). */
     // FC-027: solo se cachea el resultado si trae precios; si el Geoportal
     // está caído se sirven estaciones del catálogo sin precios y no se
     // cachea, para que la próxima consulta reintente con precios.

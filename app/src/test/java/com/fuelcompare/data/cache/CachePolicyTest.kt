@@ -22,23 +22,25 @@ class CachePolicyTest {
             .toEpochMilli()
 
     @Test
-    fun freshWithinSameDayAndUnderOneHour() {
+    fun freshWithinSameDayAndUnderTwoHours() {
         assertTrue(CachePolicy.isFresh(at(10, 0), at(10, 59), zone))
+        assertTrue(CachePolicy.isFresh(at(10, 0), at(11, 59), zone))
     }
 
     @Test
-    fun expiredAtOneHour() {
-        assertFalse(CachePolicy.isFresh(at(10, 0), at(11, 0), zone))
+    fun expiredAtTwoHours() {
+        assertFalse(CachePolicy.isFresh(at(10, 0), at(12, 0), zone))
     }
 
     @Test
-    fun expiredAfterOneHour() {
-        assertFalse(CachePolicy.isFresh(at(10, 0), at(11, 1), zone))
+    fun expiredAfterTwoHours() {
+        assertFalse(CachePolicy.isFresh(at(10, 0), at(12, 1), zone))
     }
 
     @Test
-    fun expiredWhenCrossingMidnightEvenUnderOneHour() {
+    fun expiredWhenCrossingMidnightEvenUnderTwoHours() {
         assertFalse(CachePolicy.isFresh(at(23, 30), at(0, 10, day = 23), zone))
+        assertFalse(CachePolicy.isFresh(at(22, 30), at(0, 10, day = 23), zone))
     }
 
     @Test

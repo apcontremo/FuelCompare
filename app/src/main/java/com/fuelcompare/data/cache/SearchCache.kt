@@ -22,11 +22,12 @@ import kotlinx.coroutines.withContext
 
 /**
  * FC-013: reglas de caducidad de la caché de búsquedas cercanas y rutas.
- * Un resultado es válido mientras no pase 1 hora y no se haya cruzado la
- * medianoche (00:00) en la zona horaria local.
+ * Un resultado (precios de Hoy y Ruta, ruta de Valhalla o distancia) es válido
+ * mientras no pasen 2 horas y no se haya cruzado la medianoche (00:00) en la
+ * zona horaria local.
  */
 object CachePolicy {
-    const val TTL_MS = 60L * 60L * 1000L
+    const val TTL_MS = 2L * 60L * 60L * 1000L
 
     fun isFresh(
         createdAt: Long,

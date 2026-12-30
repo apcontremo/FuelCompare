@@ -14,7 +14,7 @@ domain/        Lógica pura y testeable (sin Android)
 data/
   ├─ model/     entidades Room
   ├─ local/     DAOs + FuelDatabase + TransactionRunner (importación atómica, FC-026)
-  ├─ cache/     SearchCache (FC-013: cajas Ministerio, rutas y distancias en disco, TTL 1 h/medianoche; FC-029: solo cachea cajas completas y permite completar precios con cachés anteriores)
+  ├─ cache/     SearchCache (FC-013: cajas Ministerio para Hoy y Ruta, rutas y distancias en disco, TTL 2 h/medianoche; FC-029: solo cachea cajas completas y permite completar precios con cachés anteriores)
   ├─ backup/    BackupModels, BackupDto, BackupCodec y BackupTextProvider (FC-026: modelo portable, DTOs JSON y validación de copia de seguridad; FC-033: mensajes localizados con proveedor español por defecto y Android por recursos)
   ├─ transfer/  BackupTransferProtocol, BackupTransferHttp y BackupNsd (FC-032: transferencia directa móvil a móvil por Wi-Fi local/NSD, servidor HTTP temporal y cliente raw); BackupBluetoothProtocol y BackupBluetooth (FC-038: RFCOMM, permisos, descubrimiento y sockets)
   ├─ remote/    Ministerio/Geoportal, Overpass (OSM), Valhalla (rutas), geocodificadores (Photon/CartoCiudad/Nominatim), ReferenceSource (búsqueda online IDAE)
@@ -306,7 +306,7 @@ GitHub. Las tarjetas de privacidad, aviso eléctrico y actualización comparten
 - [x] Resaltar cajas de gasolineras en Hoy y Ruta (FC-009)
 - [x] Ruta: distancias "desde el origen" en rutas con paradas (FC-016)
 - [x] Cliente del Geoportal prioriza IPv6 (FC-017)
-- [x] Caché de búsquedas cercanas y rutas con TTL 1 h y corte a medianoche (FC-013)
+- [x] Caché de búsquedas cercanas y rutas con TTL 2 h y corte a medianoche (FC-013)
 - [ ] Ubicación en segundo plano / refresco periódico
 - [x] Exportar/importar datos (vehículos, rutas y gasolineras favoritas, descuentos y ajustes opcionales) en JSON portable PC-a-PC vía SAF (FC-026)
 

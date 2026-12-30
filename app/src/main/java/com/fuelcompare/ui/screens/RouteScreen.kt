@@ -38,6 +38,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clipToBounds
@@ -77,6 +79,12 @@ import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import java.util.Locale
 
+// Guarda las coordenadas de origen (o null) como texto para sobrevivir a cambios de pestaña.
+private val NullableDoubleSaver = Saver<Double?, String>(
+    save = { value -> value?.toString().orEmpty() },
+    restore = { text -> text.toDoubleOrNull() }
+)
+
 // FC-005: pantalla de ruta origen/destino con gasolineras en el corredor.
 // FC-008: vista de mapa de la ruta y sus estaciones.
 // FC-015: origen desde ubicación actual (FusedLocation).
@@ -89,11 +97,17 @@ fun RouteScreen(
     val context = LocalContext.current
     val keyboardController = LocalSoftwareKeyboardController.current
 
-    var origin by remember { mutableStateOf("") }
-    var destination by remember { mutableStateOf("") }
-    var waypoint by remember { mutableStateOf("") }
-    var originLat by remember { mutableStateOf<Double?>(null) }
-    var originLon by remember { mutableStateOf<Double?>(null) }
+    // FC-013: conservar origen/destino/coordenadas al cambiar de pestaña para
+    // no recalcular la misma ruta solo porque el GPS se haya movido.
+    var origin by rememberSaveable { mutableStateOf("") }
+    var destination by rememberSaveable { mutableStateOf("") }
+    var waypoint by rememberSaveable { mutableStateOf("") }
+    var originLat by rememberSaveable(stateSaver = NullableDoubleSaver) {
+        mutableStateOf<Double?>(null)
+    }
+    var originLon by rememberSaveable(stateSaver = NullableDoubleSaver) {
+        mutableStateOf<Double?>(null)
+    }
     val currentLocationLabel = stringResource(R.string.current_location)
 
     // Permiso y obtención de ubicación actual (FC-015)
@@ -104,7 +118,9 @@ fun RouteScreen(
         fun applyLocation(location: android.location.Location) {
             // No pisar un origen que el usuario haya escrito a mano, salvo que
             // pulse explícitamente «Mi ubicación».
-            if (forceUpdate || origin.isBlank() || origin == currentLocationLabel) {
+            if (forceUpdate || origin.isBlank() ||
+                (origin == currentLocationLabel && originLat == null && originLon == null)
+            ) {
                 originLat = location.latitude
                 originLon = location.longitude
                 origin = currentLocationLabel
