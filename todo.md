@@ -22,15 +22,8 @@ Los tickets no se reutilizan. El siguiente ticket libre es **FC-045**.
 
 ## Pendientes (por prioridad)
 
-### FC-028 — Corrección de pantallas y formularios
-
-Revisar y corregir los problemas de UI detectados **caso por caso** (cada caso
-se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
-- Al añadir combustibles (diálogos/forms de combustible: alta, edición, valores
-  por defecto y validaciones).
-- Cuando aparece más de un coche (selección de vehículo en Hoy/Ruta: preselección,
-  filtros y cálculo por vehículo).
+Sin pendientes abiertos por ahora. El siguiente ticket libre es **FC-045**.
 
 ## Historial
 
-El último ticket cerrado es **FC-039** (aviso de nueva versión, novedades de usuario y descarga del último APK en Info, incluido en la versión **1.2**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-028** (revisión de pantallas y formularios; cerrado por validación del usuario tras la versión **1.2**, sin cambios de código pendientes). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
