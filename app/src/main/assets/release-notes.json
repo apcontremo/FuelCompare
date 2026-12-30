@@ -1,0 +1,192 @@
+{
+  "releases": [
+    {
+      "version": "1.2",
+      "notes": {
+        "es": [
+          "En Info puedes ver si hay una versión nueva y descargar el último APK directamente.",
+          "Si ya tienes la última versión, Info te muestra las novedades de esa versión; si no, las de todas las versiones nuevas.",
+          "Las tarjetas de privacidad, aviso eléctrico y novedades de Info se pueden plegar y empiezan plegadas."
+        ],
+        "en": [
+          "In Info you can see when a new version is available and download the latest APK directly.",
+          "If you're on the latest version, Info shows what's new in that version; otherwise it shows everything new across the versions you've missed.",
+          "The privacy, electric notice and what's new cards in Info can be collapsed and start collapsed."
+        ],
+        "ca": [
+          "A Informació pots veure si hi ha una versió nova i descarregar l'últim APK directament.",
+          "Si ja tens l'última versió, Informació et mostra les novetats d'aquesta versió; si no, les de totes les versions noves.",
+          "Les targetes de privadesa, avís elèctric i novetats d'Informació es poden plegar i comencen plegades."
+        ],
+        "gl": [
+          "En Información podes ver se hai unha versión nova e descargar o último APK directamente.",
+          "Se xa tes a última versión, Información amósache as novidades desa versión; se non, as de todas as versións novas.",
+          "As tarxetas de privacidade, aviso eléctrico e novidades de Información pódense pregar e comezan pregadas."
+        ],
+        "eu": [
+          "Informazioan ikus dezakezu bertsio berri bat dagoen eta azken APK-a zuzenean deskargatu.",
+          "Azken bertsioa baduzu, Informazioak bertsio horren berritasunak erakusten ditu; bestela, falta zaizkizun bertsio guztietakoak.",
+          "Informazioko pribatutasun, abisu elektriko eta berritasun txartelak toles daitezke eta tolestuta hasi."
+        ],
+        "ast": [
+          "En Información puedes ver si hai una versión nueva y descargar l'últimu APK directamente.",
+          "Si yá tienes la última versión, Información amuésate les novedaes d'esa versión; si non, les de toles versiones nueves.",
+          "Les tarxetes de privacidá, avisu llétricu y novedaes d'Información puen plegase y empiecen plegaes."
+        ],
+        "pt": [
+          "Em Informação pode ver se há uma versão nova e descarregar o último APK diretamente.",
+          "Se já tem a última versão, Informação mostra as novidades dessa versão; caso contrário, as de todas as versões novas.",
+          "Os cartões de privacidade, aviso elétrico e novidades de Informação podem ser recolhidos e começam recolhidos."
+        ],
+        "fr": [
+          "Dans Infos, vous pouvez voir si une nouvelle version est disponible et télécharger directement le dernier APK.",
+          "Si vous avez déjà la dernière version, Infos affiche les nouveautés de cette version ; sinon, celles de toutes les versions que vous avez manquées.",
+          "Les cartes confidentialité, avis électrique et nouveautés d’Infos peuvent être repliées et sont repliées par défaut."
+        ]
+      }
+    },
+    {
+      "version": "1.1.1",
+      "notes": {
+        "es": [
+          "Elige cuántas gasolineras baratas quieres ver en Hoy (3, 5, 10 o todas), también en el mapa.",
+          "En Ruta descubre hasta cuántos litros te compensa desviarte y compara la mejor opción de cada combustible.",
+          "Los marcadores de Ruta se colorean según el coste por km, igual que en Hoy.",
+          "El globo de cada gasolinera es el mismo en Hoy y Ruta y permite abrir la navegación."
+        ],
+        "en": [
+          "Choose how many cheap stations to show in Today (3, 5, 10 or all), in both list and map.",
+          "In Route, see how many litres make a detour worthwhile and compare the best option for each fuel.",
+          "Route markers are coloured by cost per km, just like in Today.",
+          "Each station's bubble is now the same in Today and Route and lets you open navigation."
+        ],
+        "ca": [
+          "Tria quantes gasolineres barates vols veure a Avui (3, 5, 10 o totes), també al mapa.",
+          "A Ruta descobreix fins a quants litres et compensa desviar-te i compara la millor opció de cada combustible.",
+          "Els marcadors de Ruta es coloreixen segons el cost per km, igual que a Avui.",
+          "El globus de cada gasolinera és el mateix a Avui i Ruta i permet obrir la navegació."
+        ],
+        "gl": [
+          "Escolle cantas gasolineiras baratas queres ver en Hoxe (3, 5, 10 ou todas), tamén no mapa.",
+          "En Ruta descobre ata cantos litros che compensa desviarse e compara a mellor opción de cada combustible.",
+          "Os marcadores de Ruta cólrense segundo o custo por km, igual que en Hoxe.",
+          "O globo de cada gasolineira é o mesmo en Hoxe e Ruta e permite abrir a navegación."
+        ],
+        "eu": [
+          "Gaur atalean zenbat gasolindegi merke ikusi nahi dituzun aukeratu (3, 5, 10 edo guztiak), mapan ere.",
+          "Ibilbidean, jakin ezazu zenbat litrotatik aurrera merezi duen desbideratzeak eta konparatu erregairen bateko aukerarik onena.",
+          "Ibilbideko markatzaileak km-ko kostuaren arabera koloreztatzen dira, Gaur atalean bezala.",
+          "Gasolindegi bakoitzaren globoa bera da Gaur eta Ibilbidean, eta nabigazioa irekitzen du."
+        ],
+        "ast": [
+          "Escueye cuántes gasolineres barates quies ver en Güei (3, 5, 10 o toes), tamién nel mapa.",
+          "En Ruta descubri hasta cuántos llitros te compensa desviate y compara la meyor opción de cada combustible.",
+          "Los marcadores de Ruta colloréense según el costu per km, igual que en Güei.",
+          "El globu de cada gasolinera ye'l mesmu en Güei y Ruta y dexa abrir la navegación."
+        ],
+        "pt": [
+          "Escolha quantos postos baratos quer ver em Hoje (3, 5, 10 ou todos), também no mapa.",
+          "Na Rota descubra até quantos litros compensa desviar-se e compare a melhor opção de cada combustível.",
+          "Os marcadores da Rota são coloridos pelo custo por km, tal como em Hoje.",
+          "O balão de cada posto é o mesmo em Hoje e Rota e permite abrir a navegação."
+        ],
+        "fr": [
+          "Choisissez combien de stations bon marché afficher dans Aujourd’hui (3, 5, 10 ou toutes), dans la liste et sur la carte.",
+          "Dans Itinéraire, découvrez à partir de combien de litres le détour vaut le coup et comparez la meilleure option pour chaque carburant.",
+          "Les marqueurs de l’itinéraire sont colorés selon le coût par km, comme dans Aujourd’hui.",
+          "La bulle de chaque station est la même dans Aujourd’hui et Itinéraire et permet d’ouvrir la navigation."
+        ]
+      }
+    },
+    {
+      "version": "1.1",
+      "notes": {
+        "es": [
+          "Ahora puedes pasar tu copia de seguridad de un móvil a otro por Bluetooth, sin Wi-Fi ni ordenador.",
+          "La app te guía a los ajustes si faltan permisos y mejora la conexión por Bluetooth en móviles Xiaomi.",
+          "Nuevo icono de la app y pantalla de Información más ordenada."
+        ],
+        "en": [
+          "You can now transfer your backup from one phone to another over Bluetooth, with no Wi-Fi or computer.",
+          "The app guides you to settings if permissions are missing and improves Bluetooth connections on Xiaomi phones.",
+          "New app icon and a tidier Info screen."
+        ],
+        "ca": [
+          "Ara pots passar la teva còpia de seguretat d'un mòbil a un altre per Bluetooth, sense Wi-Fi ni ordinador.",
+          "L'app et guia als ajustos si falten permisos i millora la connexió per Bluetooth en mòbils Xiaomi.",
+          "Nova icona de l'app i pantalla d'Informació més endreçada."
+        ],
+        "gl": [
+          "Agora podes pasar a túa copia de seguridade dun móbil a outro por Bluetooth, sen Wi-Fi nin ordenador.",
+          "A app guíache aos axustes se faltan permisos e mellora a conexión por Bluetooth en móbiles Xiaomi.",
+          "Novo icono da app e pantalla de Información máis ordenada."
+        ],
+        "eu": [
+          "Orain segurtasun-kopia mugikor batetik bestera pasa dezakezu Bluetooth bidez, Wi-Fi edo ordenagailurik gabe.",
+          "Appak ezarpenetara gidatzen zaitu baimenak falta badira, eta Xiaomi mugikorretan Bluetooth konexioa hobetzen du.",
+          "Apparen ikono berria eta Informazio pantaila antolatuagoa."
+        ],
+        "ast": [
+          "Agora puedes pasar la to copia de seguridá d'un móvil a otru per Bluetooth, ensin Wi-Fi nin ordenador.",
+          "L'app guíate a los axustes si falten permisos y meyora la conexón per Bluetooth en móviles Xiaomi.",
+          "Nuevu iconu de l'app y pantalla d'Información más ordenada."
+        ],
+        "pt": [
+          "Agora pode passar a sua cópia de segurança de um telemóvel para outro por Bluetooth, sem Wi-Fi nem computador.",
+          "A app guia-o para as definições se faltarem permissões e melhora a ligação por Bluetooth em telemóveis Xiaomi.",
+          "Novo ícone da app e ecrã de Informação mais organizado."
+        ],
+        "fr": [
+          "Vous pouvez désormais transférer votre sauvegarde d’un téléphone à l’autre par Bluetooth, sans Wi-Fi ni ordinateur.",
+          "L’application vous guide vers les réglages si des autorisations manquent et améliore la connexion Bluetooth sur les téléphones Xiaomi.",
+          "Nouvelle icône de l’application et écran Infos plus clair."
+        ]
+      }
+    },
+    {
+      "version": "1.0",
+      "notes": {
+        "es": [
+          "Ahora puedes pasar tu copia de seguridad de un móvil a otro con FuelCompare por Wi-Fi local, sin ordenador ni nube.",
+          "El móvil que recibe detecta al emisor y solo tienes que introducir un código de 6 dígitos; las copias se validan y no se duplican.",
+          "Nuevos idiomas y corregido el resumen de resultados en Inicio."
+        ],
+        "en": [
+          "You can now transfer your backup from one phone to another with FuelCompare over local Wi-Fi, with no computer or cloud.",
+          "The receiving phone finds the sender automatically and you only enter a 6-digit code; backups are checked and duplicates avoided.",
+          "New languages and fixed the results summary on the home screen."
+        ],
+        "ca": [
+          "Ara pots passar la teva còpia de seguretat d'un mòbil a un altre amb FuelCompare per Wi-Fi local, sense ordinador ni núvol.",
+          "El mòbil que rep detecta l'emissor i només cal introduir un codi de 6 dígits; les còpies es validen i no es dupliquen.",
+          "Nous idiomes i corregit el resum de resultats a l'inici."
+        ],
+        "gl": [
+          "Agora podes pasar a túa copia de seguridade dun móbil a outro con FuelCompare por Wi-Fi local, sen ordenador nin nube.",
+          "O móbil que recibe detecta o emisor e só tes que introducir un código de 6 díxitos; as copias valídanse e non se duplican.",
+          "Novos idiomas e corrixido o resumo de resultados en Inicio."
+        ],
+        "eu": [
+          "Orain segurtasun-kopia mugikor batetik bestera pasa dezakezu FuelCompare-rekin Wi-Fi lokalaren bidez, ordenagailu edo hodeirik gabe.",
+          "Hartzen duen mugikorrak igorlea automatikoki aurkitzen du eta 6 digituko kodea sartu besterik ez duzu; kopiak baliozkotzen dira eta ez dira bikoizten.",
+          "Hizkuntza berriak eta hasierako emaitzen laburpena zuzenduta."
+        ],
+        "ast": [
+          "Agora puedes pasar la to copia de seguridá d'un móvil a otru con FuelCompare per Wi-Fi llocal, ensin ordenador nin nube.",
+          "El móvil que recibe detecta al emisor y solo tienes qu'introducir un códigu de 6 díxitos; les copies valídense y nun se dupliquen.",
+          "Nuevos idiomes y correxíu el resumen de resultaos en Güei."
+        ],
+        "pt": [
+          "Agora pode passar a sua cópia de segurança de um telemóvel para outro com o FuelCompare por Wi-Fi local, sem computador nem nuvem.",
+          "O telemóvel que recebe deteta o emissor e só tem de introduzir um código de 6 dígitos; as cópias são validadas e não se duplicam.",
+          "Novos idiomas e corrigido o resumo de resultados em Hoje."
+        ],
+        "fr": [
+          "Vous pouvez désormais transférer votre sauvegarde d’un téléphone à l’autre avec FuelCompare en Wi-Fi local, sans ordinateur ni cloud.",
+          "Le téléphone qui reçoit détecte l’émetteur et il suffit de saisir un code à 6 chiffres ; les sauvegardes sont vérifiées et les doublons évités.",
+          "Nouvelles langues et résumé des résultats corrigé sur l’accueil."
+        ]
+      }
+    }
+  ]
+}

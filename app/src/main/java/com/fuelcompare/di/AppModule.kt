@@ -13,7 +13,9 @@ import com.fuelcompare.data.local.TransactionRunner
 import com.fuelcompare.data.local.VehicleDao
 import com.fuelcompare.data.local.RoomTransactionRunner
 import com.fuelcompare.data.remote.ConsumptionReferenceSource
+import com.fuelcompare.data.remote.GitHubReleaseNotesSource
 import com.fuelcompare.data.remote.IdaeOnlineReferenceSource
+import com.fuelcompare.data.remote.ReleaseNotesSource
 import com.fuelcompare.data.remote.OverpassApi
 import com.fuelcompare.data.remote.CartoCiudadApi
 import com.fuelcompare.data.remote.NominatimApi
@@ -158,4 +160,9 @@ abstract class RepositoryModule {
     @Binds
     @Singleton
     abstract fun bindBackupRepository(impl: BackupRepositoryImpl): BackupRepository
+
+    // FC-039: releases públicas de GitHub para el aviso de nueva versión.
+    @Binds
+    @Singleton
+    abstract fun bindReleaseNotesSource(impl: GitHubReleaseNotesSource): ReleaseNotesSource
 }

@@ -253,6 +253,22 @@ copias de seguridad son archivos que el usuario exporta/importa manualmente
 persistentes de terceros; las únicas cookies técnicas son la sesión temporal
 que IDAE necesita para sus búsquedas, mantenida solo en memoria.
 
+### Aviso de versión y novedades (FC-039)
+La tarjeta superior de **Info** (plegable y plegada por defecto) consulta las
+releases públicas de GitHub con `GitHubReleaseNotesSource` (`ReleaseNotesClient.kt`):
+ignora borradores y prereleases, ordena por versión semántica y toma el primer
+asset `.apk`. `VersionUpdate.kt` (`buildUpdateNotice`) decide si hay una versión
+más reciente que `BuildConfig.VERSION_NAME`; si la hay, agrupa por versión las
+novedades de todas las releases posteriores hasta la última y muestra el botón
+«Descargar APK»; si ya está al día, indica la versión instalada y muestra solo
+sus novedades. Las novedades se redactan para usuarios en
+`app/src/main/assets/release-notes.json` por idioma (`es`, `en`, `ca`, `gl`,
+`eu`, `ast`, `pt`, `fr`, con caída a `es`); la app intenta leer el mismo fichero
+desde `raw.githubusercontent.com` y lo fusiona con la copia local embebida como
+respaldo. Si una versión no tiene notas curadas no se usa el cuerpo técnico de
+GitHub. Las tarjetas de privacidad, aviso eléctrico y actualización comparten
+`CollapsibleInfoCard` y empiezan plegadas.
+
 ## Estado actual (esqueleto funcional)
 
 - [x] Proyecto Gradle + Hilt + Room + Compose compilando
@@ -273,6 +289,7 @@ que IDAE necesita para sus búsquedas, mantenida solo en memoria.
 - [x] Búsqueda online de consumos de referencia en IDAE (FC-007), sin catálogo local; la referencia elegida se guarda en Room con el vehículo
 - [x] Coche eléctrico: consumo en kWh/100 km (IDAE o manual), coste/km, desvío, ranking, unidades kWh/€/kWh y aviso de ausencia de precios oficiales de recarga en Info (FC-031)
 - [x] Nota de privacidad en Info: sin cuenta, servidores propios ni nube; datos locales y sin cookies de seguimiento (FC-034)
+- [x] Aviso de nueva versión en Info: novedades de usuario por idioma (locales y remotas), versiones intermedias agrupadas, descarga del último APK y tarjetas plegables (FC-039)
 - [x] Interfaz "cristal": foto de carretera de fondo, tema oscuro translúcido y tarjetas `GlassCard`
 - [x] Multiidioma según el idioma del dispositivo: castellano base, inglés, catalán/valenciano, gallego, euskera, asturiano, portugués y francés con recursos Android; formato numérico/fechas y mensajes de backup localizados (FC-033)
 - [x] Transferencia directa móvil a móvil por Wi-Fi local/NSD: servidor HTTP temporal, código de 6 dígitos, selección automática y dirección manual, reutilizando JSON v1/validación/deduplicación (FC-032)

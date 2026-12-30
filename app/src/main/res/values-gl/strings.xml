@@ -130,6 +130,15 @@
     <string name="info_reference_value">Busca en liña na base de datos IDAE (coches.idae.es); a referencia elixida gárdase no teu vehículo</string>
     <string name="info_how_title">Funcionamento</string>
     <string name="info_how_value">Sen backend propio, servizos gratuítos</string>
+    <string name="info_expand">Amosar detalles</string>
+    <string name="info_collapse">Agochar detalles</string>
+    <string name="update_available_title">Nova versión dispoñible: %1$s</string>
+    <string name="update_available_body">Tes a versión %1$s. Novidades ata a versión %2$s:</string>
+    <string name="update_current_title">Aplicación actualizada: %1$s</string>
+    <string name="update_current_body">Tes a última versión (%1$s). Novidades:</string>
+    <string name="update_version_heading">Versión %1$s</string>
+    <string name="update_no_details">Consulta as novidades en GitHub.</string>
+    <string name="update_download_apk">Descargar APK</string>
     <string name="privacy_title">Privacidade: os teus datos son teus</string>
     <string name="privacy_body_1">FuelCompare non require conta nin ten servidores propios. Vehículos, combustibles, repostaxes, favoritos, rutas, descontos e axustes gárdanse só neste dispositivo, na base de datos local da app, e non se replican en ningunha nube. As copias de seguridade son ficheiros que ti exportas e importas manualmente.</string>
     <string name="privacy_body_2">Non se usan cookies, cakes nin cucos de seguimento ou publicidade, nin cookies persistentes de terceiros. As únicas cookies técnicas son a sesión temporal que IDAE necesita para as súas buscas, mantida só en memoria e sen rastrexar o usuario.</string>

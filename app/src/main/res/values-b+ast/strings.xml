@@ -130,6 +130,15 @@
     <string name="info_reference_value">Busca en llinia na base de datos IDAE (coches.idae.es); la referencia escoyida guárdase nel to vehículu</string>
     <string name="info_how_title">Funcionamientu</string>
     <string name="info_how_value">Ensin backend propiu, servicios gratuítos</string>
+    <string name="info_expand">Amosar detalles</string>
+    <string name="info_collapse">Ocultar detalles</string>
+    <string name="update_available_title">Nueva versión disponible: %1$s</string>
+    <string name="update_available_body">Tienes la versión %1$s. Novedaes hasta la versión %2$s:</string>
+    <string name="update_current_title">Aplicación actualizada: %1$s</string>
+    <string name="update_current_body">Tienes la última versión (%1$s). Novedaes:</string>
+    <string name="update_version_heading">Versión %1$s</string>
+    <string name="update_no_details">Consulta les novedaes en GitHub.</string>
+    <string name="update_download_apk">Descargar APK</string>
     <string name="privacy_title">Privacidá: los tos datos son tos</string>
     <string name="privacy_body_1">FuelCompare nun rique cuenta nin tien sirvidores propios. Vehículos, combustibles, repostaxes, favoritos, rutes, descuentos y axustes guárdense solo nesti dispositivu, na base de datos llocal de l\'app, y nun se repliquen en nenguna ñube. Les copies de seguridá son ficheros que tu esportes ya importes manualmente.</string>
     <string name="privacy_body_2">Nun se usen cookies, cakes nin cucos de seguimientu o publicidá, nin cookies persistente de terceros. Les úniques cookies téuniques son la sesión temporal que IDAE necesita pa les sos busques, mantenida solo en memoria y ensin rastrear al usuariu.</string>

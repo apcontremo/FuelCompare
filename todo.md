@@ -1,6 +1,6 @@
 # FuelCompare — TODO (features futuras y pendientes)
 
-Versión actual de la app: **1.1.1** (versionCode 4).
+Versión actual de la app: **1.2** (versionCode 5).
 
 Este archivo lista las funcionalidades futuras y pendientes de implementar.
 Cuando una tarea se implementa, se **borra de aquí** y se documenta en `HANDOFF.md`
@@ -22,13 +22,6 @@ Los tickets no se reutilizan. El siguiente ticket libre es **FC-045**.
 
 ## Pendientes (por prioridad)
 
-### FC-039 — Aviso de nueva versión en Info
-
-Al detectar que hay una versión más reciente del APK (por ejemplo comparando
-`versionName` con una versión remota o con la versión del build que lo genera),
-la pantalla **Info** debe mostrar una tarjeta/aviso que indique que hay una
-nueva versión y liste las nuevas funcionalidades de esa versión.
-
 ### FC-028 — Corrección de pantallas y formularios
 
 Revisar y corregir los problemas de UI detectados **caso por caso** (cada caso
@@ -40,4 +33,4 @@ se documenta en `HANDOFF.md` al cerrarse). Ejemplos conocidos:
 
 ## Historial
 
-El último ticket cerrado es **FC-044** (Hoy: filtro de las N más baratas visible en lista y mapa y con «Todos», incluido en la versión **1.1.1**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.
+El último ticket cerrado es **FC-039** (aviso de nueva versión, novedades de usuario y descarga del último APK en Info, incluido en la versión **1.2**). Las funcionalidades implementadas se documentan en `HANDOFF.md`; no se mantiene aquí un historial.

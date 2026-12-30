@@ -5,10 +5,12 @@ import android.net.Uri
 import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fuelcompare.BuildConfig
 import com.fuelcompare.R
 import com.fuelcompare.data.backup.AndroidBackupTextProvider
 import com.fuelcompare.data.backup.BackupCodec
 import com.fuelcompare.data.backup.BackupDecodeResult
+import com.fuelcompare.data.remote.ReleaseNotesSource
 import com.fuelcompare.data.repository.BackupRepository
 import com.fuelcompare.data.repository.SettingsRepository
 import com.fuelcompare.data.transfer.BackupBluetoothClient
@@ -25,6 +27,8 @@ import com.fuelcompare.data.transfer.BackupTransferException
 import com.fuelcompare.data.transfer.BackupTransferProtocol
 import com.fuelcompare.data.transfer.BackupTransferServer
 import com.fuelcompare.data.transfer.LocalNetworkAddresses
+import com.fuelcompare.domain.UpdateNotice
+import com.fuelcompare.domain.buildUpdateNotice
 import com.fuelcompare.utils.AppLogger
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -44,7 +48,9 @@ import kotlinx.coroutines.withContext
 data class InfoUiState(
     val busy: Boolean = false,
     val message: String? = null,
-    val error: String? = null
+    val error: String? = null,
+    // FC-039: aviso de nueva versión disponible en GitHub.
+    val update: UpdateNotice? = null
 )
 
 data class TransferUiState(
@@ -77,7 +83,8 @@ private class BackupDecodeException(message: String) : Exception(message)
 class InfoViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val backupRepository: BackupRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val releaseNotesSource: ReleaseNotesSource
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(InfoUiState())
@@ -94,6 +101,32 @@ class InfoViewModel @Inject constructor(
                         current.bluetoothDiscovering || current.bluetoothReceiving
                     if (bluetoothActive) current else current.copy(bluetoothMode = enabled)
                 }
+            }
+        }
+        checkForUpdate()
+    }
+
+    // FC-039: consulta las releases públicas y reúne las novedades de todas
+    // las posteriores a la instalada; un fallo de red no interfiere con Info.
+    private fun checkForUpdate() {
+        viewModelScope.launch {
+            try {
+                val language = context.resources.configuration.locales[0].language
+                    .ifBlank { "es" }
+                val notice = buildUpdateNotice(
+                    currentVersion = BuildConfig.VERSION_NAME,
+                    releases = releaseNotesSource.fetchReleases(),
+                    language = language
+                ) ?: return@launch
+                _state.update { it.copy(update = notice) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                AppLogger.warning(
+                    "InfoViewModel",
+                    "No se pudo comprobar si hay una nueva versión",
+                    e
+                )
             }
         }
     }

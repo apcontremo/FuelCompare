@@ -130,6 +130,15 @@
     <string name="info_reference_value">Bilaketa linean IDAE datu-basean (coches.idae.es); aukeratutako erreferentzia zure ibilgailuan gordetzen da</string>
     <string name="info_how_title">Funtzionamendua</string>
     <string name="info_how_value">Backend propiorik gabe, doako zerbitzuak</string>
+    <string name="info_expand">Erakutsi xehetasunak</string>
+    <string name="info_collapse">Ezkutatu xehetasunak</string>
+    <string name="update_available_title">Bertsio berria eskuragarri: %1$s</string>
+    <string name="update_available_body">%1$s bertsioa duzu. %2$s bertsiorainoko berritasunak:</string>
+    <string name="update_current_title">Aplikazioa eguneratuta: %1$s</string>
+    <string name="update_current_body">Azken bertsioa duzu (%1$s). Berritasunak:</string>
+    <string name="update_version_heading">%1$s bertsioa</string>
+    <string name="update_no_details">Ikusi berritasunak GitHub-en.</string>
+    <string name="update_download_apk">APK deskargatu</string>
     <string name="privacy_title">Pribatutasuna: zure datuak zureak dira</string>
     <string name="privacy_body_1">FuelComparek ez du konturik eskatzen eta ez du zerbitzari propiorik. Ibilgailuak, erregaiak, gasolindegiak, gogokoak, ibilbideak, deskontuak eta ezarpenak gailu honetan bertan gordetzen dira, aplikazioaren tokiko datu-basean, eta ez dira hodei batera ere errepikatzen. Segurtasun-kopiak zuk eskuz esportatu eta inportatzen dituzun fitxategiak dira.</string>
     <string name="privacy_body_2">Ez dira cookies, cakes edo cucos de jarraipen edo publizitatekoak erabiltzen, ezta hirugarrenen cookie iraunkorrik ere. Cookie tekniko bakarrak IDAEk bere bilaketarako behar duen aldi baterako saioa dira, memorian soilik mantendua eta erabiltzailea jarraitu gabe.</string>
