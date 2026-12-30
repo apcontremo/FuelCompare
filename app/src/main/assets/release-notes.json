@@ -6,42 +6,50 @@
         "es": [
           "En Info puedes ver si hay una versión nueva y descargar el último APK directamente.",
           "Si ya tienes la última versión, Info te muestra las novedades de esa versión; si no, las de todas las versiones nuevas.",
-          "Las tarjetas de privacidad, aviso eléctrico y novedades de Info se pueden plegar y empiezan plegadas."
+          "Las tarjetas de privacidad, aviso eléctrico y novedades de Info se pueden plegar y empiezan plegadas.",
+          "Las rutas guardan sus precios en caché 2 horas (o hasta el cambio de día): si vuelves a la misma ruta, no hace falta recargarla aunque te hayas movido."
         ],
         "en": [
           "In Info you can see when a new version is available and download the latest APK directly.",
           "If you're on the latest version, Info shows what's new in that version; otherwise it shows everything new across the versions you've missed.",
-          "The privacy, electric notice and what's new cards in Info can be collapsed and start collapsed."
+          "The privacy, electric notice and what's new cards in Info can be collapsed and start collapsed.",
+          "Routes keep their prices cached for 2 hours (or until the day changes): if you reopen the same route, it doesn't need to reload even if you've moved."
         ],
         "ca": [
           "A Informació pots veure si hi ha una versió nova i descarregar l'últim APK directament.",
           "Si ja tens l'última versió, Informació et mostra les novetats d'aquesta versió; si no, les de totes les versions noves.",
-          "Les targetes de privadesa, avís elèctric i novetats d'Informació es poden plegar i comencen plegades."
+          "Les targetes de privadesa, avís elèctric i novetats d'Informació es poden plegar i comencen plegades.",
+          "Les rutes guarden els preus en caché 2 hores (o fins al canvi de dia): si tornes a la mateixa ruta, no cal recarregar-la encara que t'hagis mogut."
         ],
         "gl": [
           "En Información podes ver se hai unha versión nova e descargar o último APK directamente.",
           "Se xa tes a última versión, Información amósache as novidades desa versión; se non, as de todas as versións novas.",
-          "As tarxetas de privacidade, aviso eléctrico e novidades de Información pódense pregar e comezan pregadas."
+          "As tarxetas de privacidade, aviso eléctrico e novidades de Información pódense pregar e comezan pregadas.",
+          "As rutas gardan os prezos en caché 2 horas (ou ata o cambio de día): se volves á mesma ruta, non fai falta recargala aínda que te movas."
         ],
         "eu": [
           "Informazioan ikus dezakezu bertsio berri bat dagoen eta azken APK-a zuzenean deskargatu.",
           "Azken bertsioa baduzu, Informazioak bertsio horren berritasunak erakusten ditu; bestela, falta zaizkizun bertsio guztietakoak.",
-          "Informazioko pribatutasun, abisu elektriko eta berritasun txartelak toles daitezke eta tolestuta hasi."
+          "Informazioko pribatutasun, abisu elektriko eta berritasun txartelak toles daitezke eta tolestuta hasi.",
+          "Ibilbideek 2 orduz (edo eguna aldatu arte) gordetzen dituzte prezioak cachean: ibilbide bera berriro irekitzen baduzu, ez da berriro kargatu behar mugitu zaren arren."
         ],
         "ast": [
           "En Información puedes ver si hai una versión nueva y descargar l'últimu APK directamente.",
           "Si yá tienes la última versión, Información amuésate les novedaes d'esa versión; si non, les de toles versiones nueves.",
-          "Les tarxetes de privacidá, avisu llétricu y novedaes d'Información puen plegase y empiecen plegaes."
+          "Les tarxetes de privacidá, avisu llétricu y novedaes d'Información puen plegase y empiecen plegaes.",
+          "Les rutes guarden los precios en caché 2 hores (o hasta'l cambiu de día): si vuelves a la mesma ruta, nun fai falta recargala anque te movieras."
         ],
         "pt": [
           "Em Informação pode ver se há uma versão nova e descarregar o último APK diretamente.",
           "Se já tem a última versão, Informação mostra as novidades dessa versão; caso contrário, as de todas as versões novas.",
-          "Os cartões de privacidade, aviso elétrico e novidades de Informação podem ser recolhidos e começam recolhidos."
+          "Os cartões de privacidade, aviso elétrico e novidades de Informação podem ser recolhidos e começam recolhidos.",
+          "As rotas guardam os preços em cache durante 2 horas (ou até à mudança de dia): se voltares à mesma rota, não é preciso recarregá-la mesmo que te tenhas deslocado."
         ],
         "fr": [
           "Dans Infos, vous pouvez voir si une nouvelle version est disponible et télécharger directement le dernier APK.",
           "Si vous avez déjà la dernière version, Infos affiche les nouveautés de cette version ; sinon, celles de toutes les versions que vous avez manquées.",
-          "Les cartes confidentialité, avis électrique et nouveautés d’Infos peuvent être repliées et sont repliées par défaut."
+          "Les cartes confidentialité, avis électrique et nouveautés d’Infos peuvent être repliées et sont repliées par défaut.",
+          "Les itinéraires gardent leurs prix en cache pendant 2 heures (ou jusqu’au changement de jour) : si vous rouvrez le même itinéraire, il n’a pas besoin d’être rechargé même si vous vous êtes déplacé."
         ]
       }
     },
